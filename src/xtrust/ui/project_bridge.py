@@ -10,6 +10,12 @@ class ProjectBridge(QObject):
     def __init__(self, projects, parent=None):
         super().__init__(parent)
         self.service = projects
+        from xtrust.infrastructure.project_checkpoint import ProjectCheckpoints
+        self.checkpoints = ProjectCheckpoints(projects)
+        self._checkpoint_message = ""
+        self._checkpoint_path = ""
+        self._checkpoint_digest = ""
+        self._verified = None
         self.current = {}
         self.message = 'No project loaded'
         self.items = []
@@ -176,3 +182,67 @@ class ProjectBridge(QObject):
     def workflow(self):
         from xtrust.application.project_navigation import project_navigation
         return project_navigation(self.loaded)
+
+    checkpointChanged = Signal()
+
+    @Property(str, notify=checkpointChanged)
+    def checkpointStatus(self): return self._checkpoint_message
+
+    @Property(str, notify=checkpointChanged)
+    def checkpointPath(self): return self._checkpoint_path
+
+    @Property(str, notify=checkpointChanged)
+    def checkpointDigest(self): return self._checkpoint_digest
+
+    @Property(int, notify=checkpointChanged)
+    def pendingCheckpoints(self):
+        return self.checkpoints.pending_count()
+
+    @Slot(result=bool)
+    def exportCheckpoint(self):
+        if not self.current:
+            return False
+        try:
+            from pathlib import Path
+            path, sha = self.checkpoints.export(self.current["project"], self.current["revision"],
+                                                Path(self.service.store.path).parent / "checkpoints")
+            self._checkpoint_path, self._checkpoint_digest = str(path), sha
+            self._checkpoint_message = "Metadata checkpoint exported. Keep the SHA-256 separately."
+            self.checkpointChanged.emit()
+            return True
+        except Exception:
+            self._checkpoint_message = "Export blocked: integrity, storage or revision conflict."
+            self.checkpointChanged.emit()
+            return False
+
+    @Slot(str, str, result=bool)
+    def dryRunCheckpoint(self, path, sha):
+        self._verified = None
+        try:
+            result = self.checkpoints.dry_run(path, sha)
+            self._verified = (path, sha)
+            self._checkpoint_message = f"Dry-run passed: {result['revisions']} revisions. Metadata only."
+            ok = True
+        except Exception:
+            self._checkpoint_message = "Dry-run blocked: hash, schema, existing project or file error."
+            ok = False
+        self.checkpointChanged.emit()
+        return ok
+
+    @Slot(str, str, result=bool)
+    def restoreCheckpoint(self, path, sha):
+        if self._verified != (path, sha):
+            self._checkpoint_message = "Run dry-run for this file and SHA first."
+            self.checkpointChanged.emit()
+            return False
+        self._verified = None
+        try:
+            self.checkpoints.restore(path, sha)
+            self._refresh()
+            self._checkpoint_message = "Metadata restored as a separate project. Scientific gates remain NOT RUN."
+            ok = True
+        except Exception:
+            self._checkpoint_message = "Restore blocked; existing projects unchanged."
+            ok = False
+        self.checkpointChanged.emit()
+        return ok

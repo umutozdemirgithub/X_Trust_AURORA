@@ -40,7 +40,7 @@ def main(argv=None) -> int:
     from xtrust.infrastructure.projects import Projects
     from xtrust.ui.project_bridge import ProjectBridge
     import tempfile
-    temporary_projects = tempfile.TemporaryDirectory() if os.environ.get("XTRUST_SMOKE_RECEIPT") or os.environ.get("XTRUST_UI_FRAME_RECEIPT") or os.environ.get("XTRUST_DIAGNOSTIC_RECEIPT") else None
+    temporary_projects = tempfile.TemporaryDirectory() if os.environ.get("XTRUST_SMOKE_RECEIPT") or os.environ.get("XTRUST_UI_FRAME_RECEIPT") or os.environ.get("XTRUST_DIAGNOSTIC_RECEIPT") or os.environ.get("XTRUST_CHECKPOINT_RECEIPT") else None
     project_dir = Path(temporary_projects.name) if temporary_projects else Path(os.environ.get("XTRUST_PROJECT_HOME") or QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
     project_dir.mkdir(parents=True, exist_ok=True)
     project_bridge = ProjectBridge(Projects(project_dir / "projects.sqlite3"), parent=engine)
@@ -103,6 +103,37 @@ def main(argv=None) -> int:
             jobs.start()
             probe.timeout.connect(diagnostic_probe)
             probe.start()
+        checkpoint_receipt = os.environ.get("XTRUST_CHECKPOINT_RECEIPT")
+        if checkpoint_receipt:
+            def checkpoint_probe():
+                try:
+                    if not project_bridge.create("Recovery probe", "Expert"):
+                        raise RuntimeError("Create failed")
+                    project_bridge.edit("Draft")
+                    if not project_bridge.exportCheckpoint():
+                        raise RuntimeError("Export failed")
+                    from xtrust.infrastructure.project_checkpoint import ProjectCheckpoints
+                    target = ProjectCheckpoints(Projects(project_dir / "restore-probe.sqlite3"))
+                    path, sha = project_bridge.checkpointPath, project_bridge.checkpointDigest
+                    result = target.dry_run(path, sha)
+                    restored = target.restore(path, sha)
+                    if target.projects.draft(restored["project"], restored["revision"]) != "Draft":
+                        raise RuntimeError("Draft mismatch")
+                    try:
+                        target.restore(path, sha)
+                    except ValueError:
+                        pass
+                    else:
+                        raise RuntimeError("Existing project overwritten")
+                    Path(checkpoint_receipt).write_text(json.dumps({
+                        "scope": result["scope"], "roundtrip": True,
+                        "overwrite_blocked": True, "scientific_execution": "BLOCKED",
+                        "second_pc": "NOT_RUN"
+                    }), encoding="utf-8")
+                    app.quit()
+                except Exception:
+                    app.exit(7)
+            QTimer.singleShot(0, checkpoint_probe)
         return app.exec()
     finally:
         jobs.close()

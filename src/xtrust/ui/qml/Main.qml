@@ -371,6 +371,29 @@ ApplicationWindow {
                             Label { text: projectBridge.status; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                         }
                     }
+                    SurfaceCard {
+                        visible: window.activeModule === "Settings & Diagnostics"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: recoveryControls.implicitHeight + 24
+                        ColumnLayout {
+                            id: recoveryControls
+                            anchors.fill: parent; anchors.margins: 12; spacing: 8
+                            Label { text: "CHECKPOINT & RECOVERY"; color: window.accent; font.bold: true }
+                            Label { text: "Project metadata only · Scientific execution remains blocked"; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            PremiumButton { objectName: "checkpointExport"; text: "Export active project"; enabled: projectBridge.loaded; onClicked: projectBridge.exportCheckpoint() }
+                            TextField { Layout.fillWidth: true; text: projectBridge.checkpointPath; readOnly: true; placeholderText: "Export path"; color: window.textMain; selectByMouse: true; Accessible.name: "Export path"; background: Rectangle { radius: 8; color: window.raised; border.color: window.panelBorder } }
+                            TextField { Layout.fillWidth: true; text: projectBridge.checkpointDigest; readOnly: true; placeholderText: "Export SHA-256"; color: window.textMain; selectByMouse: true; Accessible.name: "Export SHA-256"; background: Rectangle { radius: 8; color: window.raised; border.color: window.panelBorder } }
+                            TextField { id: restorePath; Layout.fillWidth: true; placeholderText: "Checkpoint file path"; color: window.textMain; Accessible.name: "Checkpoint file path"; background: Rectangle { radius: 8; color: window.raised; border.color: window.panelBorder } }
+                            TextField { id: restoreDigest; Layout.fillWidth: true; placeholderText: "Independently retained SHA-256"; maximumLength: 64; color: window.textMain; Accessible.name: "Restore SHA-256"; background: Rectangle { radius: 8; color: window.raised; border.color: window.panelBorder } }
+                            RowLayout {
+                                PremiumButton { text: "Dry-run"; enabled: restorePath.text.length > 0 && restoreDigest.text.length === 64; onClicked: projectBridge.dryRunCheckpoint(restorePath.text, restoreDigest.text) }
+                                PremiumButton { text: "Restore new"; enabled: restorePath.text.length > 0 && restoreDigest.text.length === 64; onClicked: projectBridge.restoreCheckpoint(restorePath.text, restoreDigest.text) }
+                            }
+                            Label { text: projectBridge.checkpointStatus; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            Label { text: "Unresolved journal operations: " + projectBridge.pendingCheckpoints; color: window.textMuted }
+                            Label { text: "Remote source synchronization: not verified"; color: window.textMuted }
+                        }
+                    }
                     GridLayout {
                         id: kpiGrid
                         visible: window.activeModule === "Overview"
