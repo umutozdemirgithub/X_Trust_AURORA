@@ -102,9 +102,14 @@ def actions(tab):
         return routes
     return []
 
-def tab_status(tab):
+def tab_status(tab, *, trusted_local=False):
+    from xtrust.application.execution_policy import SEALED_LOCAL_ROUTES
     routes=actions(tab)
     for route in routes:
         route['execution_status'] = ('DIAGNOSTIC_AVAILABLE' if tab == 'Smart Advisor Health Checks' and route['action'] == 'advisor_health' else 'BLOCKED')
+    if trusted_local is True:
+        for route in routes:
+            if route['execution_status'] == 'BLOCKED' and (tab, route['action']) in SEALED_LOCAL_ROUTES:
+                route['execution_status'] = 'TRUSTED_LOCAL_AVAILABLE'
     return {'routes':routes,'status':'ROUTED_BLOCKED' if routes else 'NOT_ROUTED',
             'note':LIMITATIONS.get(tab,'Production execution blocked; not a completed operational tab.')}

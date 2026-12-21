@@ -15,13 +15,9 @@ class ScientificBridge(QObject):
     def workbenchStatus(self, tab):
         from xtrust.domain.workbench_catalog import tab_status
         try:
-            info=tab_status(tab)
-            from xtrust.application.execution_policy import SEALED_LOCAL_ROUTES
-            for route in info['routes']:
-                if self.workbench.trusted_local and (tab, route['action']) in SEALED_LOCAL_ROUTES:
-                    route['execution_status']='TRUSTED_LOCAL_AVAILABLE'
-            info['execution_enabled']=any(r['execution_status']=='TRUSTED_LOCAL_AVAILABLE' for r in info['routes'])
-            if info['execution_enabled']:
+            info=tab_status(tab, trusted_local=self.workbench.trusted_local)
+            info['execution_enabled']=any(r['execution_status'] in ('TRUSTED_LOCAL_AVAILABLE','DIAGNOSTIC_AVAILABLE') for r in info['routes'])
+            if any(r['execution_status']=='TRUSTED_LOCAL_AVAILABLE' for r in info['routes']):
                 info['status']='TRUSTED_LOCAL_PARTIAL'
                 info['note']='Trusted local research only; no OS isolation qualification or holdout release.'
             return info

@@ -27,6 +27,9 @@ class ExecutionPolicy:
 SEALED_LOCAL_ROUTES = frozenset({
     ('Local & File Upload', 'import_sealed_csv'),
     ('Access Control & Encryption', 'vault_audit'),
+    ('Compute & Memory Profiling', 'queue_status'),
+    ('Real-Time Event Log Stream', 'queue_events'),
+    ('Smart Advisor Health Checks', 'advisor_health'),
     *[('Artifact & Run Binding', a) for a in ('sealed_protocol_draft','sealed_cv_register','sealed_cv_read')],
     *[('Ingestion & Validation Queue', a) for a in ('queue_sealed','sealed_cv_run_registered','sealed_cv_collect','queue_status','queue_cancel')],
     *[('Smart Advisor Health Checks', a) for a in ('sealed_cv_registered_report','sealed_cv_advice')],

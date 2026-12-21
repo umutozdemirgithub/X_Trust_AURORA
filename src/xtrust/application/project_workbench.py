@@ -551,12 +551,13 @@ class ProjectWorkbench:
             ExecutionPolicy().authorize(Operation.DIAGNOSTIC)
             from xtrust.domain.data_intelligence import MODULES_V22
             from xtrust.domain.workbench_catalog import tab_status
-            inventory=[{'tab':t, 'routes':[{'action':r['action'], 'execution_status':r['execution_status']} for r in tab_status(t)['routes']]} for m in MODULES_V22 for t in m.tabs]
+            inventory=[{'tab':t, 'routes':[{'action':r['action'], 'execution_status':r['execution_status']} for r in tab_status(t, trusted_local=self.trusted_local)['routes']]} for m in MODULES_V22 for t in m.tabs]
             return {'route_inventory':inventory, 'tabs':sum(len(m.tabs) for m in MODULES_V22),
                     'routed_tabs':sum(bool(actions(t)) for m in MODULES_V22 for t in m.tabs),
                     'datasets':None,'production_access':'BLOCKED','operational_tabs':0,
                     'diagnostic_routes':1,
-                    'blocked_routes':sum(len(actions(t)) for m in MODULES_V22 for t in m.tabs)-1,
+                    'blocked_routes':sum(r['execution_status']=='BLOCKED' for t in inventory for r in t['routes']),
+                    'trusted_local_routes':sum(r['execution_status']=='TRUSTED_LOCAL_AVAILABLE' for t in inventory for r in t['routes']),
                     'g03_g07':'LOCKED','isolation':'NOT QUALIFIED','auto_execute':False}
         from .execution_policy import authorize_local_route
         authorize_local_route(tab, action, trusted_local=self.trusted_local)

@@ -36,6 +36,12 @@ class TrustedLocalTests(unittest.TestCase):
                 reg=run('Artifact & Run Binding','sealed_cv_register',protocol=draft['protocol'],models=['dummy','ridge'],primary_metric='mae')
                 job=run('Ingestion & Validation Queue','sealed_cv_run_registered',registration=reg['registration'])['job']
                 self.assertEqual(wb._core._queue().wait(job,60)['state'],'COMPLETED')
+                status=run('Compute & Memory Profiling','queue_status',job=job)
+                self.assertEqual(status['state'],'COMPLETED')
+                self.assertIsNotNone(status['profile'])
+                events=run('Real-Time Event Log Stream','queue_events')
+                self.assertGreater(events['cursor'],0)
+                self.assertEqual(run('Real-Time Event Log Stream','queue_events',cursor=events['cursor'])['events'],[])
                 saved=run('Ingestion & Validation Queue','sealed_cv_collect',job=job)
                 report=run('Smart Advisor Health Checks','sealed_cv_registered_report',artifact=saved['artifact'])
                 self.assertEqual(report['payload']['g04_g07'],'LOCKED')
@@ -43,3 +49,11 @@ class TrustedLocalTests(unittest.TestCase):
                 other=projects.create('Other')
                 with self.assertRaises(PermissionError): wb.execute(projects,other['project'],other['revision'],'Access Control & Encryption','vault_audit',json.dumps({'vault':vault['vault']}))
             finally: wb.close()
+
+    def test_profile_inventory_matches_authorization(self):
+        for enabled in (False, True):
+            wb=ProjectWorkbench(trusted_local=enabled)
+            report=wb.execute(None,None,None,'Smart Advisor Health Checks','advisor_health','{}')
+            self.assertEqual(report['trusted_local_routes'],len(SEALED_LOCAL_ROUTES)-1 if enabled else 0)
+            self.assertEqual(report['blocked_routes']+report['trusted_local_routes']+1,sum(len(t['routes']) for t in report['route_inventory']))
+            self.assertIsNone(wb._core)
