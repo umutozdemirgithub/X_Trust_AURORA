@@ -15,7 +15,7 @@ $log | ForEach-Object { Write-Host $_ }
 $joined = $log -join "`n"
 if ($joined -notmatch '(?m)^Ran (\d+) tests?\b') { throw 'Regression count missing' }
 $testCount = [int]$Matches[1]
-if ($code -ne 0 -or $testCount -lt 182 -or $joined -notmatch '(?m)^OK\s*$') { throw "Regression failed (count=$testCount, exit=$code)" }
+if ($code -ne 0 -or $testCount -lt 188 -or $joined -notmatch '(?m)^OK\s*$') { throw "Regression failed (count=$testCount, exit=$code)" }
 
 & (Join-Path $PSScriptRoot 'build_windows.ps1') -Python $Python
 $exe=Join-Path $root 'dist\X_TRUST_AURORA\X_TRUST_AURORA.exe'

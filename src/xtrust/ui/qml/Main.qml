@@ -307,6 +307,33 @@ ApplicationWindow {
                         Label { text: "●  NATIVE DESKTOP"; color: window.positive; font.bold: true; font.pixelSize: 10; visible: !window.mobileLayout }
                     }
                     Label { text: "Module workspace — scientific engine not connected."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                    SurfaceCard {
+                        visible: window.activeModule === "Overview"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: projectBridge.loaded ? 188 : 145
+                        ColumnLayout {
+                            anchors.fill: parent; anchors.margins: 12
+                            Label { text: "PROJECT CENTER"; color: window.accent; font.bold: true }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                TextField { id: projectName; Layout.fillWidth: true; placeholderText: "Project name"; color: window.textMain; text: projectBridge.name }
+                                PremiumButton { text: "Create"; onClicked: projectBridge.create(projectName.text, appBridge.mode) }
+                                PremiumButton { text: "Save"; enabled: projectBridge.loaded; onClicked: projectBridge.save(projectName.text, appBridge.mode) }
+                                PremiumButton { text: "Close"; enabled: projectBridge.loaded; onClicked: projectBridge.closeProject() }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                ComboBox { id: projectList; Layout.fillWidth: true; model: projectBridge.projects; textRole: "name"; valueRole: "project" }
+                                PremiumButton { text: "Open"; enabled: projectList.currentIndex >= 0; onClicked: { projectBridge.open(projectList.currentValue); projectName.text = projectBridge.name; if (projectBridge.loaded) appBridge.selectMode(projectBridge.mode) } }
+                            }
+                            RowLayout {
+                                visible: projectBridge.loaded; Layout.fillWidth: true
+                                ComboBox { id: revisionList; Layout.fillWidth: true; model: projectBridge.history; textRole: "revision"; valueRole: "revision" }
+                                PremiumButton { text: "Restore revision"; enabled: revisionList.currentIndex >= 0; onClicked: { projectBridge.restore(revisionList.currentValue); projectName.text = projectBridge.name; if (projectBridge.loaded) appBridge.selectMode(projectBridge.mode) } }
+                            }
+                            Label { text: projectBridge.status; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                        }
+                    }
                     GridLayout {
                         id: kpiGrid
                         visible: window.activeModule === "Overview"
@@ -449,7 +476,7 @@ ApplicationWindow {
                 Label { text: "Scientific guidance is unavailable until a verified project and prerequisite gates are connected."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 68; radius: 10; border.color: window.purple; gradient: Gradient { GradientStop { position: 0; color: Qt.tint(window.raised, "#337D69D9") } GradientStop { position: 1; color: window.surface } } Column { anchors.centerIn: parent; spacing: 5; Label { text: "✦  AURORA CO-PILOT"; color: window.purple; font.bold: true; font.pixelSize: 12 } Label { text: "Awaiting verified project"; color: window.textMuted; font.pixelSize: 11 } } }
                 Label { text: "PREREQUISITES"; color: window.purple; font.bold: true; font.pixelSize: 10 }
-                Repeater { model: ["Project not loaded", "Scientific engine not connected", "No verified recommendations"]; delegate: Rectangle { required property string modelData; Layout.fillWidth: true; Layout.preferredHeight: 44; radius: 8; color: window.raised; Label { anchors.fill: parent; anchors.margins: 8; text: modelData; wrapMode: Text.Wrap; color: window.textMuted; font.pixelSize: 11 } } }
+                Repeater { model: [projectBridge.loaded ? "Project metadata loaded; data contract required" : "Project not loaded", "Scientific engine not connected", "No verified recommendations"]; delegate: Rectangle { required property string modelData; Layout.fillWidth: true; Layout.preferredHeight: 44; radius: 8; color: window.raised; Label { anchors.fill: parent; anchors.margins: 8; text: modelData; wrapMode: Text.Wrap; color: window.textMuted; font.pixelSize: 11 } } }
                 Item { Layout.fillHeight: true }
                 PremiumButton { text: "Hide advisor"; onClicked: window.advisorEnabled = false; Layout.fillWidth: true }
             }
@@ -460,7 +487,7 @@ ApplicationWindow {
         background: Rectangle { color: window.dark ? "#E6121D36" : "#F0F4F1FF"; border.color: window.panelBorder }
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
-            Label { text: "No project loaded  ·  Scientific results: NOT RUN"; Layout.fillWidth: true; elide: Text.ElideRight; color: window.textMuted; font.pixelSize: 11 }
+            Label { text: (projectBridge.loaded ? projectBridge.name : "No project loaded") + "  ·  Scientific results: NOT RUN"; Layout.fillWidth: true; elide: Text.ElideRight; color: window.textMuted; font.pixelSize: 11 }
             PremiumButton { text: "Advisor"; visible: !window.compact && !window.advisorEnabled; onClicked: window.advisorEnabled = true }
             LiveTrace { visible: !window.compact; Layout.preferredWidth: 68; Layout.preferredHeight: 26; samples: resourceTelemetry.cpuHistory }
             LiveTrace { visible: !window.compact; Layout.preferredWidth: 68; Layout.preferredHeight: 26; samples: resourceTelemetry.ramHistory; ink: window.purple }

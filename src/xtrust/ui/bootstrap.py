@@ -36,6 +36,15 @@ def main(argv=None) -> int:
     from xtrust.ui.dashboard_bridge import DashboardBridge
     dashboard = DashboardBridge(state, parent=engine)
     engine.rootContext().setContextProperty("dashboardBridge", dashboard)
+    from PySide6.QtCore import QStandardPaths
+    from xtrust.infrastructure.projects import Projects
+    from xtrust.ui.project_bridge import ProjectBridge
+    import tempfile
+    temporary_projects = tempfile.TemporaryDirectory() if os.environ.get("XTRUST_SMOKE_RECEIPT") or os.environ.get("XTRUST_UI_FRAME_RECEIPT") else None
+    project_dir = Path(temporary_projects.name) if temporary_projects else Path(os.environ.get("XTRUST_PROJECT_HOME") or QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
+    project_dir.mkdir(parents=True, exist_ok=True)
+    project_bridge = ProjectBridge(Projects(project_dir / "projects.sqlite3"), parent=engine)
+    engine.rootContext().setContextProperty("projectBridge", project_bridge)
     engine.load(QUrl.fromLocalFile(str(qml_entry())))
     try:
         if not engine.rootObjects():
