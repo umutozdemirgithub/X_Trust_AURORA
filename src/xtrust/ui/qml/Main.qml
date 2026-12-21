@@ -357,6 +357,25 @@ ApplicationWindow {
                                     }
                                 }
                             }
+                            ColumnLayout {
+                                id: closurePanel
+                                Layout.fillWidth: true
+                                property var groups: appBridge.dataIntelligenceCatalog.filter(function(m) { return m.workspace === (window.activeModule === "Data Hub" ? "Data Hub" : "Scientific Data Analysis") && m.module === v22ModulePicker.currentText })
+                                property var advice: scientificBridge.closureAdvice(v22ModulePicker.currentText, closureTab.currentText, closureMode.currentText)
+                                Label { text: "SMART ADVISOR — READ ONLY"; color: window.accent; font.bold: true }
+                                ProjectCombo { id: closureTab; Layout.fillWidth: true; model: closurePanel.groups.length ? closurePanel.groups[0].tabs : []; Accessible.name: "Analysis subtab" }
+                                ProjectCombo { id: closureMode; Layout.fillWidth: true; model: ["Automatic", "Smart Guided", "Expert"]; Accessible.name: "Advisor mode" }
+                                Label { text: "Status: " + (closurePanel.advice.status || "NOT_QUALIFIED"); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { text: "Suggested: " + (closurePanel.advice.suggested_methods || []).join(", "); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { text: "Available synthetic demonstrations: " + (closurePanel.advice.available_demonstrations || []).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                property var selectedDemo: ({})
+                                onAdviceChanged: selectedDemo = ({})
+                                ProjectCombo { id: closureDemoMethod; Layout.fillWidth: true; model: closurePanel.advice.available_demonstrations || [] }
+                                PremiumButton { text: "Run selected synthetic demonstration"; enabled: closureDemoMethod.currentText.length > 0; onClicked: closurePanel.selectedDemo = scientificBridge.advancedPreview(closureDemoMethod.currentText) }
+                                Label { text: closurePanel.selectedDemo.result || ""; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { text: closurePanel.selectedDemo.note || ""; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { text: "No automatic execution. Production access blocked."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            }
                             GridLayout {
                                 Layout.fillWidth: true
                                 columns: width < 420 ? 2 : 4
@@ -413,7 +432,7 @@ ApplicationWindow {
                             ColumnLayout {
                                 visible: window.activeModule === "Data Analysis" && syntheticDemo.checked
                                 Layout.fillWidth: true
-                                ProjectCombo { id: advancedMethod; Layout.fillWidth: true; model: ["Dunn", "Power", "Mutual information", "Trend"] }
+                                ProjectCombo { id: advancedMethod; Layout.fillWidth: true; model: ["Dunn", "Power", "Mutual information", "Trend", "Seasonality", "Morlet CWT", "Mean drift", "Isolation Forest", "LOF", "Missingness", "t-SNE", "KS drift", "Fairness rates"] }
                                 property var resultData: ({})
                                 id: advancedDemo
                                 onVisibleChanged: resultData = ({})

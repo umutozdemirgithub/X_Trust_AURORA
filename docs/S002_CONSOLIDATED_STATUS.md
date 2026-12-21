@@ -1,0 +1,3 @@
+# S002 v2.2 consolidated recovery candidate — NOT COMPLETE
+HF07 accepted baseline: 065b83e8dc3d17ae702b7b281720198e155b7f8b.
+This snapshot preserves all subsequent working-tree changes. 72 catalog entries, 16 partial synthetic mappings; no production authorization. No claim of full functional coverage. Outstanding: remaining scientific methods (including UMAP/PaCMAP), actual connectors and persistent data management, all functional tabs, QML runtime and full regression, Windows EXE, OS isolation and Holdout Vault, remote exact synchronization. Focused tests do not qualify any of these. Keep production access blocked. No final acceptance or quality score.

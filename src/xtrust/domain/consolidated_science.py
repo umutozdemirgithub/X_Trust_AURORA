@@ -49,4 +49,7 @@ def synthetic_preview(method):
     if method=='Power': return {'method':method,'result':str(paired_t_power(30,.5)),'note':'Paired t; standardized difference; alpha=.05'}
     if method=='Mutual information': return {'method':method,'result':str(histogram_mi([[i,i] for i in range(32)])),'note':'Histogram estimator; nats; bin dependent'}
     if method=='Trend': return {'method':method,'result':str(trend([1,3,5,7])),'note':'Synthetic descriptive trend'}
-    raise ValueError('Unknown synthetic method')
+    from .closure_hub import METHODS, synthetic_hub
+    if method in METHODS: return synthetic_hub(method)
+    from .closure_science import synthetic_extra
+    return synthetic_extra(method)

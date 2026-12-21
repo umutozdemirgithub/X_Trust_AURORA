@@ -29,3 +29,13 @@ class ScientificBridge(QObject):
             return synthetic_preview(method)
         except (ValueError, ImportError) as exc:
             return {'result': 'Unavailable', 'note': str(exc)}
+
+    @Slot(str, str, str, result='QVariantMap')
+    def closureAdvice(self, module, tab, mode):
+        from xtrust.domain.closure_advisor import advise
+        try:
+            result = advise(module, tab, mode)
+            return {key: list(value) if isinstance(value, tuple) else value
+                    for key, value in result.items()}
+        except ValueError:
+            return {}
