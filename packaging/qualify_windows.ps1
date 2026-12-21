@@ -12,7 +12,7 @@ $code=$LASTEXITCODE
 $ErrorActionPreference='Stop'
 $log | Set-Content (Join-Path $Evidence 'REGRESSION.txt') -Encoding UTF8
 $log | ForEach-Object { Write-Host $_ }
-if ($code -ne 0 -or ($log -join "`n") -notmatch '(?m)^Ran 138 tests\b' -or ($log -join "`n") -notmatch '(?m)^OK\s*$') { throw 'Regression failed' }
+if ($code -ne 0 -or ($log -join "`n") -notmatch '(?m)^Ran 139 tests\b' -or ($log -join "`n") -notmatch '(?m)^OK\s*$') { throw 'Regression failed' }
 & (Join-Path $PSScriptRoot 'build_windows.ps1') -Python $Python
 $exe=Join-Path $root 'dist\X_TRUST_AURORA\X_TRUST_AURORA.exe'
 $receipt=Join-Path $Evidence 'SMOKE.json'
@@ -21,7 +21,7 @@ $env:XTRUST_SMOKE_RECEIPT=$receipt
 try {
     $proc=Start-Process -FilePath $exe -PassThru
     if (!$proc.WaitForExit(30000)) { $proc.Kill(); throw 'Smoke timeout' }
-    if ($proc.ExitCode -ne 0 -or !(Test-Path $receipt)) { throw 'Smoke failed' }
+    if (($proc.ExitCode -ne 0) -or !(Test-Path $receipt)) { throw 'Smoke failed' }
 } finally { Remove-Item Env:XTRUST_SMOKE_RECEIPT -ErrorAction SilentlyContinue }
 Get-FileHash -LiteralPath $exe -Algorithm SHA256 | ConvertTo-Json | Set-Content (Join-Path $Evidence 'EXE_HASH.json') -Encoding UTF8
 & $Python -m pip freeze | Set-Content (Join-Path $Evidence 'DEPENDENCIES.txt') -Encoding UTF8
