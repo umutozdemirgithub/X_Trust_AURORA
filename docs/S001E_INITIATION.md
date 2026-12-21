@@ -1,0 +1,4 @@
+# S001-E initiation — candidate only
+Base: 84da90cbba29198264a7580177eab5cc3a1b7d39. User conditionally accepted D R02, 13/13 physical tests. Remote exact commit lookup failed; do not close D under A2/A6.
+Scope derived from Master v2.1 A2/A4/A8/A10 and v2.0 sections 51–53: bounded worker, cancellation/heartbeat, OS isolation before scientific access, resource caps, safe file/archive handling, Windows qualification. Exact E subdivision is a proposed implementation plan, not a frozen specification amendment.
+Initial change: explicit diagnostic-only policy at existing worker entry. Not an OS sandbox. Scientific execution remains blocked. No risk closed. Next: independently verified Windows access boundary, resource limits, cancellation measurements, negative fixtures, full regression, packaging and physical acceptance. Preserve all prior risks including 9.8+ visual target.

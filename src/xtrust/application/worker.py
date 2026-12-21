@@ -1,6 +1,7 @@
 """Fixed-operation subprocess boundary; not an OS security sandbox."""
 import multiprocessing as mp
 import time
+from xtrust.application.execution_policy import ExecutionPolicy, Operation
 
 def _diagnostic(sender):
     try:
@@ -11,6 +12,8 @@ def _diagnostic(sender):
         sender.close()
 
 def diagnostic_task(token, progress):
+    policy = ExecutionPolicy()
+    policy.authorize(Operation.DIAGNOSTIC)
     if token.is_set():
         return
     ctx = mp.get_context("spawn")
@@ -22,7 +25,7 @@ def diagnostic_task(token, progress):
         process.start()
         started = True
         sender.close()
-        deadline = time.monotonic() + 20
+        deadline = time.monotonic() + policy.timeout_seconds
         while last < 100:
             if token.wait(0.02):
                 return
