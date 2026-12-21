@@ -82,11 +82,19 @@ def actions(tab):
         if tab=='Artifact & Run Binding':
             routes.append({'action':'protocol_draft','required':['binding','problem','method','folds','metrics'],
                            'optional':['seed','gap'],'note':'Train-only inner CV draft, not G03 approval.'})
+            routes.extend([
+                {'action':'sealed_protocol_draft','required':['vault','problem','method','folds','metrics'],'optional':['seed','gap'],'note':'Sealed train-only draft; no G03 approval.'},
+                {'action':'sealed_cv_read','required':['artifact'],'optional':[],'note':'Read scoped inner-CV aggregate receipt; no champion or holdout access.'}])
+        if tab=='Smart Advisor Health Checks':
+            routes.append({'action':'sealed_cv_advice','required':['artifact'],'optional':[],'note':'Descriptive matched-fold comparisons; no champion or approval.'})
         if tab=='Local & File Upload':
             routes.append({'action':'import_sealed_csv','required':['path','sha256','roles','kinds','method','validation_public_pem','test_public_pem'],
                            'optional':['delimiter','validation','test','seed'],'note':'Internal sealed ingestion: no plaintext full snapshot persisted; independent custodian public keys required.'})
         if tab=='Ingestion & Validation Queue':
             routes.append({'action':'queue_sealed','required':['vault'],'optional':['method','columns','options'],'note':'Compute on stored train capsule only.'})
+            routes.extend([
+                {'action':'sealed_cv_submit','required':['protocol','models'],'optional':[],'note':'Internal evaluation only; public policy remains blocked.'},
+                {'action':'sealed_cv_collect','required':['job'],'optional':[],'note':'Persist completed aggregate CV receipt with scoped lineage.'}])
             routes.extend([{'action':name,'required':['job'],'optional':[],'note':'Project-session job control.'} for name in ('queue_status','queue_cancel')])
         return routes
     return []

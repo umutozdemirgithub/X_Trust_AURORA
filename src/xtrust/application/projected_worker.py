@@ -29,6 +29,10 @@ def _child(channel,ready,body):
             data,_,_=decode_capsule(raw,req['sha256'])
             q=data.quality()
             result={'rows':q['rows'],'missing_count':sum(q['missing'].values()),'duplicate_rows':q['duplicate_rows'],'capsule_sha256':req['sha256']}
+        elif req['method']=='__cv_internal__':
+            from xtrust.domain.capsule_cv import evaluate
+            if req['columns']: raise ValueError('CV columns are protocol-bound')
+            result=evaluate(raw,req['sha256'],req['options'])
         else:
             result=analyze_capsule(raw,req['sha256'],method=req['method'],columns=req['columns'],options=req['options'])
         packet=canonical_json({'status':'COMPLETED','result':result})
@@ -41,6 +45,10 @@ def _child(channel,ready,body):
 
 def validate_result(result, raw, sha, method, columns, options):
     """Bind untrusted worker output to the entire submitted request, not just its digest."""
+    if method=='__cv_internal__':
+        from xtrust.domain.capsule_cv import validate_receipt
+        if columns: raise ValueError('CV columns are protocol-bound')
+        return validate_receipt(result,raw,sha,options)
     data, _, provenance = decode_capsule(raw, sha)
     if type(result) is not dict:
         raise ValueError('Worker result shape')
@@ -129,7 +137,13 @@ class ProjectedJobQueue:
     def _submit(self,raw,sha,method='__validate__',columns=(),options=None):
         decode_capsule(raw,sha)
         from xtrust.domain.engine_inventory import ALL_METHODS
-        if method not in ALL_METHODS and method!='__validate__': raise ValueError('Unknown operation')
+        if method not in ALL_METHODS and method not in ('__validate__','__cv_internal__'): raise ValueError('Unknown operation')
+        if method=='__cv_internal__':
+            from xtrust.domain.capsule_cv import verify_request
+            if columns: raise ValueError('CV columns are protocol-bound')
+            verify_request(raw,sha,options)
+        # Freeze mutable request parameters before asynchronous submission.
+        columns=json.loads(canonical_json(columns));options=json.loads(canonical_json(options))
         with self.lock:
             slot={}
             def task(token,progress):

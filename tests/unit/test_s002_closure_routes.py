@@ -145,6 +145,19 @@ class ClosureRouteTests(unittest.TestCase):
         done=self.core._queue().wait(r['job'],60)
         self.assertEqual(done['state'],'COMPLETED',done)
         self.assertEqual(done['result']['payload']['result']['median'],8.5)
+        draft=self.run_action('Artifact & Run Binding','sealed_protocol_draft',vault=result['vault'],problem='regression',method='walk_forward',folds=3,metrics=['mae','rmse'])
+        job=self.run_action('Ingestion & Validation Queue','sealed_cv_submit',protocol=draft['protocol'],models=['dummy','ridge'])['job']
+        done=self.core._queue().wait(job,60)
+        self.assertEqual(done['state'],'COMPLETED',done)
+        saved=self.run_action('Ingestion & Validation Queue','sealed_cv_collect',job=job)
+        self.assertEqual(saved,self.run_action('Artifact & Run Binding','sealed_cv_read',artifact=saved['artifact']))
+        advice=self.run_action('Smart Advisor Health Checks','sealed_cv_advice',artifact=saved['artifact'])
+        self.assertTrue(advice['baseline_available']);self.assertFalse(advice['auto_execute'])
+        self.assertEqual(len(advice['comparisons']),2)
+        other=self.projects.create('Foreign CV');foreign=_ProjectWorkbenchCore(self.projects,other['project'],other['revision'])
+        with self.assertRaises(PermissionError):foreign._cv_read(saved['artifact'])
+        with self.assertRaises(PermissionError):foreign._cv_submit(draft['protocol'],['ridge'])
+
 
     def test_protocol_draft_time_only(self):
         r=self.run_action('Artifact & Run Binding','protocol_draft',binding=self.binding,problem='regression',method='walk_forward',folds=3,metrics=['rmse','mae'],gap=2)

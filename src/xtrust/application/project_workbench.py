@@ -42,6 +42,7 @@ class _ProjectWorkbenchCore:
         self.store=projects.store
         self.registry=self.attachments.registry
         self._job_queue=None
+        self._cv_jobs={}
         with closing(self.store.connect()) as db,db:
             db.execute("""CREATE TABLE IF NOT EXISTS workbench_artifacts(
                 project TEXT NOT NULL REFERENCES projects(id),
@@ -65,6 +66,7 @@ class _ProjectWorkbenchCore:
         if self._job_queue is not None:
             self._job_queue.close()
             self._job_queue=None
+            self._cv_jobs.clear()
 
     def _queue(self):
         from .projected_worker import ProjectedJobQueue
@@ -141,6 +143,64 @@ class _ProjectWorkbenchCore:
         result=verify_vault(raw,digest(raw),capsule)
         result['note']='Sealed ingestion persisted no full plaintext snapshot; integrity only, not OS isolation or key custody qualification.'
         return capsule,{'vault':vault,'source_sha256':obj['source_sha256'],'full_snapshot_persisted':False,'g01_g02':'PLAN_ONLY',**result}
+
+    def _cv_draft(self,vault,**args):
+        from xtrust.domain.cv_preregistration import draft_protocol
+        raw,info=self._sealed_capsule(vault)
+        proof=draft_protocol(raw,info['capsule_sha256'],**args)
+        key=self._save_cv('sealed_protocol',vault,proof)
+        return {'protocol':key,**proof}
+
+    def _save_cv(self,kind,parent,payload):
+        record={'format':kind,'project':self.project,'revision':self.revision,
+                'parent':parent,'proof':payload}
+        with closing(self.store.connect()) as db,db:
+            db.execute('BEGIN IMMEDIATE');self.projects._expect(db,self.project,self.revision)
+            key=self.store.put_in_transaction(db,canonical_json(record),(parent,self.revision))
+            self._register_scoped(db,kind,key)
+        return key
+
+    def _read_cv(self,kind,key):
+        rec=self._read_scoped(key,kind)
+        if set(rec)!={'format','project','revision','parent','proof'} or rec['format']!=kind or (rec['project'],rec['revision'])!=(self.project,self.revision):
+            raise PermissionError('CV artifact scope')
+        with closing(self.store.connect()) as db,db:
+            db.execute('BEGIN')
+            if self.store.parents(db,key)!=sorted({rec['parent'],self.revision}):
+                raise PermissionError('CV artifact lineage')
+        return rec
+
+    def _cv_request(self,protocol,models):
+        rec=self._read_cv('sealed_protocol',protocol)
+        raw,info=self._sealed_capsule(rec['parent'])
+        return raw,info['capsule_sha256'],{'protocol':rec['proof'],'models':models}
+
+    def _cv_submit(self,protocol,models):
+        raw,sha,options=self._cv_request(protocol,models)
+        job=self._queue()._submit(raw,sha,'__cv_internal__',[],options)
+        self._cv_jobs[job]=(protocol,list(models))
+        while len(self._cv_jobs)>32:self._cv_jobs.pop(next(iter(self._cv_jobs)))
+        return {'job':job,'protocol':protocol,'scope':'INNER_CV_INTERNAL_ONLY','g03':'DRAFT_NOT_APPROVED'}
+
+    def _cv_collect(self,job):
+        from xtrust.domain.capsule_cv import validate_receipt
+        if job not in self._cv_jobs:raise PermissionError('Unknown scoped CV job')
+        protocol,models=self._cv_jobs[job]
+        result=self._queue().status(job)
+        if result['state']!='COMPLETED' or result['result'] is None:
+            raise ValueError('Completed CV result required')
+        raw,sha,options=self._cv_request(protocol,models)
+        validate_receipt(result['result'],raw,sha,options)
+        key=self._save_cv('sealed_cv_result',protocol,{'models':models,'result':result['result']})
+        return {'artifact':key,**result['result']}
+
+    def _cv_read(self,artifact):
+        from xtrust.domain.capsule_cv import validate_receipt
+        rec=self._read_cv('sealed_cv_result',artifact)
+        proof=rec['proof']
+        raw,sha,options=self._cv_request(rec['parent'],proof['models'])
+        validate_receipt(proof['result'],raw,sha,options)
+        return {'artifact':artifact,**proof['result']}
 
     def _vault_audit(self,vault):
         from xtrust.domain.vault_package import verify_vault
@@ -292,6 +352,17 @@ class _ProjectWorkbenchCore:
         from xtrust.application.data_hub import summarize
         a=parse_request(tab,action,raw)
         self._scope()
+        if action=='sealed_protocol_draft':return self._cv_draft(**a)
+        if action=='sealed_cv_submit':return self._cv_submit(**a)
+        if action=='sealed_cv_collect':return self._cv_collect(**a)
+        if action=='sealed_cv_read':return self._cv_read(**a)
+        if action=='sealed_cv_advice':
+            from xtrust.domain.capsule_cv import advise
+            rec=self._read_cv('sealed_cv_result',a['artifact'])
+            raw,sha,options=self._cv_request(rec['parent'],rec['proof']['models'])
+            return advise(rec['proof']['result'],raw,sha,options)
+        if action in ('queue_submit','queue_sealed') and a.get('method')=='__cv_internal__':
+            raise PermissionError('CV requires a scoped sealed protocol')
         if action=='protocol_draft':
             from xtrust.domain.cv_preregistration import draft_protocol
             binding=a.pop('binding');capsule,sha=self._capsule(binding)
