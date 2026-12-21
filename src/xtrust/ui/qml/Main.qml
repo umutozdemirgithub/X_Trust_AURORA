@@ -82,6 +82,7 @@ ApplicationWindow {
                         anchors.fill: parent
                         Label { text: "Diagnostic task only — no scientific training"; wrapMode: Text.Wrap; Layout.fillWidth: true }
                         Label { text: jobBridge.status }
+                        Label { text: jobBridge.error; visible: text.length > 0; wrapMode: Text.Wrap; Layout.fillWidth: true }
                         ProgressBar { from: 0; to: 100; value: jobBridge.progress; Layout.fillWidth: true }
                         Label { text: jobBridge.runId; elide: Text.ElideRight; Layout.fillWidth: true }
                         RowLayout {

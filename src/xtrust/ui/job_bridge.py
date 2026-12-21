@@ -33,6 +33,10 @@ class JobBridge(QObject):
     def progress(self):
         return self._snapshot.progress if self._snapshot else 0
 
+    @Property(str, notify=changed)
+    def error(self):
+        return self._snapshot.error if self._snapshot else ""
+
     @Property(bool, notify=changed)
     def busy(self):
         return self.status in ("QUEUED", "RUNNING")

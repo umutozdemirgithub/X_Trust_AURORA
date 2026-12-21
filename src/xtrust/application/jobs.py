@@ -13,9 +13,12 @@ class JobSnapshot:
     error: str = ""
 
 class JobManager:
-    def __init__(self, workers=2, capacity=32):
+    def __init__(self, workers=2, capacity=32, history_limit=256):
         if not 1 <= workers <= capacity:
             raise ValueError("Invalid worker capacity")
+        if type(history_limit) is not int or history_limit < capacity:
+            raise ValueError("Invalid history limit")
+        self._history_limit = history_limit
         self._pool = ThreadPoolExecutor(max_workers=workers)
         self._capacity = capacity
         self._lock = RLock()
@@ -28,6 +31,11 @@ class JobManager:
         with self._lock:
             if self._closed or sum(not f.done() for _, _, f in self._jobs.values()) >= self._capacity:
                 raise RuntimeError("Queue unavailable")
+            while len(self._jobs) >= self._history_limit:
+                oldest = next((k for k, (_, _, f) in self._jobs.items() if f.done()), None)
+                if oldest is None:
+                    raise RuntimeError("History capacity unavailable")
+                del self._jobs[oldest]
             key = uuid4().hex
             token = Event()
             ready = transition(JobState.NOT_RUN, JobState.READY)
