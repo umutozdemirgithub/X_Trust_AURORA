@@ -6,7 +6,7 @@ from xtrust.infrastructure.branches import BranchRegistry
 from xtrust.domain.gates import Gate, Scope, Purpose
 
 
-class ScientificService:
+class _BranchAnalysisCore:
     def __init__(self, store, dataset_key):
         self._store = store
         self._root = dataset_key
@@ -40,3 +40,23 @@ class ScientificService:
         data = json.loads(raw)
         allowed = set(plan['train'])
         return tuple(tuple(row) for key, row in zip(Snapshot(raw).row_ids, data['rows']) if key in allowed)
+
+
+class ScientificService(_BranchAnalysisCore):
+    """Production facade: deny before reading any scientific artifact."""
+    @staticmethod
+    def _authorize():
+        from xtrust.application.execution_policy import ExecutionPolicy, Operation
+        ExecutionPolicy().authorize(Operation.SCIENTIFIC)
+
+    def start(self):
+        self._authorize()
+        return super().start()
+
+    def advance(self, branch, gate, evidence):
+        self._authorize()
+        return super().advance(branch, gate, evidence)
+
+    def training_analysis_rows(self, branch):
+        self._authorize()
+        return super().training_analysis_rows(branch)

@@ -1,7 +1,7 @@
 import unittest
 from contextlib import closing
 from tests.unit import test_trusted
-from xtrust.application.scientific_service import ScientificService
+from xtrust.application.scientific_service import _BranchAnalysisCore as ScientificService
 from xtrust.domain.artifacts import canonical_json
 from xtrust.domain.gates import Gate
 
