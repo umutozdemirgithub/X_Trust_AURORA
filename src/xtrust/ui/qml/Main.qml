@@ -348,6 +348,16 @@ ApplicationWindow {
                                 property url csvUrl
                                 property url validationUrl
                                 property url testUrl
+                                DropArea {
+                                    Layout.fillWidth: true; Layout.preferredHeight: 56
+                                    enabled: scientificBridge.trustedLocal && projectBridge.loaded
+                                    onDropped: function(drop) {
+                                        if (drop.hasUrls && drop.urls.length === 1) { guided.csvUrl = drop.urls[0]; guided.info = scientificBridge.inspectCsv(guided.csvUrl, delimiter.currentText); guided.outcome = ({}) }
+                                    }
+                                    Rectangle { anchors.fill: parent; radius: 8; color: parent.containsDrag ? window.accent : "transparent"; border.color: window.accent
+                                        Label { anchors.centerIn: parent; text: "Drop one trusted CSV file here"; color: window.textMain }
+                                    }
+                                }
                                 FileDialog { id: csvDialog; nameFilters: ["CSV files (*.csv)"]; onAccepted: { guided.csvUrl = selectedFile; guided.info = scientificBridge.inspectCsv(selectedFile, delimiter.currentText); guided.outcome = ({}) } }
                                 FileDialog { id: validationDialog; nameFilters: ["Public PEM keys (*.pem)"]; onAccepted: guided.validationUrl = selectedFile }
                                 FileDialog { id: testDialog; nameFilters: ["Public PEM keys (*.pem)"]; onAccepted: guided.testUrl = selectedFile }
@@ -372,6 +382,7 @@ ApplicationWindow {
                                         property string kindValue: kindPicker.currentText
                                         Layout.fillWidth: true
                                         Label { text: modelData; textFormat: Text.PlainText; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                        Label { text: (guided.info.column_missing || [])[index] + " missing"; color: window.textMuted }
                                         ProjectCombo { id: rolePicker; model: ["ignore", "feature", "target", "id", "group", "time", "sensitive"] }
                                         ProjectCombo { id: kindPicker; model: ["text", "integer", "float", "boolean", "datetime", "category"]; currentIndex: Math.max(0, model.indexOf(guided.info.kinds[index])) }
                                     }

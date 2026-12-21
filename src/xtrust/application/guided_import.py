@@ -10,6 +10,7 @@ def inspect_csv(path, delimiter=','):
     raw = _bounded_read(Path(path), 4_000_000)
     data = decode_csv(raw, delimiter=delimiter)
     return {'columns': list(data.columns), 'kinds': [k.value for k in suggest_schema(data)],
+            'column_missing': [sum(row[i] is None for row in data.rows) for i in range(len(data.columns))],
             'rows': len(data.rows), 'missing': sum(v is None for row in data.rows for v in row), 'sha256': digest(raw)}
 
 

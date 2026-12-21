@@ -21,6 +21,8 @@ def test_split_options_and_missing(tmp_path):
     csv.write_text('x,y\n1,\n3,4\n')
     info = inspect_csv(csv)
     assert info['missing'] == 1
+    assert info['column_missing'] == [0, 1]
+    assert 'rows_preview' not in info
     key = tmp_path / 'key.pem'
     key.write_text('placeholder')
     args = (str(csv), info['sha256'], ['feature', 'target'], info['kinds'], str(key), str(key))
