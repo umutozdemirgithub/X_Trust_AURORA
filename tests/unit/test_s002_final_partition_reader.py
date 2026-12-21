@@ -28,3 +28,16 @@ class FinalPartitionReaderTests(unittest.TestCase):
     def test_tampered_package(self):
         with self.assertRaises(ValueError):
             read_test_projection(self.raw+b' ',digest(self.raw),self.capsule,self.b)
+
+    def test_final_scoring(self):
+        from xtrust.domain.cv_preregistration import draft_protocol
+        from xtrust.domain.final_evaluation import evaluate_final
+        sha = digest(self.capsule)
+        protocol = draft_protocol(self.capsule,sha,problem='regression',method='walk_forward',folds=3,metrics=['mae','rmse'],seed=42,gap=0)
+        options = {'protocol':protocol,'models':['ridge']}
+        result = evaluate_final(self.raw,digest(self.raw),self.capsule,sha,options,'ridge',self.b)
+        self.assertEqual(result['payload']['test_rows'],len(self.expected))
+        self.assertLess(result['payload']['scores']['mae'],3)
+        self.assertFalse(result['payload']['authorization'])
+        with self.assertRaises(ValueError):
+            evaluate_final(self.raw,digest(self.raw),self.capsule,sha,options,'dummy',self.b)
