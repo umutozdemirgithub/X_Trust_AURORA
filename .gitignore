@@ -1,0 +1,60 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Builds and package outputs
+build/
+dist/
+*.exe
+*.msi
+*.msix
+*.zip
+*.7z
+*.whl
+*.egg-info/
+
+# Data, model binaries and reports
+*.pkl
+*.pickle
+*.joblib
+*.onnx
+*.pt
+*.pth
+*.h5
+*.hdf5
+*.parquet
+*.csv
+*.xlsx
+*.sqlite
+*.db
+*.pdf
+*.png
+*.jpg
+*.tiff
+
+# Sensitive data / environment
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials*.json
+secrets*.json
+
+# Logs and local workspace
+*.log
+logs/
+outputs/
+artifacts/
+checkpoints/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
