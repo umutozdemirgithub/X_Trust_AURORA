@@ -6,7 +6,8 @@ class ClosureMatrixTests(unittest.TestCase):
         rows=inventory()
         self.assertEqual(len(rows),72)
         from xtrust.domain.engine_inventory import ALL_METHODS
-        self.assertEqual(sum(len(r[3]) for r in rows),95+len(ALL_METHODS))
+        from xtrust.domain.workbench_catalog import SEALED_HUB_VIEWS
+        self.assertEqual(sum(len(r[3]) for r in rows),95+len(ALL_METHODS)+len(SEALED_HUB_VIEWS))
         self.assertEqual(len({r[2] for r in rows}),72)
     def test_empty(self):
         rows,status=review({})

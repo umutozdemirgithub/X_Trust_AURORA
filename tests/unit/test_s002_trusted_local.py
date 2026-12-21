@@ -32,6 +32,14 @@ class TrustedLocalTests(unittest.TestCase):
                 vault=run('Local & File Upload','import_sealed_csv',path=str(p),sha256=digest(p.read_bytes()),roles=['feature','target','time'],kinds=['integer']*3,method='temporal',validation_public_pem=pem(),test_public_pem=pem())
                 self.assertFalse(vault['full_snapshot_persisted'])
                 self.assertEqual(run('Access Control & Encryption','vault_audit',vault=vault['vault']),vault)
+                from xtrust.domain.workbench_catalog import SEALED_HUB_VIEWS
+                for tab, action in SEALED_HUB_VIEWS.items():
+                    with self.subTest(view=action):
+                        view=run(tab,action,vault=vault['vault'])
+                        self.assertEqual(view['train_rows'],36)
+                        self.assertFalse(view['authorization'])
+                        self.assertNotIn('rows',view)
+                self.assertEqual(run('Holdout Vault','sealed_partition_status',vault=vault['vault'])['release'],'BLOCKED')
                 analysis=run('Robust Summary Statistics','sealed_summary',vault=vault['vault'],columns=['x'])
                 result=wb._core._queue().wait(analysis['job'],60)
                 self.assertEqual(result['state'],'COMPLETED')

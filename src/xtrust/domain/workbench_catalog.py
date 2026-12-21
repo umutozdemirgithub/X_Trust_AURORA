@@ -70,6 +70,18 @@ NOTES = {
     'card':'Metadata validation only; no consent authorization.',
 }
 
+# Read-only views of a verified sealed training projection.
+SEALED_HUB_VIEWS = {
+    'Strict Schema Definition': 'sealed_schema',
+    'Target & Entity Mapping': 'sealed_roles',
+    'Cryptographic Snapshotting': 'sealed_snapshot',
+    'Upstream Source Tracking': 'sealed_source',
+    'Transformation Audit Trail': 'sealed_lineage',
+    'Feature Dictionary': 'sealed_dictionary',
+    'Quality & Readiness Badges': 'sealed_quality',
+    'Holdout Vault': 'sealed_partition_status',
+}
+
 def actions(tab):
     if tab not in {t for m in MODULES_V22 for t in m.tabs}:
         raise ValueError('Unknown architecture tab')
@@ -81,6 +93,8 @@ def actions(tab):
     if tab in HUB:
         a,r,o=HUB[tab]
         routes=[{'action':a,'required':list(r),'optional':list(o),'note':NOTES.get(a,'Project/revision-bound; isolation required.')}]
+        if tab in SEALED_HUB_VIEWS:
+            routes.append({'action':SEALED_HUB_VIEWS[tab],'required':['vault'],'optional':[], 'note':'Verified sealed train projection metadata only; no holdout release.'})
         if tab=='Artifact & Run Binding':
             routes.append({'action':'protocol_draft','required':['binding','problem','method','folds','metrics'],
                            'optional':['seed','gap'],'note':'Train-only inner CV draft, not G03 approval.'})

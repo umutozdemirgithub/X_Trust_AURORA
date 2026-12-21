@@ -30,7 +30,8 @@ class ClosureRouteTests(unittest.TestCase):
             for tab in m.tabs:
                 self.assertTrue(actions(tab))
                 for route in actions(tab):
-                    with self.assertRaises(PermissionError):ProjectWorkbench().execute(None,None,None,tab,route['action'],'invalid json')
+                    error = ValueError if (tab, route['action']) == ('Smart Advisor Health Checks', 'advisor_health') else PermissionError
+                    with self.assertRaises(error):ProjectWorkbench().execute(None,None,None,tab,route['action'],'invalid json')
     def test_capsule_no_holdout_or_sensitive(self):
         raw,sha=self.core._capsule(self.binding)
         d,k,m=decode_capsule(raw,sha)

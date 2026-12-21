@@ -144,6 +144,25 @@ class _ProjectWorkbenchCore:
         result['note']='Sealed ingestion persisted no full plaintext snapshot; integrity only, not OS isolation or key custody qualification.'
         return capsule,{'vault':vault,'source_sha256':obj['source_sha256'],'full_snapshot_persisted':False,'g01_g02':'PLAN_ONLY',**result}
 
+    def _sealed_hub_view(self, action, vault):
+        from xtrust.domain.train_capsule import decode_capsule
+        raw, info = self._sealed_capsule(vault)
+        data, kinds, meta = decode_capsule(raw, info['capsule_sha256'])
+        fields = [{'name': n, 'kind': k.value, 'role': r.value}
+                  for n, k, r in zip(data.columns, kinds, data.roles)]
+        views = {
+            'sealed_schema': {'columns': fields, 'contract_hash': meta['contract_hash']},
+            'sealed_roles': {'columns': fields},
+            'sealed_snapshot': {'projection_hash': meta['projection_hash'], 'capsule_sha256': info['capsule_sha256']},
+            'sealed_source': {'source_sha256': info['source_sha256'], 'dataset_hash': meta['dataset_hash']},
+            'sealed_lineage': {k: meta[k] for k in ('dataset_hash','contract_hash','split_hash','projection_hash')},
+            'sealed_dictionary': {'columns': fields},
+            'sealed_quality': {'quality': data.quality()},
+            'sealed_partition_status': {k: info[k] for k in ('validation_rows','test_rows','release','status')},
+        }
+        return {'vault': vault, 'scope': 'TRAIN_PROJECTION_METADATA', 'train_rows': len(data.rows),
+                'authorization': False, **views[action]}
+
     def _cv_draft(self,vault,**args):
         from xtrust.domain.cv_preregistration import draft_protocol
         raw,info=self._sealed_capsule(vault)
@@ -402,6 +421,8 @@ class _ProjectWorkbenchCore:
         from xtrust.application.data_hub import summarize
         a=parse_request(tab,action,raw)
         self._scope()
+        from xtrust.domain.workbench_catalog import SEALED_HUB_VIEWS
+        if action in SEALED_HUB_VIEWS.values(): return self._sealed_hub_view(action, **a)
         if action=='sealed_protocol_draft':return self._cv_draft(**a)
         if action=='sealed_cv_register':return self._cv_register(**a)
         if action=='sealed_cv_run_registered':return self._cv_run_registered(**a)
