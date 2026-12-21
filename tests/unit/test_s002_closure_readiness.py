@@ -27,3 +27,17 @@ class ClosureReadinessTests(unittest.TestCase):
     def test_failed_probe_not_overridden(self):
         self.args.update(isolation_observations={p.value:p is not Probe.NETWORK_DENIED for p in Probe},independent_isolation_verified=True)
         self.assertIn('INDEPENDENT_OS_ISOLATION',readiness(**self.args).blockers)
+
+    def test_deferred_missing_advanced(self):
+        from xtrust.application.closure_readiness import DEFERRED_PROBES
+        self.args.update(defer_advanced_isolation=True, isolation_observations={p.value:True for p in Probe if p.value not in DEFERRED_PROBES})
+        r=readiness(**self.args)
+        self.assertEqual(r.deferred_probes,DEFERRED_PROBES)
+        self.assertNotIn('INDEPENDENT_OS_ISOLATION',r.blockers)
+        self.assertEqual(r.scientific_access,'BLOCKED')
+    def test_deferral_does_not_hide_failure(self):
+        self.args.update(defer_advanced_isolation=True,isolation_observations={p.value:p is not Probe.NETWORK_DENIED for p in Probe})
+        self.assertIn('OBSERVED_ADVANCED_ISOLATION_FAILURE',readiness(**self.args).blockers)
+    def test_deferral_keeps_core_probes(self):
+        self.args.update(defer_advanced_isolation=True)
+        self.assertIn('INDEPENDENT_OS_ISOLATION',readiness(**self.args).blockers)
