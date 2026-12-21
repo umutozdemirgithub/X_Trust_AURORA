@@ -629,8 +629,45 @@ ApplicationWindow {
                                                 Label { text: Number(modelData.mean).toPrecision(5) + " ± " + Number(modelData.sd).toPrecision(4); textFormat: Text.PlainText; color: window.accent }
                                             }
                                         }
+                                        property var scientificView: guidedAnalysisMode && outcome.status === "COMPLETED" && outcome.result ? scientificBridge.analysisPresentation(outcome.result) : ({})
+                                        FileDialog { id: analysisExport; fileMode: FileDialog.SaveFile; nameFilters: ["Scientific receipt (*.json)"]; onAccepted: exportNotice.text = scientificBridge.exportAnalysis(selectedFile, actionLayout.outcome.result) ? "Export saved" : "Export rejected (choose a new file)" }
+                                        ColumnLayout {
+                                            visible: !!actionLayout.scientificView.method
+                                            Layout.fillWidth: true
+                                            Label { text: "TRAIN ONLY · " + (actionLayout.scientificView.method || ""); color: window.accent; font.bold: true }
+                                            Label { text: "Complete cases: " + (actionLayout.scientificView.complete_cases || 0) + " / " + (actionLayout.scientificView.train_rows || 0); color: window.textMain }
+                                            Canvas {
+                                                id: scientificPlot
+                                                property var view: actionLayout.scientificView
+                                                visible: (view.points || []).length > 0
+                                                Layout.fillWidth: true; Layout.preferredHeight: visible ? 240 : 0
+                                                onViewChanged: requestPaint()
+                                                onWidthChanged: requestPaint()
+                                                onHeightChanged: requestPaint()
+                                                Connections { target: window; function onDarkChanged() { scientificPlot.requestPaint() } }
+                                                onPaint: {
+                                                    var ctx=getContext("2d"); ctx.clearRect(0,0,width,height)
+                                                    var pts=view.points || []; if (!pts.length || width<100 || height<80) return
+                                                    var xs=pts.map(function(p){return p.x}), ys=pts.map(function(p){return p.y})
+                                                    var lo=Math.min.apply(null,xs), hi=Math.max.apply(null,xs), bot=Math.min.apply(null,ys), top=Math.max.apply(null,ys)
+                                                    var l=64,r=width-18,t=20,b=height-44
+                                                    ctx.strokeStyle=window.textMuted; ctx.fillStyle=window.textMuted; ctx.font="11px sans-serif"
+                                                    ctx.beginPath();ctx.moveTo(l,t);ctx.lineTo(l,b);ctx.lineTo(r,b);ctx.stroke()
+                                                    for(var i=0;i<=4;i++){var f=i/4;ctx.fillText((lo+(hi-lo)*f).toPrecision(3),l+(r-l)*f-10,b+14);ctx.fillText((top-(top-bot)*f).toPrecision(3),2,t+(b-t)*f+4)}
+                                                    ctx.fillText(view.xlabel || "",l,b+32);ctx.fillText(view.ylabel || "",l,12)
+                                                    ctx.strokeStyle=window.accent;ctx.fillStyle=window.accent;ctx.beginPath()
+                                                    for(var j=0;j<pts.length;j++){var x=l+(r-l)*(hi===lo?0.5:(pts[j].x-lo)/(hi-lo));var y=b-(b-t)*(top===bot?0.5:(pts[j].y-bot)/(top-bot));if(view.style==="scatter"){ctx.fillRect(x-2,y-2,4,4)}else if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
+                                                    if(view.style!=="scatter")ctx.stroke()
+                                                }
+                                            }
+                                            Repeater { model: actionLayout.scientificView.rows || []; delegate: RowLayout { required property var modelData; Layout.fillWidth: true; Label { text: modelData.label; textFormat: Text.PlainText; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap } Label { text: modelData.value; textFormat: Text.PlainText; color: window.textMain; Layout.maximumWidth: 280; wrapMode: Text.Wrap } } }
+                                            Label { text: "Scientific interpretation limits"; color: window.accent; font.bold: true }
+                                            Repeater { model: actionLayout.scientificView.advice || []; delegate: Label { required property string modelData; text: modelData; textFormat: Text.PlainText; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap } }
+                                            PremiumButton { text: "Export verified scientific receipt"; onClicked: analysisExport.open() }
+                                            Label { id: exportNotice; color: window.textMain }
+                                        }
                                         ScrollView {
-                                            visible: actionLayout.outcome.status === "COMPLETED"
+                                            visible: actionLayout.outcome.status === "COMPLETED" && !actionLayout.scientificView.method
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: visible ? 160 : 0
                                             clip: true

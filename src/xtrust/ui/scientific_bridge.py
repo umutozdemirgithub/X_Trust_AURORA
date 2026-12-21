@@ -86,6 +86,27 @@ class ScientificBridge(QObject):
         except (ValueError, TypeError, OverflowError):
             return {'status':'REJECTED','message':'Select columns and enter valid numeric parameters.'}
 
+    @Slot('QVariantMap', result='QVariantMap')
+    def analysisPresentation(self, receipt):
+        from xtrust.application.analysis_presentation import presentation
+        try:
+            return presentation(receipt)
+        except (ValueError, TypeError, KeyError, OverflowError):
+            return {}
+
+    @Slot(QUrl, 'QVariantMap', result=bool)
+    def exportAnalysis(self, url, receipt):
+        from xtrust.application.analysis_presentation import presentation
+        from xtrust.domain.artifacts import canonical_json
+        try:
+            if not self.trustedLocal or not url.isLocalFile(): return False
+            presentation(receipt)
+            with open(url.toLocalFile(), 'xb') as stream:
+                stream.write(canonical_json(receipt))
+            return True
+        except (ValueError, TypeError, KeyError, OSError, OverflowError):
+            return False
+
     @Slot(str, result='QVariantMap')
     def analysisStatus(self, job):
         import json
