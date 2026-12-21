@@ -15,6 +15,7 @@ from .closure_diagnostics import zero_mass, format_audit, range_audit, separabil
 from .consolidated_science import histogram_mi, trend
 from .scientific_inference import bootstrap_mean
 from .descriptive import describe
+from .science_expansion import fuzzy_duplicates, label_conflicts, embedding_shift
 
 from .engine_inventory import METHODS, ALL_METHODS
 
@@ -33,7 +34,7 @@ def analyze(data, kinds, plan, *, method, columns, options=None):
     if type(options) is not dict: raise ValueError('Options must be a mapping')
     limits={'bootstrap_mean':{'resamples','seed','confidence'},'lof':{'neighbors'},'histogram_mi':{'bins'},
             'pca':{'components'},'tsne':{'perplexity'},'silhouette':{'k'},'seasonality':{'period'},
-            'acf':{'lags'},'welch':{'fs','segment'},'range_audit':{'lower','upper'}}
+            'acf':{'lags'},'welch':{'fs','segment'},'range_audit':{'lower','upper'},'fuzzy_duplicates':{'threshold'}}
     if set(options)-limits.get(method,set()): raise ValueError('Unexpected method options')
     contract=bind_contract(data,kinds)
     rows=require_train_only(data, plan, contract, plan.train)
@@ -48,11 +49,11 @@ def analyze(data, kinds, plan, *, method, columns, options=None):
     indices=[data.columns.index(c) for c in columns]
     if method=='class_balance' and (len(columns)!=1 or columns[0] not in contract.targets):
         raise ValueError('Select a target')
-    if method in ('feature_target','separability') and (columns[-1] not in contract.targets or not set(columns[:-1])<=set(contract.features)):
+    if method in ('feature_target','separability','label_conflicts') and (columns[-1] not in contract.targets or not set(columns[:-1])<=set(contract.features)):
         raise ValueError('Select features followed by target')
     if method=='temporal_gaps' and (len(columns)!=1 or columns[0] not in contract.time_columns):
         raise ValueError('Select a time column')
-    if method in ('isolation_forest','lof','pca','tsne','silhouette','vif') and not set(columns)<=set(contract.features):
+    if method in ('isolation_forest','lof','pca','tsne','silhouette','vif','embedding_shift') and not set(columns)<=set(contract.features):
         raise PermissionError('Unsupervised methods require feature-only selection')
     if method=='bootstrap_mean' and (type(options.get('resamples',2000)) is not int or len(rows)*options.get('resamples',2000)>5_000_000):
         raise ValueError('Bootstrap operation budget exceeded')
@@ -91,11 +92,16 @@ def analyze(data, kinds, plan, *, method, columns, options=None):
     def format_check():
         if len(columns)!=1: raise ValueError('One text field required')
         return format_audit([r[0] for r in clean])
+    def fuzzy():
+        if len(columns)!=1: raise ValueError('One text column required')
+        return fuzzy_duplicates([r[0] for r in clean],**options)
     calls={
         'profile':profile,'types':lambda:{c:info['types'] for c,info in profile()['columns'].items()},
         'cardinality':lambda:profile()['columns'],'constant':lambda: {c:{'dominant_fraction':max(Counter(canonical_json(r[j]) for r in selected if r[j] is not None).values(),default=0)/max(1,sum(r[j] is not None for r in selected))} for j,c in enumerate(columns)},
         'missingness':lambda:{'missing_counts':q()['missing'],'complete_rows':len(clean)},
         'duplicates':lambda:{'exact_duplicates':q()['duplicate_rows']},
+        'fuzzy_duplicates':fuzzy,'label_conflicts':lambda:label_conflicts(clean),
+        'embedding_shift':lambda:embedding_shift(numeric()),
         'summary':lambda:quality.robust_summary(series()),'bootstrap_mean':lambda:bootstrap_mean(series(),**options),
         'format_audit':format_check,'range_audit':lambda:range_audit(series(),**options),'separability':separation,'train_window_drift':drift,
         'shape':lambda:expanded.shape(series()),'shapiro':lambda:quality.normality(series()),
@@ -114,7 +120,7 @@ def analyze(data, kinds, plan, *, method, columns, options=None):
         'reproducibility':lambda:{'dataset':data.version_hash,'contract':contract.contract_hash,'split':plan.split_hash},
         'report_payload':lambda:{'profile':profile(),'quality':q(),'recommendations':recommendations()},
     }
-    temporal={'seasonality','trend','stationarity_screen','acf','welch','temporal_gaps','train_window_drift'}
+    temporal={'seasonality','trend','stationarity_screen','acf','welch','temporal_gaps','train_window_drift','embedding_shift'}
     if method in temporal and (plan.method not in ('temporal','rolling') or len(clean)!=len(selected) or tuple(sorted(plan.train))!=plan.train):
         raise ValueError('Time-series methods need chronological split and no missing observations')
     if method in temporal:
@@ -122,7 +128,7 @@ def analyze(data, kinds, plan, *, method, columns, options=None):
         t=[r[data.columns.index(contract.time_columns[0])] for r in rows]
         if any(type(v) not in (int,float) for v in t) or any(b<=a for a,b in zip(t,t[1:])):
             raise ValueError('Strictly increasing numeric timestamps required')
-        if method not in ('temporal_gaps','train_window_drift') and len(t)>2:
+        if method not in ('temporal_gaps','train_window_drift','embedding_shift') and len(t)>2:
             step=t[1]-t[0]
             if any(not math.isclose(b-a,step,rel_tol=1e-8,abs_tol=0) for a,b in zip(t,t[1:])):
                 raise ValueError('Uniform sampling required')

@@ -35,9 +35,9 @@ try {
     $code=$LASTEXITCODE
     $ErrorActionPreference=$old
     $counts=Get-Content -Raw -LiteralPath (Join-Path $Evidence 'S002_COUNTS.json') | ConvertFrom-Json
-    if ($code -ne 0 -or $counts.total -lt 307 -or $counts.skipped -ne 0 -or $counts.failures -ne 0 -or $counts.errors -ne 0) { throw 'Focused regression not clean; no qualification' }
+    if ($code -ne 0 -or $counts.total -lt 323 -or $counts.skipped -ne 0 -or $counts.failures -ne 0 -or $counts.errors -ne 0) { throw 'Focused regression not clean; no qualification' }
     $stage='native_regression_build_smoke'
-    & (Join-Path $PSScriptRoot 'qualify_windows.ps1') -Python $python -Evidence $Evidence -MinimumTests 560
+    & (Join-Path $PSScriptRoot 'qualify_windows.ps1') -Python $python -Evidence $Evidence -MinimumTests 590
     if ($LASTEXITCODE -ne 0) { throw 'Native qualification failed' }
     $stage='sandbox_preflight'
     & (Join-Path $PSScriptRoot 'probe_s002_sandbox.ps1') -Evidence (Join-Path $Evidence 'sandbox_preflight')

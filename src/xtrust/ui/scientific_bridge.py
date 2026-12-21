@@ -44,3 +44,8 @@ class ScientificBridge(QObject):
     def internalMethods(self, tab):
         from xtrust.domain.engine_inventory import METHODS
         return list(METHODS.get(tab, ()))
+
+    @Slot(str, result='QVariantList')
+    def componentMethods(self, tab):
+        from xtrust.domain.component_inventory import component_inventory
+        return [c for r in component_inventory() if r['tab']==tab for c in r['components']]

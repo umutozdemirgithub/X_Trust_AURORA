@@ -80,3 +80,48 @@ class DataHub:
         self._authorize()
         from xtrust.domain.hub_operations import check_constraints
         return check_constraints(self._registry.read(key), schema)
+
+    def rolling_plan(self, key, kinds, plan, **options):
+        self._authorize()
+        from xtrust.domain.science_expansion import rolling_windows
+        return rolling_windows(self._registry.read(key),kinds,plan,**options)
+
+    def proxy_audit(self,key,kinds,plan,**options):
+        self._authorize()
+        from xtrust.domain.science_expansion import proxy_association
+        return proxy_association(self._registry.read(key),kinds,plan,**options)
+
+    def image_profile(self,payload,expected_sha256=None):
+        self._authorize()
+        from xtrust.domain.science_expansion import inspect_image
+        return inspect_image(payload,expected_sha256)
+
+    def version_move(self,name,target,*,expected_event=None):
+        self._authorize()
+        from xtrust.infrastructure.dataset_history import DatasetHistory
+        return DatasetHistory(self._registry.store).move(name,target,expected_event=expected_event)
+
+    def version_tag(self,name,target):
+        self._authorize()
+        from xtrust.infrastructure.dataset_history import DatasetHistory
+        return DatasetHistory(self._registry.store).tag(name,target)
+
+    def lineage(self,key,*,direction='downstream'):
+        self._authorize()
+        from xtrust.infrastructure.dataset_history import DatasetHistory
+        return DatasetHistory(self._registry.store).trace(key,direction=direction)
+
+    def import_materialized_object(self,payload,*,expected_sha256,format,**options):
+        self._authorize()
+        from xtrust.domain.connector_payloads import checked_object
+        return self.import_bytes(checked_object(payload,expected_sha256=expected_sha256),format,**options)
+
+    def import_jsonl(self,payload,columns):
+        self._authorize()
+        from xtrust.domain.connector_payloads import decode_jsonl
+        return self._registry.put(decode_jsonl(payload,columns))
+
+    def import_sqlite(self,payload,table):
+        self._authorize()
+        from xtrust.domain.connector_payloads import decode_sqlite
+        return self._registry.put(decode_sqlite(payload,table))

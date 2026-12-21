@@ -367,7 +367,7 @@ ApplicationWindow {
                                 ProjectCombo { id: closureMode; Layout.fillWidth: true; model: ["Automatic", "Smart Guided", "Expert"]; Accessible.name: "Advisor mode" }
                                 Label { text: "Status: " + (closurePanel.advice.status || "NOT_QUALIFIED"); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { text: "Suggested: " + (closurePanel.advice.suggested_methods || []).join(", "); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                Label { text: "Parameterized engine methods: " + scientificBridge.internalMethods(closureTab.currentText).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { text: "Internal components (unqualified): " + scientificBridge.componentMethods(closureTab.currentText).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { text: "Project-data execution locked pending OS isolation and G01/G02 evidence."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { text: "Available synthetic demonstrations: " + (closurePanel.advice.available_demonstrations || []).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 property var selectedDemo: ({})
