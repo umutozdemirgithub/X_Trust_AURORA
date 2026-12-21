@@ -37,7 +37,23 @@ class Snapshot:
         plan = json.loads(payload)
         # Duplicate rows must be resolved before this strict split representation is used.
         ids = self.row_ids
-        return (plan['dataset'] == self.identity and plan['contract'] == digest(canonical_json(json.loads(contract_payload)))
-                and len(ids) == len(set(ids)) and set(plan['rows']) == set(ids)
-                and plan['method'] == 'random')
-        # Group/time provenance is intentionally denied until derived from trusted columns.
+        if not (plan['dataset'] == self.identity and plan['contract'] == digest(canonical_json(json.loads(contract_payload)))
+                and len(ids) == len(set(ids)) and set(plan['rows']) == set(ids)):
+            return False
+        method = plan['method']
+        if method == 'random':
+            return True
+        contract = json.loads(contract_payload)
+        data = json.loads(self._payload)
+        role, field = ('group_column', 'groups') if method == 'group' else ('time_column', 'timestamps')
+        column = contract.get(role)
+        if not isinstance(column, str) or column not in data['columns'] or column in contract['targets']:
+            return False
+        index = data['columns'].index(column)
+        values = [row[index] for row in data['rows']]
+        if method == 'group':
+            if not all(isinstance(v, str) and v.strip() for v in values):
+                return False
+        elif not all(type(v) is int for v in values):
+            return False
+        return plan[field] == dict(zip(ids, values))
