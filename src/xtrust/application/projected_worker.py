@@ -39,6 +39,32 @@ def _child(channel,ready,body):
         except (OSError,EOFError): pass
     finally: channel.close()
 
+def validate_result(result, raw, sha, method, columns, options):
+    """Bind untrusted worker output to the entire submitted request, not just its digest."""
+    data, _, provenance = decode_capsule(raw, sha)
+    if type(result) is not dict:
+        raise ValueError('Worker result shape')
+    if method == '__validate__':
+        q = data.quality()
+        expected = {'rows': q['rows'], 'missing_count': sum(q['missing'].values()),
+                    'duplicate_rows': q['duplicate_rows'], 'capsule_sha256': sha}
+        if canonical_json(result) != canonical_json(expected):
+            raise ValueError('Worker validation mismatch')
+        return
+    if set(result) != {'payload', 'sha256'} or type(result['payload']) is not dict:
+        raise ValueError('Worker result shape')
+    p = result['payload']
+    expected = {'version': 1, 'scope': 'TRAIN_CAPSULE_INTERNAL', 'method': method,
+                'columns': list(columns), 'options': options if options is not None else {},
+                'capsule_sha256': sha, 'train_rows': len(data.rows),
+                **{k: provenance[k] for k in ('dataset_hash', 'contract_hash', 'split_hash')}}
+    if any(k not in p or canonical_json(p[k]) != canonical_json(v) for k,v in expected.items()):
+        raise ValueError('Worker request binding mismatch')
+    if type(p.get('complete_cases')) is not int or not 0 <= p['complete_cases'] <= len(data.rows):
+        raise ValueError('Worker complete-case count')
+    if set(p) != set(expected) | {'complete_cases', 'limitations', 'result'} or digest(canonical_json(p)) != result['sha256']:
+        raise ValueError('Worker result integrity')
+
 def _run(raw,sha,method,columns,options,token,progress):
     import psutil
     from xtrust.infrastructure.windows_job import WindowsJob
@@ -73,10 +99,7 @@ def _run(raw,sha,method,columns,options,token,progress):
                 if type(obj) is not dict or set(obj)!={'status','result'} or obj['status']!='COMPLETED':
                     raise RuntimeError('Capsule computation failed')
                 result=obj['result']
-                if method=='__validate__':
-                    if result.get('capsule_sha256')!=sha: raise ValueError('Worker result binding')
-                elif result.get('payload',{}).get('capsule_sha256')!=sha or digest(canonical_json(result['payload']))!=result.get('sha256'):
-                    raise ValueError('Worker result binding')
+                validate_result(result,raw,sha,method,columns,options)
                 proc.join(3)
                 if proc.exitcode!=0: raise RuntimeError('Worker nonclean exit')
                 return {'result':result,'profile':{'peak_sampled_rss_bytes':peak,'sampled_cpu_seconds':cpu,

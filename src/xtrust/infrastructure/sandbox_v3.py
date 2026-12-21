@@ -71,6 +71,10 @@ def review(raw,control):
     expected=json.loads(expected_raw)
     if p['capsule_sha256']!=expected_sha or any(p[k]!=expected[k] for k in ('dataset_hash','contract_hash','split_hash')):
         raise ValueError('Capsule provenance mismatch')
+    from xtrust.domain.train_capsule import analyze_capsule
+    expected_result=analyze_capsule(expected_raw,expected_sha,method='summary',columns=['x'])
+    if canonical_json(r)!=canonical_json(expected_result):
+        raise ValueError('Full synthetic result mismatch')
     q=obj['profile']
     if q.get('windows_job_assigned') is not True or type(q.get('peak_sampled_rss_bytes')) is not int or q['peak_sampled_rss_bytes']<=0:
         raise ValueError('Windows job observation absent')
