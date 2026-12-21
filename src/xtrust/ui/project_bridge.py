@@ -62,3 +62,8 @@ class ProjectBridge(QObject):
     def autosaveMode(self, mode):
         if self.current and mode != self.mode:
             self.save(self.name, mode)
+
+    @Property('QVariantList',notify=changed)
+    def workflow(self):
+        from xtrust.application.project_navigation import project_navigation
+        return project_navigation(self.loaded)

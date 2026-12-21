@@ -413,8 +413,9 @@ ApplicationWindow {
                                             Label { text: modelData.name; color: window.textMain; font.pixelSize: 11; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                             RowLayout { Layout.fillWidth: true; Label { text: "○  " + modelData.status; color: window.textMuted; font.pixelSize: 10; Layout.fillWidth: true } Label { text: index < 6 ? "→ G0" + (index+2) : "END"; color: gateHue; font.pixelSize: 10 } }
                                         }
-                                        ToolTip.visible: gateHover.hovered; ToolTip.text: modelData.detail
+                                        ToolTip.visible: gateHover.hovered; ToolTip.text: projectBridge.workflow[index].detail
                                         HoverHandler { id: gateHover }
+                                        TapHandler { enabled: projectBridge.workflow[index].navigable; onTapped: appBridge.navigate(projectBridge.workflow[index].module) }
                                     }
                                 }
                             }
