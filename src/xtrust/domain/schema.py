@@ -66,3 +66,21 @@ def suggest_schema(dataset: Dataset) -> tuple[Kind, ...]:
         else:
             result.append(Kind.TEXT)
     return tuple(result)
+
+
+def validate_typed_schema(dataset: Dataset, kinds: tuple[Kind,...]) -> None:
+    """Verify actual typed cells, not merely a declaration hash."""
+    if type(dataset) is not Dataset or type(kinds) is not tuple or len(kinds)!=len(dataset.columns) or any(type(k) is not Kind for k in kinds):
+        raise ValueError('Invalid typed schema')
+    for i,(kind,role) in enumerate(zip(kinds,dataset.roles)):
+        if role is Role.ID and kind is not Kind.TEXT: raise ValueError('ID must remain text')
+        for row in dataset.rows:
+            value=row[i]
+            if value is None: continue
+            expected={Kind.TEXT:(str,),Kind.CATEGORY:(str,),Kind.INTEGER:(int,),Kind.FLOAT:(int,float),Kind.BOOLEAN:(bool,),Kind.DATETIME:(str,)}[kind]
+            if type(value) not in expected: raise ValueError('Declared kind does not match typed cell')
+            if kind is Kind.DATETIME:
+                # Match the same ISO-only validator used by the conversion operation.
+                if not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})?)?',value):
+                    raise ValueError('Invalid ISO datetime')
+                datetime.fromisoformat(value.replace('Z','+00:00'))

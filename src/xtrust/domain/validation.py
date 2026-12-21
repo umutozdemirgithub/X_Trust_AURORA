@@ -9,6 +9,22 @@ def data_contract(payload: bytes) -> bool:
     try:
         d = json.loads(payload)
         columns, targets, features = (d[k] for k in ("columns","targets","features"))
+        groups = [features,targets]
+        for name in ('group_column','time_column'):
+            if name in d:
+                if not isinstance(d[name],str) or not d[name].strip(): return False
+                groups.append([d[name]])
+        for name in ('sensitive_columns','id_columns'):
+            if name in d:
+                if not _names(d[name]): return False
+                groups.append(d[name])
+        bound=[name for group in groups for name in group]
+        if len(bound)!=len(set(bound)) or not set(bound)<=set(columns): return False
+        if 'schema_kinds' in d:
+            from xtrust.domain.schema import Kind
+            values=d['schema_kinds']
+            if type(values) is not list or len(values)!=len(columns) or any(v not in [k.value for k in Kind] for v in values):
+                return False
         return (valid_hash(d["dataset"]) and all(_names(x) for x in (columns,targets,features))
                 and bool(targets) and bool(features) and not set(targets)&set(features)
                 and set(targets+features)<=set(columns)

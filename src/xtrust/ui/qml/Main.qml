@@ -334,7 +334,7 @@ ApplicationWindow {
                             Label { text: window.activeModule === "Data Hub" ? "DATASET REGISTRY" : "SCIENTIFIC ANALYSIS"; color: window.accent; font.bold: true; Layout.fillWidth: true }
                             Label { text: "BLOCKED — verified OS isolation required"; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
                             Label { text: "No dataset loaded. No scientific results available."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                            Label { text: "v2.2 ARCHITECTURE CATALOG — SPECIFIED, NOT IMPLEMENTED"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            Label { text: "v2.2 ARCHITECTURE — PRODUCTION LOCKED"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             ProjectCombo {
                                 id: v22ModulePicker
                                 Layout.fillWidth: true
@@ -368,6 +368,53 @@ ApplicationWindow {
                                 Label { text: "Status: " + (closurePanel.advice.status || "NOT_QUALIFIED"); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { text: "Suggested: " + (closurePanel.advice.suggested_methods || []).join(", "); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { text: "Internal components (unqualified): " + scientificBridge.componentMethods(closureTab.currentText).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Rectangle {
+                                    Layout.fillWidth: true; implicitHeight: actionLayout.implicitHeight + 20
+                                    radius: 8; color: window.raised; border.color: window.panelBorder
+                                    ColumnLayout {
+                                        id: actionLayout
+                                        anchors.fill: parent; anchors.margins: 10
+                                        property var info: scientificBridge.workbenchStatus(closureTab.currentText)
+                                        property var selected: info.routes && actionPicker.currentIndex >= 0 && actionPicker.currentIndex < info.routes.length ? info.routes[actionPicker.currentIndex] : ({})
+                                        property var outcome: ({})
+                                        onInfoChanged: outcome = ({})
+                                        onSelectedChanged: outcome = ({})
+                                        Label { text: "PROJECT WORKBENCH · " + (actionLayout.info.status || "NOT_ROUTED"); color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                        ProjectCombo {
+                                            id: actionPicker
+                                            objectName: "workbenchAction"
+                                            Layout.fillWidth: true
+                                            model: (actionLayout.info.routes || []).map(function(r) { return r.action })
+                                            visible: count > 0
+                                            Accessible.name: "Project operation"
+                                            onActivated: actionParameters.text = "{}"
+                                        }
+                                        Label { text: actionLayout.selected.note || actionLayout.info.note || ""; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                        Label { visible: actionPicker.count > 0; text: "Required: " + (actionLayout.selected.required || []).join(", ") + "\nOptional: " + (actionLayout.selected.optional || []).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                        TextArea {
+                                            id: actionParameters
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 90
+                                            visible: actionPicker.count > 0 && actionLayout.info.execution_enabled === true
+                                            enabled: visible
+                                            text: "{}"
+                                            color: window.textMain
+                                            font.family: "Consolas"
+                                            selectByMouse: true
+                                            wrapMode: TextEdit.Wrap
+                                            Accessible.name: "Operation parameters JSON"
+                                            background: Rectangle { radius: 8; color: window.surface; border.color: window.panelBorder }
+                                        }
+                                        PremiumButton {
+                                            objectName: "workbenchAccessCheck"
+                                            visible: actionPicker.count > 0
+                                            text: actionLayout.info.execution_enabled === true ? "Run project operation" : "Check project execution access"
+                                            onClicked: actionLayout.outcome = scientificBridge.workbenchExecute(closureTab.currentText, actionPicker.currentText, actionLayout.info.execution_enabled === true ? actionParameters.text : "{}")
+                                        }
+                                        Label { objectName: "workbenchAccessResult"; text: (actionLayout.outcome.status || "") + (actionLayout.outcome.message ? " — " + actionLayout.outcome.message : ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap; visible: text.length > 0 }
+                                        Label { visible: actionLayout.outcome.status === "COMPLETED"; text: visible ? JSON.stringify(actionLayout.outcome.result, null, 2) : ""; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                    }
+                                }
                                 Label { text: "Project-data execution locked pending OS isolation and G01/G02 evidence."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { text: "Available synthetic demonstrations: " + (closurePanel.advice.available_demonstrations || []).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 property var selectedDemo: ({})

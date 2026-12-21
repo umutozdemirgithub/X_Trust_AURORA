@@ -40,7 +40,7 @@ def main(argv=None) -> int:
     from xtrust.infrastructure.projects import Projects
     from xtrust.ui.project_bridge import ProjectBridge
     import tempfile
-    temporary_projects = tempfile.TemporaryDirectory() if os.environ.get("XTRUST_SMOKE_RECEIPT") or os.environ.get("XTRUST_UI_FRAME_RECEIPT") or os.environ.get("XTRUST_DIAGNOSTIC_RECEIPT") or os.environ.get("XTRUST_CHECKPOINT_RECEIPT") else None
+    temporary_projects = tempfile.TemporaryDirectory() if os.environ.get("XTRUST_SMOKE_RECEIPT") or os.environ.get("XTRUST_UI_FRAME_RECEIPT") or os.environ.get("XTRUST_DIAGNOSTIC_RECEIPT") or os.environ.get("XTRUST_CHECKPOINT_RECEIPT") or os.environ.get("XTRUST_WORKBENCH_RECEIPT") else None
     project_dir = Path(temporary_projects.name) if temporary_projects else Path(os.environ.get("XTRUST_PROJECT_HOME") or QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
     project_dir.mkdir(parents=True, exist_ok=True)
     project_bridge = ProjectBridge(Projects(project_dir / "projects.sqlite3"), parent=engine)
@@ -48,7 +48,7 @@ def main(argv=None) -> int:
     if project_bridge.loaded:
         bridge.selectMode(project_bridge.mode)
     from xtrust.ui.scientific_bridge import ScientificBridge
-    scientific = ScientificBridge(parent=engine)
+    scientific = ScientificBridge(parent=engine, project_bridge=project_bridge)
     engine.rootContext().setContextProperty("scientificBridge", scientific)
     engine.load(QUrl.fromLocalFile(str(qml_entry())))
     try:
@@ -71,6 +71,41 @@ def main(argv=None) -> int:
                 }), encoding="utf-8")
                 app.quit()
             QTimer.singleShot(0, ready)
+        workbench_receipt = os.environ.get("XTRUST_WORKBENCH_RECEIPT")
+        if workbench_receipt:
+            def probe_workbench():
+                from PySide6.QtCore import QObject
+                try:
+                    root = engine.rootObjects()[0]
+                    from xtrust.domain.data_intelligence import MODULES_V22
+                    from xtrust.domain.workbench_catalog import actions
+                    for m in MODULES_V22:
+                        for tab in m.tabs:
+                            info=scientific.workbenchStatus(tab)
+                            for route in info['routes']:
+                                if scientific.workbenchExecute(tab,route['action'],'{}')['status']!='BLOCKED':
+                                    raise RuntimeError('Access check not fail-closed')
+                    if not bridge.navigate('Data Hub'):
+                        raise RuntimeError('Navigation failed')
+                    app.processEvents()
+                    picker=root.findChild(QObject,'workbenchAction')
+                    button=root.findChild(QObject,'workbenchAccessCheck')
+                    label=root.findChild(QObject,'workbenchAccessResult')
+                    if picker is None or button is None or label is None or not picker.property('currentText'):
+                        raise RuntimeError('Workbench controls unavailable')
+                    button.clicked.emit()
+                    app.processEvents()
+                    if not str(label.property('text')).startswith('BLOCKED'):
+                        raise RuntimeError('Workbench action did not report denial')
+                    Path(workbench_receipt).write_text(json.dumps({
+                        'catalog_tabs':sum(len(m.tabs) for m in MODULES_V22),
+                        'routed_tabs':sum(bool(actions(t)) for m in MODULES_V22 for t in m.tabs),
+                        'actual_qml_action_signal':'BLOCKED','production_access':'BLOCKED',
+                        'physical_acceptance':'PENDING'}),encoding='utf-8')
+                    app.quit()
+                except Exception:
+                    app.exit(8)
+            QTimer.singleShot(200,probe_workbench)
         diagnostic_receipt = os.environ.get("XTRUST_DIAGNOSTIC_RECEIPT")
         if diagnostic_receipt:
             # Exercise the actual frozen EXE worker, not only the source tests.

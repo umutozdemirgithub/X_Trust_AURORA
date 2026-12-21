@@ -27,6 +27,15 @@ try {
     if (!$proc.WaitForExit(30000)) { $proc.Kill(); throw 'Smoke timeout' }
     if (($proc.ExitCode -ne 0) -or !(Test-Path $receipt)) { throw 'Smoke failed' }
 } finally { Remove-Item Env:XTRUST_SMOKE_RECEIPT -ErrorAction SilentlyContinue }
+$workbenchReceipt=Join-Path $Evidence 'WORKBENCH_SMOKE.json'
+$env:XTRUST_WORKBENCH_RECEIPT=$workbenchReceipt
+try {
+    $proc=Start-Process -FilePath $exe -PassThru
+    if (!$proc.WaitForExit(30000)) { $proc.Kill(); throw 'Workbench smoke timeout' }
+    if (($proc.ExitCode -ne 0) -or !(Test-Path -LiteralPath $workbenchReceipt)) { throw 'Workbench smoke failed' }
+    $ui=Get-Content -Raw -LiteralPath $workbenchReceipt | ConvertFrom-Json
+    if ($ui.catalog_tabs -ne 72 -or $ui.routed_tabs -ne 63 -or $ui.actual_qml_action_signal -ne 'BLOCKED' -or $ui.production_access -ne 'BLOCKED') { throw 'Workbench receipt mismatch' }
+} finally { Remove-Item Env:XTRUST_WORKBENCH_RECEIPT -ErrorAction SilentlyContinue }
 Get-FileHash -LiteralPath $exe -Algorithm SHA256 | ConvertTo-Json | Set-Content (Join-Path $Evidence 'EXE_HASH.json') -Encoding UTF8
 & $Python -m pip freeze | Set-Content (Join-Path $Evidence 'DEPENDENCIES.txt') -Encoding UTF8
 git rev-parse HEAD | Set-Content (Join-Path $Evidence 'COMMIT.txt')

@@ -4,6 +4,41 @@ from xtrust.application.synthetic_preview import demo, advisor_preview, overview
 
 
 class ScientificBridge(QObject):
+    def __init__(self, parent=None, project_bridge=None):
+        super().__init__(parent)
+        self.project_bridge = project_bridge
+
+    @Slot(str, result='QVariantMap')
+    def workbenchStatus(self, tab):
+        from xtrust.domain.workbench_catalog import tab_status
+        try:
+            info=tab_status(tab)
+            from xtrust.application.execution_policy import ExecutionPolicy, Operation
+            try:
+                ExecutionPolicy().authorize(Operation.SCIENTIFIC)
+                info['execution_enabled']=bool(info['routes'])
+            except PermissionError:
+                info['execution_enabled']=False
+            return info
+        except ValueError:
+            return {'routes': [], 'status': 'NOT_ROUTED', 'note': 'Select a tab'}
+
+    @Slot(str, str, str, result='QVariantMap')
+    def workbenchExecute(self, tab, action, parameters):
+        from xtrust.application.project_workbench import ProjectWorkbench
+        from xtrust.application.execution_policy import ExecutionPolicy, Operation
+        # Do not read project, parse parameters or touch a file before authorization.
+        try:
+            ExecutionPolicy().authorize(Operation.SCIENTIFIC)
+            current = self.project_bridge.current
+            result = ProjectWorkbench().execute(self.project_bridge.service,
+                current['project'], current['revision'], tab, action, parameters)
+            return {'status':'COMPLETED', 'result':result}
+        except PermissionError:
+            return {'status':'BLOCKED', 'message':'Scientific execution requires independently verified OS isolation.'}
+        except (ValueError, KeyError, TypeError, OSError):
+            return {'status':'REJECTED', 'message':'Invalid or unavailable project operation.'}
+
     @Slot(str, result='QVariantMap')
     def preview(self, view):
         try:

@@ -13,7 +13,7 @@ from . import closure_science as science, closure_multivariate as multi
 from . import advanced_science as advanced, extended_science as ext
 from .closure_diagnostics import zero_mass, format_audit, range_audit, separability
 from .consolidated_science import histogram_mi, trend
-from .scientific_inference import bootstrap_mean
+from .scientific_inference import bootstrap_mean, mean_interval
 from .descriptive import describe
 from .science_expansion import fuzzy_duplicates, label_conflicts, embedding_shift
 
@@ -32,7 +32,7 @@ def analyze(data, kinds, plan, *, method, columns, options=None):
     if method not in ALL_METHODS: raise ValueError('Unsupported method')
     options={} if options is None else options
     if type(options) is not dict: raise ValueError('Options must be a mapping')
-    limits={'bootstrap_mean':{'resamples','seed','confidence'},'lof':{'neighbors'},'histogram_mi':{'bins'},
+    limits={'bootstrap_mean':{'resamples','seed','confidence','method'},'mean_interval':{'confidence'},'kde':{'points'},'lof':{'neighbors'},'histogram_mi':{'bins'},
             'pca':{'components'},'tsne':{'perplexity'},'silhouette':{'k'},'seasonality':{'period'},
             'acf':{'lags'},'welch':{'fs','segment'},'range_audit':{'lower','upper'},'fuzzy_duplicates':{'threshold'}}
     if set(options)-limits.get(method,set()): raise ValueError('Unexpected method options')
@@ -95,6 +95,15 @@ def analyze(data, kinds, plan, *, method, columns, options=None):
     def fuzzy():
         if len(columns)!=1: raise ValueError('One text column required')
         return fuzzy_duplicates([r[0] for r in clean],**options)
+    def anderson_normal():
+        from scipy.stats import anderson
+        x=series()
+        if not 8<=len(x)<=10000 or min(x)==max(x): raise ValueError('Anderson-Darling requires 8-10000 nonconstant observations')
+        result=anderson(x,dist='norm')
+        return {'statistic':float(result.statistic),'critical_values':result.critical_values.tolist(),
+                'significance_percent':result.significance_level.tolist(),
+                'note':'Normal distribution with fitted location/scale; independent observations assumed.'}
+    from .normality import gaussian_kde, qq_normal
     calls={
         'profile':profile,'types':lambda:{c:info['types'] for c,info in profile()['columns'].items()},
         'cardinality':lambda:profile()['columns'],'constant':lambda: {c:{'dominant_fraction':max(Counter(canonical_json(r[j]) for r in selected if r[j] is not None).values(),default=0)/max(1,sum(r[j] is not None for r in selected))} for j,c in enumerate(columns)},
@@ -102,7 +111,7 @@ def analyze(data, kinds, plan, *, method, columns, options=None):
         'duplicates':lambda:{'exact_duplicates':q()['duplicate_rows']},
         'fuzzy_duplicates':fuzzy,'label_conflicts':lambda:label_conflicts(clean),
         'embedding_shift':lambda:embedding_shift(numeric()),
-        'summary':lambda:quality.robust_summary(series()),'bootstrap_mean':lambda:bootstrap_mean(series(),**options),
+        'summary':lambda:quality.robust_summary(series()),'mean_interval':lambda:mean_interval(series(),**options),'kde':lambda:gaussian_kde(series(),**options),'normal_qq':lambda:qq_normal(series()),'anderson_normal':anderson_normal,'bootstrap_mean':lambda:bootstrap_mean(series(),**options),
         'format_audit':format_check,'range_audit':lambda:range_audit(series(),**options),'separability':separation,'train_window_drift':drift,
         'shape':lambda:expanded.shape(series()),'shapiro':lambda:quality.normality(series()),
         'zero_mass':lambda:zero_mass(series()),'iqr_outliers':lambda:{'count':describe(series())['iqr_outliers']},

@@ -59,6 +59,8 @@ class _BranchAnalysisCore:
             raise PermissionError('Verified G02 required')
         c = json.loads(self._store.read(records[0].evidence))
         split = json.loads(self._store.read(records[1].evidence))
+        if 'schema_kinds' in c and c['schema_kinds'] != [k.value for k in kinds]:
+            raise PermissionError('Verified G01 schema mismatch')
         if split['calibration']:
             raise PermissionError('Four-way split needs dedicated calibration integration')
         raw = self._store.read(root)
