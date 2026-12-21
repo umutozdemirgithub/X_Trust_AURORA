@@ -69,7 +69,11 @@ def diagnostic_task(token, progress):
         if started:
             try:
                 if job is not None:
-                    job.close()
+                    try:
+                        if process.is_alive():
+                            job.terminate()
+                    finally:
+                        job.close()
             finally:
                 _cleanup_process(process)
 

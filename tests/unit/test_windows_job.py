@@ -4,8 +4,9 @@ import unittest
 from xtrust.infrastructure.windows_job import WindowsJob
 
 
-def wait_for_release(event):
-    event.wait(30)
+def wait_for_release(event, ready):
+    ready.set()
+    event.wait(60)
 
 
 class WindowsJobTests(unittest.TestCase):
@@ -14,16 +15,31 @@ class WindowsJobTests(unittest.TestCase):
             with self.assertRaises(OSError):
                 WindowsJob(os.getpid())
             return
+        self._check_containment(explicit=True)
+        self._check_containment(explicit=False)
+
+    def _check_containment(self, explicit):
         ctx = mp.get_context('spawn')
         event = ctx.Event()
-        process = ctx.Process(target=wait_for_release, args=(event,))
+        ready = ctx.Event()
+        process = ctx.Process(target=wait_for_release, args=(event, ready))
         process.start()
         try:
+            self.assertTrue(ready.wait(10))
+            self.assertTrue(process.is_alive())
             job = WindowsJob(process.pid)
-            job.close()
+            try:
+                if explicit:
+                    job.terminate()
+                    process.join(5)
+                    self.assertFalse(process.is_alive())
+                    self.assertEqual(process.exitcode, 1)
+            finally:
+                job.close()
             process.join(5)
             self.assertFalse(process.is_alive())
-            self.assertNotEqual(process.exitcode, 0)
+            # Kill-on-close does not promise a particular exit code.
+            self.assertFalse(event.is_set())
         finally:
             if process.is_alive():
                 process.kill()

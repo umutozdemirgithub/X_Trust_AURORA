@@ -36,6 +36,7 @@ class WindowsJob:
             ('SetInformationJobObject', [w.HANDLE, c.c_int, c.c_void_p, w.DWORD], w.BOOL),
             ('OpenProcess', [w.DWORD, w.BOOL, w.DWORD], w.HANDLE),
             ('AssignProcessToJobObject', [w.HANDLE, w.HANDLE], w.BOOL),
+            ('TerminateJobObject', [w.HANDLE, w.UINT], w.BOOL),
             ('CloseHandle', [w.HANDLE], w.BOOL)):
             fn = getattr(k, name); fn.argtypes = args; fn.restype = result
         self._handle = k.CreateJobObjectW(None, None)
@@ -60,6 +61,13 @@ class WindowsJob:
         except BaseException:
             self.close()
             raise
+
+    def terminate(self):
+        """Explicitly terminate contained processes with a nonzero exit code."""
+        if not self._handle:
+            raise RuntimeError("Job already closed")
+        if not self._k.TerminateJobObject(self._handle, 1):
+            raise c.WinError(c.get_last_error())
 
     def close(self):
         if self._handle:

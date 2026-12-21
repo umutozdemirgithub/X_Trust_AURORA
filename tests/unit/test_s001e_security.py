@@ -9,7 +9,11 @@ class SecurityTests(unittest.TestCase):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
             for name, value in names:
-                z.writestr(name, value)
+                z.writestr(name.replace("\\", "~"), value)
+        # Inject literal backslashes into both ZIP headers after writing.
+        # Windows ZipInfo normalizes separators during construction.
+        if any("\\" in name for name, _ in names):
+            buf = io.BytesIO(buf.getvalue().replace(b"a~b", b"a\\b"))
         buf.seek(0)
         return buf
 
