@@ -1,11 +1,15 @@
 """Fixed-operation subprocess boundary; not an OS security sandbox."""
 import multiprocessing as mp
 import time
+import os
+from xtrust.infrastructure.windows_job import WindowsJob
 from xtrust.application.resource_guard import ProcessResourceGuard
 from xtrust.application.execution_policy import ExecutionPolicy, Operation
 
-def _diagnostic(sender):
+def _diagnostic(sender, release):
     try:
+        if not release.wait(10):
+            return
         for step in range(1, 101):
             time.sleep(0.05)
             sender.send(step)
@@ -19,7 +23,9 @@ def diagnostic_task(token, progress):
         return
     ctx = mp.get_context("spawn")
     receiver, sender = ctx.Pipe(duplex=False)
-    process = ctx.Process(target=_diagnostic, args=(sender,), daemon=True)
+    release = ctx.Event()
+    process = ctx.Process(target=_diagnostic, args=(sender, release), daemon=True)
+    job = None
     started = False
     last = 0
     heartbeat = time.monotonic()
@@ -27,7 +33,10 @@ def diagnostic_task(token, progress):
         process.start()
         started = True
         sender.close()
+        if os.name == "nt":
+            job = WindowsJob(process.pid)
         guard = ProcessResourceGuard(process.pid)
+        release.set()
         heartbeat = time.monotonic()
         deadline = heartbeat + policy.timeout_seconds
         while last < 100:
@@ -54,12 +63,19 @@ def diagnostic_task(token, progress):
         sender.close()
         receiver.close()
         if started:
-            if process.is_alive():
-                process.terminate()
-                process.join(2)
-            if process.is_alive():
-                process.kill()
-                process.join(2)
-            if process.is_alive():
-                raise RuntimeError("Worker cleanup failed")
-            process.close()
+            try:
+                if job is not None:
+                    job.close()
+            finally:
+                _cleanup_process(process)
+
+def _cleanup_process(process):
+    if process.is_alive():
+        process.terminate()
+        process.join(2)
+    if process.is_alive():
+        process.kill()
+        process.join(2)
+    if process.is_alive():
+        raise RuntimeError("Worker cleanup failed")
+    process.close()
