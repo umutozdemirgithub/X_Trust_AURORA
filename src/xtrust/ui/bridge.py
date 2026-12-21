@@ -1,6 +1,7 @@
 from PySide6.QtCore import QObject, Property, Signal, Slot
 from xtrust.navigation import GROUPS, Mode
 from xtrust.application.navigation import NavigationController
+from xtrust.domain.data_intelligence import catalog, qualification_summary
 
 class ApplicationBridge(QObject):
     moduleChanged = Signal()
@@ -15,6 +16,14 @@ class ApplicationBridge(QObject):
     @Property("QVariantList", constant=True)
     def groups(self):
         return [{"name": name, "modules": list(modules)} for name, modules in GROUPS]
+
+    @Property("QVariantList", constant=True)
+    def dataIntelligenceCatalog(self):
+        return [{**entry, 'tabs': list(entry['tabs'])} for entry in catalog()]
+
+    @Property("QVariantMap", constant=True)
+    def dataIntelligenceQualification(self):
+        return qualification_summary()
 
     @Property("QStringList", constant=True)
     def modes(self):

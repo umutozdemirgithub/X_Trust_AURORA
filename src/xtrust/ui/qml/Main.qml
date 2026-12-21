@@ -334,6 +334,29 @@ ApplicationWindow {
                             Label { text: window.activeModule === "Data Hub" ? "DATASET REGISTRY" : "SCIENTIFIC ANALYSIS"; color: window.accent; font.bold: true; Layout.fillWidth: true }
                             Label { text: "BLOCKED — verified OS isolation required"; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
                             Label { text: "No dataset loaded. No scientific results available."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            Label { text: "v2.2 ARCHITECTURE CATALOG — SPECIFIED, NOT IMPLEMENTED"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            ProjectCombo {
+                                id: v22ModulePicker
+                                Layout.fillWidth: true
+                                model: appBridge.dataIntelligenceCatalog.filter(function(m) { return m.workspace === (window.activeModule === "Data Hub" ? "Data Hub" : "Scientific Data Analysis") }).map(function(m) { return m.module })
+                                Accessible.name: "Data Intelligence module group"
+                            }
+                            Repeater {
+                                model: appBridge.dataIntelligenceCatalog.filter(function(m) { return m.workspace === (window.activeModule === "Data Hub" ? "Data Hub" : "Scientific Data Analysis") && m.module === v22ModulePicker.currentText })
+                                delegate: ColumnLayout {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    Label { text: modelData.module + " · " + modelData.readiness; font.bold: true; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                    Repeater {
+                                        model: modelData.tabs
+                                        delegate: Label {
+                                            required property string modelData
+                                            text: "• " + modelData + "  [SPECIFIED — UNQUALIFIED]"
+                                            color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap
+                                        }
+                                    }
+                                }
+                            }
                             GridLayout {
                                 Layout.fillWidth: true
                                 columns: width < 420 ? 2 : 4
