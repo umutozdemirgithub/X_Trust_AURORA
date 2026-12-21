@@ -82,6 +82,14 @@ class TrustedLocalTests(unittest.TestCase):
                 checked=run('Artifact & Run Binding','sealed_lock_review',lock_draft=lock['lock_draft'])
                 self.assertEqual(checked['payload']['holdout_release'],'BLOCKED')
                 self.assertEqual(checked['payload']['model'],'ridge')
+                for confirmation, sha, error in [(False, checked['sha256'], ValueError), (True, '0'*64, PermissionError)]:
+                    with self.assertRaises(error):
+                        run('Artifact & Run Binding','sealed_approve_prefix',lock_draft=lock['lock_draft'],review_sha256=sha,confirm=confirmation)
+                approval=run('Artifact & Run Binding','sealed_approve_prefix',lock_draft=lock['lock_draft'],review_sha256=checked['sha256'],confirm=True)
+                self.assertEqual(approval['approved_prefix'],5)
+                self.assertEqual(approval['holdout_release'],'BLOCKED')
+                self.assertEqual([r['gate'] for r in approval['records']],list(range(1,6)))
+                self.assertEqual(approval,run('Artifact & Run Binding','sealed_approve_prefix',lock_draft=lock['lock_draft'],review_sha256=checked['sha256'],confirm=True))
                 other=projects.create('Other')
                 with self.assertRaises(PermissionError):
                     wb.execute(projects,other['project'],other['revision'],'Artifact & Run Binding','sealed_candidate_review',json.dumps({'artifact':saved['artifact']}))

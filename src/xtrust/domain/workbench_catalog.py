@@ -97,6 +97,7 @@ def actions(tab):
             routes.append({'action':SEALED_HUB_VIEWS[tab],'required':['vault'],'optional':[], 'note':'Verified sealed train projection metadata only; no holdout release.'})
         if tab=='Artifact & Run Binding':
             routes.append({'action':'sealed_selection_record','required':['artifact','model'],'optional':[],'note':'Record leading candidate choice; no gate approval.'})
+            routes.append({'action':'sealed_approve_prefix','required':['lock_draft','review_sha256','confirm'],'optional':[],'note':'Explicit scoped G01–G05 approval; holdout remains blocked.'})
             routes.append({'action':'sealed_lock_review','required':['lock_draft'],'optional':[],'note':'Revalidate prospective lock evidence; no holdout release.'})
             routes.append({'action':'sealed_lock_draft','required':['selection'],'optional':[],'note':'Bind prospective lock to selection; no holdout release.'})
             routes.append({'action':'sealed_candidate_review','required':['artifact'],'optional':[],'note':'Rank registered inner-CV candidates; no champion approval.'})

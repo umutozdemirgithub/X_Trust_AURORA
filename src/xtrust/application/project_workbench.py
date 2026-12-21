@@ -249,6 +249,27 @@ class _ProjectWorkbenchCore:
                    'status': 'EVIDENCE_VERIFIED_NOT_APPROVED', 'holdout_release': 'BLOCKED'}
         return {'payload': payload, 'sha256': digest(canonical_json(payload))}
 
+    def _sealed_approve_prefix(self, lock_draft, review_sha256, confirm):
+        """Explicit local research approval of G01–G05; never releases holdout."""
+        if confirm is not True:
+            raise ValueError('Explicit approval required')
+        review = self._sealed_lock_review(lock_draft)
+        if review['sha256'] != review_sha256:
+            raise PermissionError('Approval review mismatch')
+        from xtrust.domain.gates import Gate, GateRecord
+        previous = lock_draft
+        records = []
+        for gate in list(Gate)[:5]:
+            evidence = digest(canonical_json({'review': review_sha256, 'gate': int(gate)}))
+            record = GateRecord(gate, previous, evidence, True)
+            records.append({'gate': int(gate), 'dependency': previous, 'evidence': evidence,
+                            'identity': record.identity, 'passed': True})
+            previous = record.identity
+        proof = {'review_sha256': review_sha256, 'records': records, 'approved_prefix': 5,
+                 'profile': 'TRUSTED_LOCAL_RESEARCH', 'holdout_release': 'BLOCKED'}
+        key = self._save_cv('sealed_prefix_approval', lock_draft, proof)
+        return {'approval': key, **proof}
+
     def _cv_draft(self,vault,**args):
         from xtrust.domain.cv_preregistration import draft_protocol
         raw,info=self._sealed_capsule(vault)
@@ -514,6 +535,7 @@ class _ProjectWorkbenchCore:
         if action=='sealed_cv_run_registered':return self._cv_run_registered(**a)
         if action=='sealed_selection_record':return self._sealed_selection_record(**a)
         if action=='sealed_lock_draft':return self._sealed_lock_draft(**a)
+        if action=='sealed_approve_prefix':return self._sealed_approve_prefix(**a)
         if action=='sealed_lock_review':return self._sealed_lock_review(**a)
         if action=='sealed_candidate_review':return self._sealed_candidate_review(**a)
         if action=='sealed_gate_review':return self._sealed_gate_review(**a)
