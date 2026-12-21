@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "project": "X-TRUST AURORA",
+  "product_version": "1.0.0 PREMIUM — FINAL",
+  "stage": "S000",
+  "spec_version": "2.1 FINAL",
+  "status": "CANDIDATE_AWAITING_USER_APPROVAL",
+  "freeze_executed": false,
+  "source_pdf": {
+    "filename": "X_TRUST_FINAL_S000_Master_Specification_v2.0(2).pdf",
+    "pages": 56,
+    "sha256": "af212210bfe41523d01d751fe397cc3d53a9c75e1709bbaa9d3e75901d315421"
+  },
+  "master_spec": {
+    "filename": "X_TRUST_FINAL_S000_Master_Specification_v2.1_FINAL.pdf",
+    "pages": 68,
+    "size_bytes": 221645,
+    "sha256": "89b54a8562a4445ba5ec9aa424686a7e3f3559eb1381e4a05c024c2b2cf5fb43",
+    "drive_file_id": "1atxay4jH21qLvtkeY-8sNnkgxSkrWRNb",
+    "drive_parent_folder_id": "1cHcdqWSPQ5odM-7iFe5F-V_czi-I-7wh",
+    "drive_verified": {
+      "name": true,
+      "size": true,
+      "parent": true,
+      "sha256": true
+    },
+    "drive_url": "https://drive.google.com/file/d/1atxay4jH21qLvtkeY-8sNnkgxSkrWRNb/view"
+  },
+  "repository": "umutozdemirgithub/X_Trust_AURORA",
+  "baseline_commit_sha": null,
+  "baseline_commit_verification": "PENDING_POST_WRITE",
+  "approval": {
+    "user_approved": false,
+    "approved_at": null
+  },
+  "required_s001_preconditions": [
+    "S000_USER_APPROVAL",
+    "BASELINE_COMMIT_READBACK",
+    "S001_QUALIFICATION"
+  ],
+  "notes": [
+    "Original 56-page v2.0 is preserved in its entirety as pages 13–68 of v2.1.",
+    "No native Windows EXE, acceptance pass or restore-test pass is claimed.",
+    "No previous X-Trust repository was modified."
+  ]
+}
