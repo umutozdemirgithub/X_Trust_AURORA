@@ -17,7 +17,7 @@ class BranchWorkflow:
         if row is None:
             raise KeyError(branch)
         root, key = row
-        tip = tuple(json.loads(self.registry.store.read(key))) if key else ()
+        tip = self.registry._tip(root, key)
         self.controller.load(root, tip)
         return root, tip
 

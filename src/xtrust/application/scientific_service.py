@@ -18,10 +18,17 @@ class ScientificService:
         return self._workflow.registry.create(self._root)
 
     def advance(self, branch, gate, evidence):
+        self._bound_snapshot(branch)
         return self._workflow.advance(branch, gate, evidence)
 
-    def training_analysis_rows(self, branch):
+    def _bound_snapshot(self, branch):
         root, tip = self._workflow.snapshot(branch)
+        if root != self._root:
+            raise PermissionError("Foreign dataset branch")
+        return root, tip
+
+    def training_analysis_rows(self, branch):
+        root, tip = self._bound_snapshot(branch)
         controller = self._workflow.controller
         controller.authorize(root, tip, Scope.TRAIN, Purpose.ANALYSIS)
         records = controller.load(root, tip)
