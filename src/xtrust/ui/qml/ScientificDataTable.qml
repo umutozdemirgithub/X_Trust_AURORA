@@ -48,6 +48,8 @@ Rectangle {
                 enabled: table.verified
                 Layout.preferredWidth: Math.min(180, Math.max(85, table.width * 0.26))
                 placeholderText: "Filter verified rows"
+                color: table.ink
+                placeholderTextColor: table.muted
                 text: table.filterText
                 onTextEdited: table.filterText = text
                 Accessible.name: "Search research table"

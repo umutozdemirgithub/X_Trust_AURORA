@@ -20,6 +20,7 @@ ApplicationWindow {
         property alias reducedMotion: window.reducedMotion
         property alias advisorEnabled: window.advisorEnabled
     }
+    property string moduleQuery: ""
     property bool dark: true
     property bool reducedMotion: false
     property bool advisorEnabled: true
@@ -126,6 +127,15 @@ ApplicationWindow {
                 Label { text: "X-TRUST  /  AURORA"; font.bold: true; font.pixelSize: 17; color: window.accent; elide: Text.ElideRight; Layout.fillWidth: true }
                 Label { text: window.compact ? "SCIENTIFIC WORKSPACE" : "ADVANCED SCIENTIFIC RESEARCH WORKSPACE"; color: window.textMuted; font.pixelSize: 10; Layout.fillWidth: true; elide: Text.ElideRight }
             }
+            TextField {
+                id: moduleSearch
+                visible: !window.compact
+                Layout.preferredWidth: 172
+                placeholderText: "Search modules…"
+                color: window.textMain; placeholderTextColor: window.textMuted
+                onTextChanged: window.moduleQuery = text
+                background: Rectangle { radius: 9; color: window.raised; border.color: moduleSearch.activeFocus ? window.accent : window.panelBorder }
+            }
             ComboBox {
                 id: mode
                 model: appBridge.modes
@@ -133,6 +143,17 @@ ApplicationWindow {
                 implicitWidth: window.mobileLayout ? 112 : 146
                 implicitHeight: 36
                 background: Rectangle { radius: 9; color: window.raised; border.color: mode.activeFocus ? window.accent : window.panelBorder }
+                contentItem: Text { text: mode.displayText; color: window.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10; rightPadding: 25; font.pixelSize: 12 }
+                indicator: Text { x: mode.width - 22; y: (mode.height-height)/2; text: "⌄"; color: window.accent; font.pixelSize: 18 }
+                delegate: ItemDelegate {
+                    required property int index
+                    required property string modelData
+                    width: mode.width; height: 34
+                    text: modelData
+                    contentItem: Text { text: modelData; color: window.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 8 }
+                    background: Rectangle { color: parent.hovered || mode.highlightedIndex === index ? window.palette.highlight : window.surface; radius: 5 }
+                }
+                popup: Popup { y: mode.height + 3; width: mode.width; implicitHeight: contentItem.implicitHeight + 8; padding: 4; contentItem: ListView { clip: true; implicitHeight: contentHeight; model: mode.popup.visible ? mode.delegateModel : null; currentIndex: mode.highlightedIndex } background: Rectangle { color: window.surface; border.color: window.accent; radius: 8 } }
                 onActivated: appBridge.selectMode(currentText)
                 Accessible.name: "Working mode"
             }
@@ -162,7 +183,7 @@ ApplicationWindow {
         Rectangle {
             id: sidebar
             visible: window.sidebarExpanded
-            Layout.preferredWidth: window.compact ? 190 : 250
+            Layout.preferredWidth: window.compact ? 190 : 264
             Layout.minimumWidth: 160
             Layout.fillHeight: true
             radius: 14
@@ -170,7 +191,7 @@ ApplicationWindow {
             border.color: window.panelBorder
             ScrollView {
                 id: sidebarScroll
-                ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 7; contentItem: Rectangle { radius: 3; color: window.panelBorder; implicitWidth: 5 } }
                 anchors.fill: parent
                 anchors.margins: 12
                 contentWidth: availableWidth
@@ -191,14 +212,15 @@ ApplicationWindow {
                                 delegate: PremiumButton {
                                     required property string modelData
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 34
+                                    Layout.preferredHeight: 32
+                                    visible: window.moduleQuery.length === 0 || modelData.toLowerCase().indexOf(window.moduleQuery.toLowerCase()) >= 0
                                     text: modelData
                                     font.pixelSize: 13
                                     contentItem: RowLayout {
                                         spacing: 9
                                         Rectangle { Layout.preferredWidth: 3; Layout.preferredHeight: 19; radius: 2; color: window.activeModule === modelData ? window.accent : "transparent" }
-                                        Rectangle { Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 7; color: window.raised; Label { anchors.centerIn: parent; text: modelData.substring(0,1); font.bold: true; color: window.moduleHue(modelData) } }
-                                        Label { text: modelData; color: window.textMain; font.weight: window.activeModule === modelData ? Font.DemiBold : Font.Normal; Layout.fillWidth: true; elide: Text.ElideRight }
+                                        Rectangle { Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 7; color: window.raised; Label { anchors.centerIn: parent; text: ["◉","▤","▥","≋","◇","⚙","✦","▷","▦","◎","⬡","⚖","≈","⚗","▧","⚙"][Math.max(0, ["Overview","Data Hub","Data Analysis","Preprocessing","Model Selection","Hyperparameter Optimization","AutoML","Training Studio","Model Arena","Explainable AI","Robustness Lab","Fairness Lab","Uncertainty Lab","Experiments","Reports","Settings & Diagnostics"].indexOf(modelData))]; font.bold: true; color: window.moduleHue(modelData) } }
+                                        Label { text: modelData; color: window.textMain; font.weight: window.activeModule === modelData ? Font.DemiBold : Font.Normal; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12 }
                                     }
                                     highlighted: window.activeModule === modelData
                                     onClicked: appBridge.navigate(modelData)
@@ -227,14 +249,14 @@ ApplicationWindow {
             border.color: window.panelBorder
             ScrollView {
                 id: workspaceScroll
-                ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 7; contentItem: Rectangle { radius: 3; color: window.panelBorder; implicitWidth: 5 } }
                 anchors.fill: parent
                 anchors.margins: window.compact ? 12 : 20
                 contentWidth: availableWidth
                 clip: true
                 ColumnLayout {
                     width: Math.max(0, workspaceScroll.availableWidth)
-                    spacing: 16
+                    spacing: 10
                     RowLayout {
                         Layout.fillWidth: true
                         ColumnLayout {
@@ -260,7 +282,7 @@ ApplicationWindow {
                                 border.color: cardHue
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 116
-                                Layout.preferredHeight: 112
+                                Layout.preferredHeight: 94
                                 gradient: Gradient { GradientStop { position: 0; color: Qt.tint(window.raised, Qt.rgba(cardHue.r,cardHue.g,cardHue.b,0.22)) } GradientStop { position: 1; color: window.surface } }
                                 ColumnLayout {
                                     anchors.fill: parent; anchors.margins: 12
@@ -274,17 +296,32 @@ ApplicationWindow {
                     SurfaceCard {
                         visible: window.activeModule === "Overview"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 278
+                        Layout.preferredHeight: (width < 574 ? 4 : 2) * 70 + 48
                         ColumnLayout {
-                            anchors.fill: parent; anchors.margins: 15; spacing: 10
-                            Label { text: "SCIENTIFIC GATES  ·  G01–G07"; color: window.purple; font.bold: true; font.pixelSize: 12 }
-                            Repeater {
-                                model: dashboardBridge.gates
-                                delegate: RowLayout {
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    Label { text: modelData.name; color: window.textMain; Layout.fillWidth: true; font.pixelSize: 12 }
-                                    Rectangle { Layout.preferredWidth: 92; Layout.preferredHeight: 22; radius: 11; color: window.raised; Label { anchors.centerIn: parent; text: modelData.status; color: window.textMain; font.pixelSize: 10 } }
+                            id: gateLayout
+                            anchors.fill: parent; anchors.margins: 12; spacing: 8
+                            Label { text: "SCIENTIFIC VALIDATION PIPELINE  ·  G01–G07"; color: window.purple; font.bold: true; font.pixelSize: 12 }
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: width < 550 ? 2 : 4
+                                columnSpacing: 8; rowSpacing: 8
+                                Repeater {
+                                    model: dashboardBridge.gates
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        required property int index
+                                        property color gateHue: window.hues[index % window.hues.length]
+                                        Layout.fillWidth: true; Layout.preferredHeight: 62; Layout.minimumWidth: 90
+                                        radius: 9; border.color: gateHue
+                                        gradient: Gradient { GradientStop { position: 0; color: Qt.tint(window.raised, Qt.rgba(gateHue.r,gateHue.g,gateHue.b,0.12)) } GradientStop { position: 1; color: window.surface } }
+                                        ColumnLayout {
+                                            anchors.fill: parent; anchors.margins: 7; spacing: 3
+                                            Label { text: modelData.name; color: window.textMain; font.pixelSize: 11; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                            Label { text: "○  " + modelData.status; color: window.textMuted; font.pixelSize: 10 }
+                                        }
+                                        ToolTip.visible: gateHover.hovered; ToolTip.text: modelData.detail
+                                        HoverHandler { id: gateHover }
+                                    }
                                 }
                             }
                         }
@@ -299,12 +336,12 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 8
                             ScientificPlot {
-                                Layout.fillWidth: true; Layout.preferredHeight: 184
+                                Layout.fillWidth: true; Layout.preferredHeight: 150
                                 ink: window.textMain; accent: window.accent; surface: window.surface; borderInk: window.panelBorder
                             }
                             ScientificDonut {
                                 visible: !window.mobileLayout
-                                Layout.fillWidth: true; Layout.preferredHeight: 184
+                                Layout.fillWidth: true; Layout.preferredHeight: 150
                                 ink: window.textMain; accent: window.purple; surface: window.surface; borderInk: window.panelBorder
                             }
                         }
@@ -357,7 +394,9 @@ ApplicationWindow {
                 anchors.fill: parent; anchors.margins: 14
                 Label { text: "✧  SMART ADVISOR"; color: window.purple; font.bold: true; font.pixelSize: 12 }
                 Label { text: "Scientific guidance is unavailable until a verified project and prerequisite gates are connected."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 54; radius: 10; color: window.raised; Label { anchors.centerIn: parent; text: "Awaiting verified project"; color: window.textMuted; font.pixelSize: 11 } }
+                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 68; radius: 10; border.color: window.purple; gradient: Gradient { GradientStop { position: 0; color: Qt.tint(window.raised, "#337D69D9") } GradientStop { position: 1; color: window.surface } } Column { anchors.centerIn: parent; spacing: 5; Label { text: "✦  AURORA CO-PILOT"; color: window.purple; font.bold: true; font.pixelSize: 12 } Label { text: "Awaiting verified project"; color: window.textMuted; font.pixelSize: 11 } } }
+                Label { text: "PREREQUISITES"; color: window.purple; font.bold: true; font.pixelSize: 10 }
+                Repeater { model: ["Project not loaded", "Scientific engine not connected", "No verified recommendations"]; delegate: Rectangle { required property string modelData; Layout.fillWidth: true; Layout.preferredHeight: 44; radius: 8; color: window.raised; Label { anchors.fill: parent; anchors.margins: 8; text: modelData; wrapMode: Text.Wrap; color: window.textMuted; font.pixelSize: 11 } } }
                 Item { Layout.fillHeight: true }
                 PremiumButton { text: "Hide advisor"; onClicked: window.advisorEnabled = false; Layout.fillWidth: true }
             }
@@ -373,6 +412,7 @@ ApplicationWindow {
             Repeater { model: ["CPU " + resourceTelemetry.cpu, "RAM " + resourceTelemetry.ram, "GPU " + resourceTelemetry.gpu]; delegate: Rectangle { required property string modelData; Layout.preferredWidth: metric.implicitWidth + 16; Layout.preferredHeight: 26; radius: 8; color: window.raised; Label { id: metric; anchors.centerIn: parent; text: modelData; color: window.textMain; font.pixelSize: 11 } } }
         }
     }
+    Shortcut { sequence: "Ctrl+K"; onActivated: { if (moduleSearch.visible) moduleSearch.forceActiveFocus() } }
     Shortcut { sequence: "Ctrl+1"; onActivated: window.dark = !window.dark }
     Shortcut { sequence: "Ctrl+M"; onActivated: window.reducedMotion = !window.reducedMotion }
     Shortcut { sequence: "Escape"; onActivated: { if (window.visibility === Window.FullScreen) window.visibility = Window.Windowed } }
