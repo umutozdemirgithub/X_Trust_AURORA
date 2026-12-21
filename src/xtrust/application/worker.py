@@ -12,7 +12,7 @@ def _diagnostic(sender, release):
             return
         for step in range(1, 101):
             time.sleep(0.05)
-            sender.send(step)
+            sender.send_bytes(bytes((step,)))
     finally:
         sender.close()
 
@@ -49,7 +49,8 @@ def diagnostic_task(token, progress):
             guard.check()
             if receiver.poll(0.05):
                 try:
-                    value = receiver.recv()
+                    message = receiver.recv_bytes(maxlength=1)
+                    value = message[0] if len(message) == 1 else None
                 except EOFError as exc:
                     raise RuntimeError("Worker pipe closed prematurely") from exc
                 if type(value) is not int or value != last + 1:

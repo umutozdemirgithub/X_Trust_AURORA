@@ -470,11 +470,11 @@ ApplicationWindow {
                     }
                     SurfaceCard {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 171
+                        Layout.preferredHeight: 240
                         ColumnLayout {
                             anchors.fill: parent; anchors.margins: 14
                             Label { text: "BACKGROUND JOB DIAGNOSTICS"; color: window.accent; font.bold: true; font.pixelSize: 12 }
-                            Label { text: "Diagnostic task only — no scientific training"; color: window.textMuted; font.pixelSize: 11 }
+                            Label { text: "Diagnostic only · Scientific execution blocked pending OS isolation"; color: window.textMuted; font.pixelSize: 11 }
                             RowLayout {
                                 Layout.fillWidth: true
                                 Label { text: jobBridge.status; color: window.textMain; Layout.preferredWidth: 90 }
@@ -487,6 +487,13 @@ ApplicationWindow {
                                 PremiumButton { text: "Start diagnostic"; enabled: !jobBridge.busy; onClicked: jobBridge.start(); Accessible.name: "Start diagnostic" }
                                 PremiumButton { text: "Cancel"; enabled: jobBridge.busy; onClicked: jobBridge.cancel(); Accessible.name: "Cancel diagnostic" }
                                 Label { text: jobBridge.runId; Layout.fillWidth: true; elide: Text.ElideRight; color: window.textMuted; font.pixelSize: 10 }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                PremiumButton { text: "Export audit"; enabled: !jobBridge.busy && jobBridge.runId.length > 0; onClicked: jobBridge.exportAudit(); Accessible.name: "Export diagnostic audit" }
+                                Label { text: jobBridge.auditPath; Layout.fillWidth: true; elide: Text.ElideMiddle; color: window.textMuted; ToolTip.visible: auditHover.hovered && text.length > 0; ToolTip.text: text; HoverHandler { id: auditHover } }
+                            }
+                            Label { text: jobBridge.auditMessage; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: window.textMuted; font.pixelSize: 10
                             }
                         }
                     }

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Python,[Parameter(Mandatory=$true)][string]$Evidence)
+param([Parameter(Mandatory=$true)][string]$Python,[Parameter(Mandatory=$true)][string]$Evidence,[int]$MinimumTests=215)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
@@ -15,7 +15,7 @@ $log | ForEach-Object { Write-Host $_ }
 $joined = $log -join "`n"
 if ($joined -notmatch '(?m)^Ran (\d+) tests?\b') { throw 'Regression count missing' }
 $testCount = [int]$Matches[1]
-if ($code -ne 0 -or $testCount -lt 215 -or $joined -notmatch '(?m)^OK\s*$') { throw "Regression failed (count=$testCount, exit=$code)" }
+if ($code -ne 0 -or $testCount -lt $MinimumTests -or $joined -notmatch '(?m)^OK\s*$') { throw "Regression failed (count=$testCount, exit=$code)" }
 
 & (Join-Path $PSScriptRoot 'build_windows.ps1') -Python $Python
 $exe=Join-Path $root 'dist\X_TRUST_AURORA\X_TRUST_AURORA.exe'
@@ -32,8 +32,11 @@ Get-FileHash -LiteralPath $exe -Algorithm SHA256 | ConvertTo-Json | Set-Content 
 git rev-parse HEAD | Set-Content (Join-Path $Evidence 'COMMIT.txt')
 git bundle create (Join-Path $Evidence 'SOURCE.bundle') --all
 if ($LASTEXITCODE -ne 0) { throw 'Bundle failed' }
-git bundle verify (Join-Path $Evidence 'SOURCE.bundle')
-if ($LASTEXITCODE -ne 0) { throw 'Bundle verification failed' }
+$ErrorActionPreference='Continue'
+git bundle verify (Join-Path $Evidence 'SOURCE.bundle') 2>&1 | Out-File (Join-Path $Evidence 'EVIDENCE_BUNDLE_VERIFY.txt') -Encoding UTF8
+$verifyExit=$LASTEXITCODE
+$ErrorActionPreference='Stop'
+if ($verifyExit -ne 0) { throw 'Bundle verification failed' }
 Write-Host 'Automated candidate checks complete; physical and security acceptance remain pending.'
 
 $provenancePath=Join-Path $Evidence 'CODE_PROVENANCE.json'

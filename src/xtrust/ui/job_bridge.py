@@ -4,6 +4,10 @@ from xtrust.application.jobs import JobManager
 from xtrust.domain.state import JobState
 
 from xtrust.application.worker import diagnostic_task
+from xtrust.application.execution_policy import Operation
+from pathlib import Path
+from uuid import uuid4
+from PySide6.QtCore import QStandardPaths
 
 class JobBridge(QObject):
     changed = Signal()
@@ -13,6 +17,8 @@ class JobBridge(QObject):
         self._state = state
         self._manager = JobManager()
         self._key = ""
+        self._audit_message = ""
+        self._audit_path = ""
         self._snapshot = None
         self._timer = QTimer(self)
         self._timer.setInterval(50)
@@ -54,11 +60,40 @@ class JobBridge(QObject):
         if not self.busy:
             self._timer.stop()
 
+    @Property(str, notify=changed)
+    def auditMessage(self):
+        return self._audit_message
+
+    @Property(str, notify=changed)
+    def auditPath(self):
+        return self._audit_path
+
+    @Slot(result=bool)
+    def exportAudit(self):
+        if self.busy or not self._key:
+            return False
+        try:
+            from xtrust.application.execution_audit import verify_snapshot
+            directory = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)) / "diagnostic-audits"
+            directory.mkdir(parents=True, exist_ok=True)
+            target = directory / ("audit-" + uuid4().hex + ".json")
+            digest = self._manager.export_audit(target)
+            verify_snapshot(target, digest)
+            self._audit_path = str(target)
+            self._audit_message = "Verified snapshot SHA-256: " + digest
+        except (OSError, ValueError, KeyError) as exc:
+            self._audit_path = ""
+            self._audit_message = "Audit export failed: " + type(exc).__name__
+            self.changed.emit()
+            return False
+        self.changed.emit()
+        return True
+
     @Slot(result=bool)
     def start(self):
         if self.busy:
             return False
-        self._key = self._manager.submit(diagnostic_task)
+        self._key = self._manager.submit_operation(Operation.DIAGNOSTIC)
         self._snapshot = self._manager.snapshot(self._key)
         self._publish()
         self.changed.emit()

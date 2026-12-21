@@ -40,7 +40,7 @@ def main(argv=None) -> int:
     from xtrust.infrastructure.projects import Projects
     from xtrust.ui.project_bridge import ProjectBridge
     import tempfile
-    temporary_projects = tempfile.TemporaryDirectory() if os.environ.get("XTRUST_SMOKE_RECEIPT") or os.environ.get("XTRUST_UI_FRAME_RECEIPT") else None
+    temporary_projects = tempfile.TemporaryDirectory() if os.environ.get("XTRUST_SMOKE_RECEIPT") or os.environ.get("XTRUST_UI_FRAME_RECEIPT") or os.environ.get("XTRUST_DIAGNOSTIC_RECEIPT") else None
     project_dir = Path(temporary_projects.name) if temporary_projects else Path(os.environ.get("XTRUST_PROJECT_HOME") or QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
     project_dir.mkdir(parents=True, exist_ok=True)
     project_bridge = ProjectBridge(Projects(project_dir / "projects.sqlite3"), parent=engine)
@@ -68,6 +68,41 @@ def main(argv=None) -> int:
                 }), encoding="utf-8")
                 app.quit()
             QTimer.singleShot(0, ready)
+        diagnostic_receipt = os.environ.get("XTRUST_DIAGNOSTIC_RECEIPT")
+        if diagnostic_receipt:
+            # Exercise the actual frozen EXE worker, not only the source tests.
+            from xtrust.domain.state import JobState
+            probe = QTimer()
+            probe.setInterval(50)
+            phase = ["complete", time.monotonic(), None]
+            def diagnostic_probe():
+                if time.monotonic() - phase[1] > 30:
+                    app.exit(4)
+                    return
+                if phase[0] == "complete" and not jobs.busy:
+                    if jobs.status != JobState.COMPLETED.value:
+                        app.exit(5)
+                        return
+                    phase[:] = ["cancel", time.monotonic(), None]
+                    jobs.start()
+                elif phase[0] == "cancel" and jobs.progress > 0 and phase[2] is None:
+                    phase[2] = time.monotonic()
+                    jobs.cancel()
+                elif phase[0] == "cancel" and not jobs.busy:
+                    if jobs.status != JobState.CANCELLED.value or phase[2] is None:
+                        app.exit(6)
+                        return
+                    elapsed = time.monotonic() - phase[2]
+                    Path(diagnostic_receipt).write_text(json.dumps({
+                        "completed": True, "cancelled": True,
+                        "terminal_latency_seconds": elapsed,
+                        "scientific_execution": "BLOCKED",
+                        "os_isolation": "NOT_QUALIFIED"
+                    }), encoding="utf-8")
+                    app.quit()
+            jobs.start()
+            probe.timeout.connect(diagnostic_probe)
+            probe.start()
         return app.exec()
     finally:
         jobs.close()

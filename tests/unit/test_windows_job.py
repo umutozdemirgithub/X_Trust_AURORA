@@ -9,8 +9,11 @@ def wait_for_release(event):
 
 
 class WindowsJobTests(unittest.TestCase):
-    @unittest.skipUnless(os.name == 'nt', 'Requires native Windows')
-    def test_close_terminates_assigned_process(self):
+    def test_native_containment_or_unsupported_guard(self):
+        if os.name != 'nt':
+            with self.assertRaises(OSError):
+                WindowsJob(os.getpid())
+            return
         ctx = mp.get_context('spawn')
         event = ctx.Event()
         process = ctx.Process(target=wait_for_release, args=(event,))
@@ -26,8 +29,3 @@ class WindowsJobTests(unittest.TestCase):
                 process.kill()
                 process.join(5)
             process.close()
-
-    @unittest.skipIf(os.name == 'nt', 'Non-Windows guard')
-    def test_unsupported_platform_fails_closed(self):
-        with self.assertRaises(OSError):
-            WindowsJob(os.getpid())

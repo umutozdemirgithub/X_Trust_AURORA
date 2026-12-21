@@ -27,7 +27,15 @@ class JobManager:
         self._closed = False
         self._audit = ExecutionAudit(history_limit)
 
+    def submit_operation(self, operation):
+        """Public operation dispatch; external inputs cannot supply callables."""
+        from xtrust.application.execution_policy import ExecutionPolicy
+        from xtrust.application.worker import diagnostic_task
+        ExecutionPolicy().authorize(operation)
+        return self.submit(diagnostic_task)
+
     def submit(self, task):
+        """Trusted internal task API, not a scientific-access boundary."""
         if not callable(task):
             raise TypeError("Task must be callable")
         with self._lock:
@@ -83,7 +91,7 @@ class JobManager:
             result = task(token, progress)
         except Exception as exc:
             with self._lock:
-                self._state(key, JobState.CANCELLED if token.is_set() else JobState.FAILED,
+                self._state(key, JobState.FAILED,
                             error=type(exc).__name__)
             return
         with self._lock:
