@@ -206,6 +206,35 @@ class _ProjectWorkbenchCore:
                    'status': 'REVIEW_ONLY', 'champion': None, 'holdout_release': 'BLOCKED'}
         return {'payload': payload, 'sha256': digest(canonical_json(payload))}
 
+    def _sealed_selection_record(self, artifact, model):
+        """Record an explicit leading-candidate choice; not a gate approval."""
+        review = self._sealed_candidate_review(artifact)
+        if model not in review['payload']['leading_candidates']:
+            raise ValueError('Selection must be a leading registered candidate')
+        proof = {'model': model, 'ranking_sha256': review['sha256'],
+                 'registration': review['payload']['registration'],
+                 'primary_metric': review['payload']['primary_metric'],
+                 'status': 'SELECTION_RECORDED_NOT_APPROVED', 'holdout_release': 'BLOCKED'}
+        key = self._save_cv('sealed_selection', artifact, proof)
+        return {'selection': key, **proof}
+
+    def _sealed_lock_draft(self, selection):
+        """Bind a prospective final protocol to the verified selection and CV receipt."""
+        rec = self._read_cv('sealed_selection', selection)
+        review = self._sealed_candidate_review(rec['parent'])
+        proof = rec['proof']
+        if (proof['ranking_sha256'] != review['sha256'] or
+            proof['model'] not in review['payload']['leading_candidates'] or
+            proof['registration'] != review['payload']['registration'] or
+            proof['primary_metric'] != review['payload']['primary_metric']):
+            raise PermissionError('Selection evidence mismatch')
+        payload = {'selection': selection, 'result_artifact': rec['parent'],
+                   'model': proof['model'], 'registration': proof['registration'],
+                   'primary_metric': proof['primary_metric'],
+                   'status': 'LOCK_DRAFT_NOT_APPROVED', 'holdout_release': 'BLOCKED'}
+        key = self._save_cv('sealed_lock_draft', selection, payload)
+        return {'lock_draft': key, **payload}
+
     def _cv_draft(self,vault,**args):
         from xtrust.domain.cv_preregistration import draft_protocol
         raw,info=self._sealed_capsule(vault)
@@ -469,6 +498,8 @@ class _ProjectWorkbenchCore:
         if action=='sealed_protocol_draft':return self._cv_draft(**a)
         if action=='sealed_cv_register':return self._cv_register(**a)
         if action=='sealed_cv_run_registered':return self._cv_run_registered(**a)
+        if action=='sealed_selection_record':return self._sealed_selection_record(**a)
+        if action=='sealed_lock_draft':return self._sealed_lock_draft(**a)
         if action=='sealed_candidate_review':return self._sealed_candidate_review(**a)
         if action=='sealed_gate_review':return self._sealed_gate_review(**a)
         if action=='sealed_cv_registered_report':return self._cv_registered_report(**a)
