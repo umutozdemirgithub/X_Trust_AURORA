@@ -41,7 +41,7 @@ class _BranchAnalysisCore:
         allowed = set(plan['train'])
         return tuple(tuple(row) for key, row in zip(Snapshot(raw).row_ids, data['rows']) if key in allowed)
 
-    def parameterized_analysis(self, branch, kinds, *, method, columns, options=None):
+    def _verified_plan(self, branch, kinds):
         """Bridge verified legacy G01/G02 evidence to the v2.2 train engine.
 
         Calibration is deliberately not collapsed into validation. Unsupported
@@ -50,7 +50,6 @@ class _BranchAnalysisCore:
         from xtrust.domain.dataset import Dataset, Role
         from xtrust.domain.dataset_contract import bind_contract, plan_split
         from xtrust.domain.provenance import Snapshot
-        from xtrust.domain.train_engine import analyze
         root, tip = self._bound_snapshot(branch)
         controller = self._workflow.controller
         controller.authorize(root, tip, Scope.TRAIN, Purpose.ANALYSIS)
@@ -84,6 +83,11 @@ class _BranchAnalysisCore:
         parts = [tuple(sorted(index[key] for key in split[name])) for name in ('train','validation','test')]
         plan = plan_split(data,bind_contract(data,kinds),*parts,
                           method={'chronological':'temporal','random':'random','group':'group'}[split['method']])
+        return data,plan,records
+
+    def parameterized_analysis(self, branch, kinds, *, method, columns, options=None):
+        from xtrust.domain.train_engine import analyze
+        data,plan,records=self._verified_plan(branch,kinds)
         result = analyze(data,kinds,plan,method=method,columns=columns,options=options)
         from xtrust.domain.artifacts import digest, canonical_json
         result['payload']['verified_g01'] = records[0].identity

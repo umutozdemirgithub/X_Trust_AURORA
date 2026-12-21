@@ -30,20 +30,29 @@ HUB = {
     'Feature Dictionary': ('card', ('dataset','kinds','metadata'), ()),
     'Domain Tags & Semantic Search': ('search_attached', ('query',), ('limit',)),
     'Quality & Readiness Badges': ('quality', ('dataset',), ()),
+    'Holdout Vault': ('seal_vault', ('binding','validation_public_pem','test_public_pem'), ()),
+    'Access Control & Encryption': ('vault_audit', ('vault',), ()),
+    'Ingestion & Validation Queue': ('queue_submit', ('binding',), ('method','columns','options')),
+    'Compute & Memory Profiling': ('queue_status', ('job',), ()),
+    'Real-Time Event Log Stream': ('queue_events', (), ('cursor',)),
+    'Smart Advisor Health Checks': ('advisor_health', (), ()),
+    'Protected Attribute & Proxy Bias': ('proxy_association', ('binding','protected','feature'), ('min_group',)),
+    'Image Resolution & Color Balance': ('image_import', ('path','sha256'), ()),
+    'Artifact & Corruption Detection': ('image_verify', ('image',), ()),
+
 }
 # Avoid offering actions that could expose another project or release a holdout.
-LIMITATIONS = {
-    'Holdout Vault':'No release action: independent vault/key segregation required.',
-    'Access Control & Encryption':'No release action: key custody and ACL qualification required.',
-    'Ingestion & Validation Queue':'Isolated scientific job dispatch not qualified.',
-    'Compute & Memory Profiling':'Native scientific worker profiling not qualified.',
-    'Real-Time Event Log Stream':'Scientific event transport not qualified.',
-    'Smart Advisor Health Checks':'Advisor is read-only and does not authorize work.',
-    'Protected Attribute & Proxy Bias':'Dedicated aggregate sensitive-role execution integration required.',
-    'Image Resolution & Color Balance':'Verified image-to-project attachment required.',
-    'Artifact & Corruption Detection':'Verified image-to-project attachment required.',
-}
+LIMITATIONS = {}
 NOTES = {
+    'seal_vault':'Wrapped independent partition keys; legacy full snapshot remains; no release.',
+    'vault_audit':'Ciphertext and project binding integrity only; no ACL or key custody qualification.',
+    'queue_submit':'Train-capsule fixed-operation subprocess; no OS isolation qualification.',
+    'queue_status':'Sampled child RSS and CPU, not native peak attestation.',
+    'queue_events':'Session-local event cursor, bounded history.',
+    'advisor_health':'Read-only route and gate status; no execution authorization.',
+    'proxy_association':'Verified G01/G02 train aggregate, minimum support; no causal conclusion.',
+    'image_import':'Project-bound PNG/JPEG structural decode and RGB profile; not forensic authenticity.',
+    'image_verify':'Verify project image binding, checksum and decode.',
     'reference_move':'Project/revision namespaced CAS reference; immutable tagging remains separate.',
     'upstream':'Attached dataset edges only; no cross-project expansion.',
     'downstream':'Attached dataset edges only; no cross-project expansion.',
@@ -69,7 +78,17 @@ def actions(tab):
                  'note':'Verified G01/G02 train-only route; isolation required.'} for m in METHODS[tab]]
     if tab in HUB:
         a,r,o=HUB[tab]
-        return [{'action':a,'required':list(r),'optional':list(o),'note':NOTES.get(a,'Project/revision-bound; isolation required.')}]
+        routes=[{'action':a,'required':list(r),'optional':list(o),'note':NOTES.get(a,'Project/revision-bound; isolation required.')}]
+        if tab=='Artifact & Run Binding':
+            routes.append({'action':'protocol_draft','required':['binding','problem','method','folds','metrics'],
+                           'optional':['seed','gap'],'note':'Train-only inner CV draft, not G03 approval.'})
+        if tab=='Local & File Upload':
+            routes.append({'action':'import_sealed_csv','required':['path','sha256','roles','kinds','method','validation_public_pem','test_public_pem'],
+                           'optional':['delimiter','validation','test','seed'],'note':'Internal sealed ingestion: no plaintext full snapshot persisted; independent custodian public keys required.'})
+        if tab=='Ingestion & Validation Queue':
+            routes.append({'action':'queue_sealed','required':['vault'],'optional':['method','columns','options'],'note':'Compute on stored train capsule only.'})
+            routes.extend([{'action':name,'required':['job'],'optional':[],'note':'Project-session job control.'} for name in ('queue_status','queue_cancel')])
+        return routes
     return []
 
 def tab_status(tab):

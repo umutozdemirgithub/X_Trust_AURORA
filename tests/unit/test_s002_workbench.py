@@ -28,10 +28,10 @@ class WorkbenchTests(unittest.TestCase):
         rows=[t for m in MODULES_V22 for t in m.tabs]
         self.assertEqual(len(rows),72)
         self.assertEqual(len(set(rows)),72)
-        self.assertEqual(sum(bool(actions(t)) for t in rows),63)
+        self.assertEqual(sum(bool(actions(t)) for t in rows),72)
         for tab in rows:
             self.assertIn(tab_status(tab)['status'],('ROUTED_BLOCKED','NOT_ROUTED'))
-        self.assertFalse(actions('Holdout Vault'))
+        self.assertEqual(actions('Holdout Vault')[0]['action'],'seal_vault')
     def test_guard_first(self):
         with self.assertRaises(PermissionError):
             ProjectWorkbench().execute(None,None,None,'Local & File Upload','import_file','not json')

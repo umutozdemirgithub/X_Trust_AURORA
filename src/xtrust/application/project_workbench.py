@@ -41,6 +41,150 @@ class _ProjectWorkbenchCore:
         self.attachments=ProjectDatasets(projects)
         self.store=projects.store
         self.registry=self.attachments.registry
+        self._job_queue=None
+        with closing(self.store.connect()) as db,db:
+            db.execute("""CREATE TABLE IF NOT EXISTS workbench_artifacts(
+                project TEXT NOT NULL REFERENCES projects(id),
+                revision TEXT NOT NULL REFERENCES artifacts(id),
+                kind TEXT NOT NULL, artifact TEXT NOT NULL REFERENCES artifacts(id),
+                PRIMARY KEY(project,revision,kind,artifact))""")
+
+    def _register_scoped(self,db,kind,key):
+        db.execute('INSERT OR IGNORE INTO workbench_artifacts VALUES (?,?,?,?)',(self.project,self.revision,kind,key))
+
+    def _read_scoped(self,key,kind):
+        if not valid_hash(key):raise ValueError('Invalid artifact identity')
+        with closing(self.store.connect()) as db,db:
+            db.execute('BEGIN')
+            self.projects._expect(db,self.project,self.revision)
+            if db.execute('SELECT 1 FROM workbench_artifacts WHERE project=? AND revision=? AND kind=? AND artifact=?',(self.project,self.revision,kind,key)).fetchone() is None:
+                raise PermissionError('Artifact not attached to current project and kind')
+            return json.loads(self.store.read_in_transaction(db,key))
+
+    def close(self):
+        if self._job_queue is not None:
+            self._job_queue.close()
+            self._job_queue=None
+
+    def _queue(self):
+        from .projected_worker import ProjectedJobQueue
+        if self._job_queue is None:self._job_queue=ProjectedJobQueue()
+        return self._job_queue
+
+    def _verified(self,binding):
+        svc,branch,kinds=self._resolve_binding(binding)
+        data,plan,records=svc._verified_plan(branch,kinds)
+        return data,kinds,plan,records
+
+    def _capsule(self,binding):
+        from xtrust.domain.train_capsule import create_capsule
+        data,kinds,plan,_=self._verified(binding)
+        return create_capsule(data,kinds,plan)
+
+    def _seal_vault(self,binding,validation_public_pem,test_public_pem):
+        from xtrust.domain.vault_package import seal_vault,verify_vault
+        data,kinds,plan,_=self._verified(binding)
+        capsule,encrypted=seal_vault(data,kinds,plan,validation_public_pem,test_public_pem)
+        verified=verify_vault(encrypted,digest(encrypted),capsule)
+        with closing(self.store.connect()) as db,db:
+            db.execute('BEGIN IMMEDIATE')
+            self.projects._expect(db,self.project,self.revision)
+            capsule_key=self.store.put_in_transaction(db,capsule,(binding,))
+            encrypted_key=self.store.put_in_transaction(db,encrypted,(binding,))
+            record={'format':'xtrust.project.vault.v1','project':self.project,'revision':self.revision,'binding':binding,
+                    'capsule':capsule_key,'encrypted':encrypted_key}
+            key=self.store.put_in_transaction(db,canonical_json(record),(binding,capsule_key,encrypted_key,self.revision))
+            self._register_scoped(db,'vault',key)
+        return {'vault':key,**verified}
+
+    def _import_sealed_csv(self,path,sha256,roles,kinds,method,validation_public_pem,test_public_pem,
+                           delimiter=',',**split_options):
+        """Internal one-way ingestion; no full snapshot, row IDs or private keys persisted."""
+        from xtrust.infrastructure.sandbox_launcher import _bounded_read
+        from xtrust.domain.csv_contract import decode_csv
+        from xtrust.domain.schema import convert_schema
+        from xtrust.domain.dataset import Dataset
+        from xtrust.domain.dataset_contract import bind_contract
+        from xtrust.domain.split_generation import generate_split
+        from xtrust.domain.vault_package import seal_vault,verify_vault
+        if not valid_hash(sha256):raise ValueError('Expected source digest required')
+        raw=_bounded_read(Path(path),4_000_000)
+        if digest(raw)!=sha256:raise ValueError('CSV source digest mismatch')
+        initial=decode_csv(raw,delimiter=delimiter)
+        typed=convert_schema(Dataset(initial.columns,initial.rows,tuple(Role(r) for r in roles)),tuple(Kind(k) for k in kinds))
+        kinds=tuple(Kind(k) for k in kinds)
+        c=bind_contract(typed,kinds)
+        if not c.features or not c.targets:raise ValueError('Feature and target roles required')
+        plan=generate_split(typed,kinds,method=method,**split_options)
+        capsule,encrypted=seal_vault(typed,kinds,plan,validation_public_pem,test_public_pem)
+        verified=verify_vault(encrypted,digest(encrypted),capsule)
+        with closing(self.store.connect()) as db,db:
+            db.execute('BEGIN IMMEDIATE');self.projects._expect(db,self.project,self.revision)
+            capsule_key=self.store.put_in_transaction(db,capsule,(self.revision,))
+            encrypted_key=self.store.put_in_transaction(db,encrypted,(self.revision,))
+            record={'format':'xtrust.project.sealed.v1','project':self.project,'revision':self.revision,'source_sha256':sha256,
+                    'capsule':capsule_key,'encrypted':encrypted_key}
+            key=self.store.put_in_transaction(db,canonical_json(record),(capsule_key,encrypted_key,self.revision))
+            self._register_scoped(db,'sealed_vault',key)
+        verified['note']='Sealed ingestion persisted no full plaintext snapshot; integrity only, not OS isolation or key custody qualification.'
+        return {'vault':key,'source_sha256':sha256,'full_snapshot_persisted':False,'g01_g02':'PLAN_ONLY',**verified}
+
+    def _sealed_capsule(self,vault):
+        from xtrust.domain.vault_package import verify_vault
+        obj=self._read_scoped(vault,'sealed_vault')
+        if set(obj)!={'format','project','revision','source_sha256','capsule','encrypted'} or obj['format']!='xtrust.project.sealed.v1' or (obj['project'],obj['revision'])!=(self.project,self.revision) or not valid_hash(obj['source_sha256']):raise PermissionError('Sealed vault binding mismatch')
+        with closing(self.store.connect()) as db,db:
+            db.execute('BEGIN')
+            if self.store.parents(db,vault)!=sorted({obj['capsule'],obj['encrypted'],self.revision}) or any(self.store.parents(db,obj[k])!=[self.revision] for k in ('capsule','encrypted')):
+                raise PermissionError('Sealed vault lineage mismatch')
+        capsule=self.store.read(obj['capsule']);raw=self.store.read(obj['encrypted'])
+        result=verify_vault(raw,digest(raw),capsule)
+        result['note']='Sealed ingestion persisted no full plaintext snapshot; integrity only, not OS isolation or key custody qualification.'
+        return capsule,{'vault':vault,'source_sha256':obj['source_sha256'],'full_snapshot_persisted':False,'g01_g02':'PLAN_ONLY',**result}
+
+    def _vault_audit(self,vault):
+        from xtrust.domain.vault_package import verify_vault
+        self._scope()
+        if not valid_hash(vault):raise ValueError('Invalid vault identity')
+        try: obj=self._read_scoped(vault,'vault')
+        except PermissionError:return self._sealed_capsule(vault)[1]
+        if set(obj)!={'format','project','revision','binding','capsule','encrypted'} or obj['format']!='xtrust.project.vault.v1' or (obj['project'],obj['revision'])!=(self.project,self.revision):
+            raise PermissionError('Foreign vault')
+        self._resolve_binding(obj['binding'])
+        with closing(self.store.connect()) as db,db:
+            db.execute('BEGIN')
+            if self.store.parents(db,vault)!=sorted({obj['binding'],obj['capsule'],obj['encrypted'],self.revision}) or any(self.store.parents(db,obj[k])!=[obj['binding']] for k in ('capsule','encrypted')):
+                raise PermissionError('Vault lineage mismatch')
+        capsule=self.store.read(obj['capsule']);raw=self.store.read(obj['encrypted'])
+        expected,sha=self._capsule(obj['binding'])
+        if capsule!=expected or digest(capsule)!=sha:raise PermissionError('Vault capsule binding mismatch')
+        return {'vault':vault,**verify_vault(raw,digest(raw),capsule)}
+
+    def _image_import(self,path,sha256):
+        from xtrust.infrastructure.sandbox_launcher import _bounded_read
+        from xtrust.domain.science_expansion import inspect_image
+        if not valid_hash(sha256):raise ValueError('Expected digest required')
+        raw=_bounded_read(Path(path),8_000_000)
+        profile=inspect_image(raw,sha256)
+        with closing(self.store.connect()) as db,db:
+            db.execute('BEGIN IMMEDIATE')
+            self.projects._expect(db,self.project,self.revision)
+            artifact=self.store.put_in_transaction(db,raw)
+            record={'format':'xtrust.project.image.v1','project':self.project,'revision':self.revision,'artifact':artifact,'sha256':sha256}
+            key=self.store.put_in_transaction(db,canonical_json(record),(artifact,self.revision))
+            self._register_scoped(db,'image',key)
+        return {'image':key,'profile':profile}
+
+    def _image_verify(self,image):
+        from xtrust.domain.science_expansion import inspect_image
+        if not valid_hash(image):raise ValueError('Invalid image identity')
+        obj=self._read_scoped(image,'image')
+        if set(obj)!={'format','project','revision','artifact','sha256'} or obj['format']!='xtrust.project.image.v1' or (obj['project'],obj['revision'])!=(self.project,self.revision):
+            raise PermissionError('Foreign image')
+        with closing(self.store.connect()) as db,db:
+            db.execute('BEGIN')
+            if self.store.parents(db,image)!=sorted({obj['artifact'],self.revision}):raise PermissionError('Image lineage mismatch')
+        return {'image':image,'profile':inspect_image(self.store.read(obj['artifact']),obj['sha256'])}
 
     def _scope(self):
         return self.attachments.list_keys(self.project,self.revision)
@@ -92,15 +236,19 @@ class _ProjectWorkbenchCore:
         # Content-addressed project/revision binding and exact schema; no user-supplied branch IDs.
         record={'format':'xtrust.workbench.binding.v1','project':self.project,'revision':self.revision,
                 'dataset':dataset,'root':root,'branch':branch,'kinds':[k.value for k in kinds]}
-        key=self.store.put(canonical_json(record),(dataset,root,self.revision))
+        with closing(self.store.connect()) as db,db:
+            db.execute('BEGIN IMMEDIATE')
+            self.projects._expect(db,self.project,self.revision)
+            key=self.store.put_in_transaction(db,canonical_json(record),(dataset,root,self.revision))
+            self._register_scoped(db,'binding',key)
         return {'binding':key,'dataset':dataset,'train_rows':len(p.train),'validation_rows':len(p.validation),
                 'test_rows':len(p.test),'g01_g02':'INTERNAL_VERIFIED','production_access':'BLOCKED'}
 
-    def analyze(self,binding,method,columns,options=None):
+    def _resolve_binding(self,binding):
         if not valid_hash(binding): raise ValueError('Invalid binding')
         # Validate project metadata first; never use a stale revision.
         self._scope()
-        obj=json.loads(self.store.read(binding))
+        obj=self._read_scoped(binding,'binding')
         if type(obj) is not dict or set(obj)!={'format','project','revision','dataset','root','branch','kinds'} or obj['format']!='xtrust.workbench.binding.v1' or (obj['project'],obj['revision'])!=(self.project,self.revision):
             raise PermissionError('Foreign or invalid analysis binding')
         data=self._data(obj['dataset'])
@@ -126,7 +274,11 @@ class _ProjectWorkbenchCore:
         if c.get('schema_kinds')!=obj['kinds']: raise PermissionError('G01 schema binding mismatch')
         kinds=tuple(Kind(k) for k in obj['kinds'])
         validate_typed_schema(data,kinds)
-        r=svc.parameterized_analysis(obj['branch'],kinds,method=method,columns=columns,options=options)
+        return svc,obj['branch'],kinds
+
+    def analyze(self,binding,method,columns,options=None):
+        svc,branch,kinds=self._resolve_binding(binding)
+        r=svc.parameterized_analysis(branch,kinds,method=method,columns=columns,options=options)
         r['payload']['project_binding']=binding
         r['sha256']=digest(canonical_json(r['payload']))
         return r
@@ -140,6 +292,42 @@ class _ProjectWorkbenchCore:
         from xtrust.application.data_hub import summarize
         a=parse_request(tab,action,raw)
         self._scope()
+        if action=='protocol_draft':
+            from xtrust.domain.cv_preregistration import draft_protocol
+            binding=a.pop('binding');capsule,sha=self._capsule(binding)
+            proof=draft_protocol(capsule,sha,**a)
+            with closing(self.store.connect()) as db,db:
+                db.execute('BEGIN IMMEDIATE');self.projects._expect(db,self.project,self.revision)
+                key=self.store.put_in_transaction(db,canonical_json(proof),(binding,self.revision))
+                self._register_scoped(db,'protocol_draft',key)
+            return {'protocol':key,**proof}
+        if action=='import_sealed_csv':return self._import_sealed_csv(**a)
+        if action=='queue_sealed':
+            capsule,info=self._sealed_capsule(a.pop('vault'))
+            # Integrity is checked; this is still a plan-only internal computation, not verified G01/G02.
+            sha=info['capsule_sha256']
+            return {'job':self._queue()._submit(capsule,sha,**a),'capsule_sha256':sha,'g01_g02':'PLAN_ONLY'}
+        if action=='seal_vault':return self._seal_vault(**a)
+        if action=='vault_audit':return self._vault_audit(**a)
+        if action=='image_import':return self._image_import(**a)
+        if action=='image_verify':return self._image_verify(**a)
+        if action=='proxy_association':
+            from xtrust.domain.science_expansion import proxy_association
+            binding=a.pop('binding');data,kinds,plan,records=self._verified(binding)
+            result=proxy_association(data,kinds,plan,**a)
+            result.update({'project_binding':binding,'verified_g01':records[0].identity,'verified_g02':records[1].identity})
+            return {'payload':result,'sha256':digest(canonical_json(result))}
+        if action=='queue_submit':
+            capsule,sha=self._capsule(a.pop('binding'))
+            return {'job':self._queue()._submit(capsule,sha,**a),'capsule_sha256':sha}
+        if action=='queue_status':return self._queue().status(a['job'])
+        if action=='queue_cancel':return {'cancel_requested':self._queue().cancel(a['job'])}
+        if action=='queue_events':return self._queue().events(a.get('cursor',0))
+        if action=='advisor_health':
+            from xtrust.domain.data_intelligence import MODULES_V22
+            return {'tabs':sum(len(m.tabs) for m in MODULES_V22),'routed_tabs':sum(bool(actions(t)) for m in MODULES_V22 for t in m.tabs),
+                    'datasets':len(self._scope()),'production_access':'BLOCKED','operational_tabs':0,
+                    'g03_g07':'LOCKED','isolation':'NOT QUALIFIED','auto_execute':False}
         if action in ALL_METHODS:
             return self.analyze(a['binding'],action,a['columns'],a.get('options'))
         if action.startswith('import_'):
@@ -223,6 +411,15 @@ class _ProjectWorkbenchCore:
         raise ValueError('Unsupported action')
 
 class ProjectWorkbench:
+    def __init__(self):self._core=None
+
+    def close(self):
+        if self._core is not None:
+            self._core.close();self._core=None
+
     def execute(self,projects,project,revision,tab,action,raw):
         ExecutionPolicy().authorize(Operation.SCIENTIFIC)
-        return _ProjectWorkbenchCore(projects,project,revision).execute(tab,action,raw)
+        if self._core is None or (self._core.projects,self._core.project,self._core.revision)!=(projects,project,revision):
+            self.close()
+            self._core=_ProjectWorkbenchCore(projects,project,revision)
+        return self._core.execute(tab,action,raw)

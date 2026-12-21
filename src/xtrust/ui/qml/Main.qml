@@ -337,22 +337,30 @@ ApplicationWindow {
                             Label { text: "v2.2 ARCHITECTURE — PRODUCTION LOCKED"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             ProjectCombo {
                                 id: v22ModulePicker
+                                objectName: "workbenchModulePicker"
                                 Layout.fillWidth: true
                                 model: appBridge.dataIntelligenceCatalog.filter(function(m) { return m.workspace === (window.activeModule === "Data Hub" ? "Data Hub" : "Scientific Data Analysis") }).map(function(m) { return m.module })
                                 Accessible.name: "Data Intelligence module group"
                             }
-                            Repeater {
-                                model: appBridge.dataIntelligenceCatalog.filter(function(m) { return m.workspace === (window.activeModule === "Data Hub" ? "Data Hub" : "Scientific Data Analysis") && m.module === v22ModulePicker.currentText })
-                                delegate: ColumnLayout {
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    Label { text: modelData.module + " · " + modelData.readiness; font.bold: true; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                    Repeater {
-                                        model: modelData.tabs
-                                        delegate: Label {
-                                            required property string modelData
-                                            text: "• " + modelData + "  [SPECIFIED — UNQUALIFIED]"
-                                            color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: width < 540 ? 1 : 2
+                                Repeater {
+                                    model: closurePanel.groups.length ? closurePanel.groups[0].tabs : []
+                                    delegate: PremiumButton {
+                                        required property int index
+                                        required property string modelData
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 42
+                                        text: modelData
+                                        property bool selected: closureTab.currentIndex === index
+                                        Accessible.name: modelData
+                                        onClicked: closureTab.currentIndex = index
+                                        background: Rectangle {
+                                            radius: 9
+                                            color: parent.selected ? window.palette.highlight : window.raised
+                                            border.color: parent.selected ? window.accent : window.panelBorder
+                                            border.width: parent.selected ? 2 : 1
                                         }
                                     }
                                 }
@@ -363,10 +371,10 @@ ApplicationWindow {
                                 property var groups: appBridge.dataIntelligenceCatalog.filter(function(m) { return m.workspace === (window.activeModule === "Data Hub" ? "Data Hub" : "Scientific Data Analysis") && m.module === v22ModulePicker.currentText })
                                 property var advice: scientificBridge.closureAdvice(v22ModulePicker.currentText, closureTab.currentText, closureMode.currentText)
                                 Label { text: "SMART ADVISOR — READ ONLY"; color: window.accent; font.bold: true }
-                                ProjectCombo { id: closureTab; Layout.fillWidth: true; model: closurePanel.groups.length ? closurePanel.groups[0].tabs : []; Accessible.name: "Analysis subtab" }
+                                ProjectCombo { id: closureTab; objectName: "workbenchTabPicker"; Layout.fillWidth: true; model: closurePanel.groups.length ? closurePanel.groups[0].tabs : []; Accessible.name: "Analysis subtab" }
                                 ProjectCombo { id: closureMode; Layout.fillWidth: true; model: ["Automatic", "Smart Guided", "Expert"]; Accessible.name: "Advisor mode" }
                                 Label { text: "Status: " + (closurePanel.advice.status || "NOT_QUALIFIED"); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                Label { text: "Suggested: " + (closurePanel.advice.suggested_methods || []).join(", "); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { text: "Project methods: " + (closurePanel.advice.project_methods || []).join(", "); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { text: "Internal components (unqualified): " + scientificBridge.componentMethods(closureTab.currentText).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Rectangle {
                                     Layout.fillWidth: true; implicitHeight: actionLayout.implicitHeight + 20

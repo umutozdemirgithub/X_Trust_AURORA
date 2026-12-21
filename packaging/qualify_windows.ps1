@@ -31,11 +31,20 @@ $workbenchReceipt=Join-Path $Evidence 'WORKBENCH_SMOKE.json'
 $env:XTRUST_WORKBENCH_RECEIPT=$workbenchReceipt
 try {
     $proc=Start-Process -FilePath $exe -PassThru
-    if (!$proc.WaitForExit(30000)) { $proc.Kill(); throw 'Workbench smoke timeout' }
+    if (!$proc.WaitForExit(60000)) { $proc.Kill(); throw 'Workbench smoke timeout' }
     if (($proc.ExitCode -ne 0) -or !(Test-Path -LiteralPath $workbenchReceipt)) { throw 'Workbench smoke failed' }
     $ui=Get-Content -Raw -LiteralPath $workbenchReceipt | ConvertFrom-Json
-    if ($ui.catalog_tabs -ne 72 -or $ui.routed_tabs -ne 63 -or $ui.actual_qml_action_signal -ne 'BLOCKED' -or $ui.production_access -ne 'BLOCKED') { throw 'Workbench receipt mismatch' }
+    if ($ui.catalog_tabs -ne 72 -or $ui.routed_tabs -ne 72 -or $ui.qml_tabs_checked -ne 72 -or $ui.actual_qml_action_signal -ne 'BLOCKED' -or $ui.production_access -ne 'BLOCKED') { throw 'Workbench receipt mismatch' }
 } finally { Remove-Item Env:XTRUST_WORKBENCH_RECEIPT -ErrorAction SilentlyContinue }
+$workerReceipt=Join-Path $Evidence 'PROJECTED_WORKER_SMOKE.json'
+$env:XTRUST_WORKER_SMOKE_RECEIPT=$workerReceipt
+try {
+    $proc=Start-Process -FilePath $exe -ArgumentList '--fixed-worker-smoke' -PassThru
+    if (!$proc.WaitForExit(90000)) { $proc.Kill(); throw 'Frozen worker smoke timeout' }
+    if (($proc.ExitCode -ne 0) -or !(Test-Path $workerReceipt)) { throw 'Frozen worker smoke failed' }
+    $w=Get-Content -Raw -LiteralPath $workerReceipt | ConvertFrom-Json
+    if ($w.purpose -ne 'SYNTHETIC_ONLY' -or $w.result.payload.train_rows -ne 60 -or $w.result.payload.result.median -ne 29.5 -or $w.profile.windows_job_assigned -ne $true -or $w.scientific_access -ne 'BLOCKED') { throw 'Frozen worker receipt mismatch' }
+} finally { Remove-Item Env:XTRUST_WORKER_SMOKE_RECEIPT -ErrorAction SilentlyContinue }
 Get-FileHash -LiteralPath $exe -Algorithm SHA256 | ConvertTo-Json | Set-Content (Join-Path $Evidence 'EXE_HASH.json') -Encoding UTF8
 & $Python -m pip freeze | Set-Content (Join-Path $Evidence 'DEPENDENCIES.txt') -Encoding UTF8
 git rev-parse HEAD | Set-Content (Join-Path $Evidence 'COMMIT.txt')

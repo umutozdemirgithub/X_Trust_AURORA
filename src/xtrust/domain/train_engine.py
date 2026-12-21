@@ -29,6 +29,21 @@ def _json_safe(value):
     return value
 
 def analyze(data, kinds, plan, *, method, columns, options=None):
+    contract=bind_contract(data,kinds)
+    rows=require_train_only(data, plan, contract, plan.train)
+    # Identical rows in different partitions are a conservative leakage blocker.
+    partition_keys=[{digest(canonical_json(data.rows[i])) for i in part} for part in (plan.train,plan.validation,plan.test)]
+    if partition_keys[0]&partition_keys[1] or partition_keys[0]&partition_keys[2] or partition_keys[1]&partition_keys[2]:
+        raise PermissionError('Duplicate observations cross split boundaries')
+    return _analyze_rows(data,kinds,rows,method=method,columns=columns,options=options,
+                         dataset_hash=data.version_hash,contract_hash=contract.contract_hash,
+                         split_hash=plan.split_hash,split_method=plan.method,
+                         ordered_train=tuple(sorted(plan.train))==plan.train)
+
+
+def _analyze_rows(data,kinds,rows,*,method,columns,options,dataset_hash,contract_hash,
+                  split_hash,split_method,ordered_train):
+    """Kernel entry: rows must come from a verified split or a verified capsule."""
     if method not in ALL_METHODS: raise ValueError('Unsupported method')
     options={} if options is None else options
     if type(options) is not dict: raise ValueError('Options must be a mapping')
@@ -37,11 +52,6 @@ def analyze(data, kinds, plan, *, method, columns, options=None):
             'acf':{'lags'},'welch':{'fs','segment'},'range_audit':{'lower','upper'},'fuzzy_duplicates':{'threshold'}}
     if set(options)-limits.get(method,set()): raise ValueError('Unexpected method options')
     contract=bind_contract(data,kinds)
-    rows=require_train_only(data, plan, contract, plan.train)
-    # Identical rows in different partitions are a conservative leakage blocker.
-    partition_keys=[{digest(canonical_json(data.rows[i])) for i in part} for part in (plan.train,plan.validation,plan.test)]
-    if partition_keys[0]&partition_keys[1] or partition_keys[0]&partition_keys[2] or partition_keys[1]&partition_keys[2]:
-        raise PermissionError('Duplicate observations cross split boundaries')
     if type(columns) not in (tuple,list) or not columns or len(columns)!=len(set(columns)):
         raise ValueError('Unique selected columns required')
     eligible=set(contract.features+contract.targets+contract.time_columns)
@@ -126,11 +136,11 @@ def analyze(data, kinds, plan, *, method, columns, options=None):
         'temporal_gaps':lambda:expanded.temporal_gaps(series()),'class_balance':class_counts,
         'target_copy':lambda:q()['target_copy_candidates'],'text_profile':text,
         'hypotheses':recommendations,'blueprint':recommendations,
-        'reproducibility':lambda:{'dataset':data.version_hash,'contract':contract.contract_hash,'split':plan.split_hash},
+        'reproducibility':lambda:{'dataset':dataset_hash,'contract':contract_hash,'split':split_hash},
         'report_payload':lambda:{'profile':profile(),'quality':q(),'recommendations':recommendations()},
     }
     temporal={'seasonality','trend','stationarity_screen','acf','welch','temporal_gaps','train_window_drift','embedding_shift'}
-    if method in temporal and (plan.method not in ('temporal','rolling') or len(clean)!=len(selected) or tuple(sorted(plan.train))!=plan.train):
+    if method in temporal and (split_method not in ('temporal','rolling') or len(clean)!=len(selected) or not ordered_train):
         raise ValueError('Time-series methods need chronological split and no missing observations')
     if method in temporal:
         if len(contract.time_columns)!=1: raise ValueError('Exactly one time role required')
@@ -143,8 +153,8 @@ def analyze(data, kinds, plan, *, method, columns, options=None):
                 raise ValueError('Uniform sampling required')
     result=_json_safe(calls[method]())
     payload={'version':1,'scope':'TRAIN_ONLY_INTERNAL','method':method,'columns':list(columns),
-             'options':options,'dataset_hash':data.version_hash,'contract_hash':contract.contract_hash,
-             'split_hash':plan.split_hash,'train_rows':len(rows),'complete_cases':len(clean),
+             'options':options,'dataset_hash':dataset_hash,'contract_hash':contract_hash,
+             'split_hash':split_hash,'train_rows':len(rows),'complete_cases':len(clean),
              'limitations':'Exploratory results; complete-case numeric analysis, no automatic gate or causal conclusion.',
              'result':result}
     return {'payload':payload,'sha256':digest(canonical_json(payload))}

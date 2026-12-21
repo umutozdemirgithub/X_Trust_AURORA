@@ -85,22 +85,33 @@ def main(argv=None) -> int:
                             for route in info['routes']:
                                 if scientific.workbenchExecute(tab,route['action'],'{}')['status']!='BLOCKED':
                                     raise RuntimeError('Access check not fail-closed')
-                    if not bridge.navigate('Data Hub'):
-                        raise RuntimeError('Navigation failed')
-                    app.processEvents()
+                    module_picker=root.findChild(QObject,'workbenchModulePicker')
+                    tab_picker=root.findChild(QObject,'workbenchTabPicker')
                     picker=root.findChild(QObject,'workbenchAction')
                     button=root.findChild(QObject,'workbenchAccessCheck')
                     label=root.findChild(QObject,'workbenchAccessResult')
-                    if picker is None or button is None or label is None or not picker.property('currentText'):
+                    if any(item is None for item in (module_picker,tab_picker,picker,button,label)):
                         raise RuntimeError('Workbench controls unavailable')
-                    button.clicked.emit()
-                    app.processEvents()
-                    if not str(label.property('text')).startswith('BLOCKED'):
-                        raise RuntimeError('Workbench action did not report denial')
+                    nav_count=0
+                    for workspace,module in [('Data Hub','Data Hub'),('Scientific Data Analysis','Data Analysis')]:
+                        if not bridge.navigate(module):raise RuntimeError('Navigation failed')
+                        app.processEvents()
+                        groups=[m for m in MODULES_V22 if m.workspace==workspace]
+                        for gi,group in enumerate(groups):
+                            module_picker.setProperty('currentIndex',gi);app.processEvents()
+                            if module_picker.property('currentText')!=group.title:raise RuntimeError('Module navigation mismatch')
+                            for ti,tab in enumerate(group.tabs):
+                                tab_picker.setProperty('currentIndex',ti);app.processEvents()
+                                if tab_picker.property('currentText')!=tab or not picker.property('currentText'):
+                                    raise RuntimeError('Tab navigation mismatch')
+                                button.clicked.emit();app.processEvents()
+                                if not str(label.property('text')).startswith('BLOCKED'):
+                                    raise RuntimeError('Workbench action did not report denial')
+                                nav_count+=1
                     Path(workbench_receipt).write_text(json.dumps({
                         'catalog_tabs':sum(len(m.tabs) for m in MODULES_V22),
                         'routed_tabs':sum(bool(actions(t)) for m in MODULES_V22 for t in m.tabs),
-                        'actual_qml_action_signal':'BLOCKED','production_access':'BLOCKED',
+                        'actual_qml_action_signal':'BLOCKED','qml_tabs_checked':nav_count,'production_access':'BLOCKED',
                         'physical_acceptance':'PENDING'}),encoding='utf-8')
                     app.quit()
                 except Exception:
@@ -174,4 +185,5 @@ def main(argv=None) -> int:
             QTimer.singleShot(0, checkpoint_probe)
         return app.exec()
     finally:
+        scientific.workbench.close()
         jobs.close()

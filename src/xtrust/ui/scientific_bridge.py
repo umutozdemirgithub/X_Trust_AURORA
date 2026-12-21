@@ -7,6 +7,8 @@ class ScientificBridge(QObject):
     def __init__(self, parent=None, project_bridge=None):
         super().__init__(parent)
         self.project_bridge = project_bridge
+        from xtrust.application.project_workbench import ProjectWorkbench
+        self.workbench=ProjectWorkbench()
 
     @Slot(str, result='QVariantMap')
     def workbenchStatus(self, tab):
@@ -25,18 +27,17 @@ class ScientificBridge(QObject):
 
     @Slot(str, str, str, result='QVariantMap')
     def workbenchExecute(self, tab, action, parameters):
-        from xtrust.application.project_workbench import ProjectWorkbench
         from xtrust.application.execution_policy import ExecutionPolicy, Operation
         # Do not read project, parse parameters or touch a file before authorization.
         try:
             ExecutionPolicy().authorize(Operation.SCIENTIFIC)
             current = self.project_bridge.current
-            result = ProjectWorkbench().execute(self.project_bridge.service,
+            result = self.workbench.execute(self.project_bridge.service,
                 current['project'], current['revision'], tab, action, parameters)
             return {'status':'COMPLETED', 'result':result}
         except PermissionError:
             return {'status':'BLOCKED', 'message':'Scientific execution requires independently verified OS isolation.'}
-        except (ValueError, KeyError, TypeError, OSError):
+        except (ValueError, KeyError, TypeError, OSError,RuntimeError,OverflowError):
             return {'status':'REJECTED', 'message':'Invalid or unavailable project operation.'}
 
     @Slot(str, result='QVariantMap')
