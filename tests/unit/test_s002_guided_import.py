@@ -32,3 +32,24 @@ def test_split_options_and_missing(tmp_path):
         import_parameters(*args, validation=.8, test=.3)
     with pytest.raises(ValueError):
         import_parameters(*args, method='unknown')
+
+
+def test_train_preview_excludes_holdout_and_sensitive():
+    from xtrust.domain.dataset import Dataset, Role
+    from xtrust.domain.schema import Kind
+    from xtrust.domain.split_generation import generate_split
+    from xtrust.domain.train_capsule import create_capsule
+    from xtrust.application.guided_import import train_preview
+    import pytest
+    data = Dataset(('x','y','time','secret'), tuple((i,i*2,i,'private') for i in range(100)), (Role.FEATURE,Role.TARGET,Role.TIME,Role.SENSITIVE))
+    kinds = (Kind.INTEGER,Kind.INTEGER,Kind.INTEGER,Kind.TEXT)
+    plan = generate_split(data,kinds,method='temporal')
+    raw, sha = create_capsule(data,kinds,plan)
+    result = train_preview(raw,sha)
+    assert result['scope'] == 'TRAIN_ONLY'
+    assert result['columns'] == ['x','y','time']
+    assert len(result['rows']) == 20
+    assert result['total_rows'] == len(plan.train)
+    assert [int(row[0]) for row in result['rows']] == list(plan.train[:20])
+    with pytest.raises(ValueError):
+        train_preview(raw+b' ',sha)

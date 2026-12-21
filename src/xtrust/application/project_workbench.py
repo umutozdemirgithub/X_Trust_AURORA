@@ -754,6 +754,17 @@ class ProjectWorkbench:
         if self._core is not None:
             self._core.close();self._core=None
 
+    def train_preview(self, projects, project, revision, vault):
+        from .execution_policy import authorize_local_route
+        from .guided_import import train_preview
+        authorize_local_route('Local & File Upload', 'import_sealed_csv', trusted_local=self.trusted_local)
+        core = _ProjectWorkbenchCore(projects, project, revision)
+        try:
+            raw, info = core._sealed_capsule(vault)
+            return train_preview(raw, info['capsule_sha256'])
+        finally:
+            core.close()
+
     def execute(self,projects,project,revision,tab,action,raw):
         # Only the static health diagnostic is public. It must not construct
         # a workbench, open a project store, or inspect dataset contents.

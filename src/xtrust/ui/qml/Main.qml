@@ -416,6 +416,34 @@ ApplicationWindow {
                                 }
                                 Label { text: (guided.outcome.status || "") + " " + (guided.outcome.message || ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             }
+                            ColumnLayout {
+                                id: trainPreviewPanel
+                                visible: window.activeModule === "Data Hub" && window.activeVault !== "" && scientificBridge.trustedLocal
+                                Layout.fillWidth: true
+                                property var preview: visible ? scientificBridge.trainPreview(window.activeVault) : ({})
+                                Label { text: "TRAIN ONLY — Dataset preview"; color: window.accent }
+                                Label { text: trainPreviewPanel.preview.status === "READY" ? "Showing up to 20 rows and 12 columns of " + trainPreviewPanel.preview.total_rows + " training rows" : "Preview unavailable"; color: window.textMuted }
+                                ScrollView {
+                                    Layout.fillWidth: true; Layout.preferredHeight: 260
+                                    clip: true
+                                    Column {
+                                        spacing: 4
+                                        Row {
+                                            spacing: 4
+                                            Repeater { model: trainPreviewPanel.preview.columns || []; delegate: Label { required property string modelData; width: 130; text: modelData; textFormat: Text.PlainText; elide: Text.ElideRight; color: window.accent } }
+                                        }
+                                        Repeater {
+                                            model: trainPreviewPanel.preview.rows || []
+                                            delegate: Row {
+                                                id: previewRow
+                                                required property var modelData
+                                                spacing: 4
+                                                Repeater { model: previewRow.modelData; delegate: Label { required property string modelData; width: 130; text: modelData; textFormat: Text.PlainText; elide: Text.ElideRight; color: window.textMain } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             ProjectCombo {
                                 id: v22ModulePicker
                                 objectName: "workbenchModulePicker"

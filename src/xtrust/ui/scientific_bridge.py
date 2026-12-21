@@ -49,6 +49,17 @@ class ScientificBridge(QObject):
             return {'status': 'REJECTED', 'message': 'Check CSV configuration and public key files.'}
 
     @Slot(str, result='QVariantMap')
+    def trainPreview(self, vault):
+        if not self.trustedLocal or not self.project_bridge.loaded:
+            return {'status': 'BLOCKED'}
+        try:
+            current = self.project_bridge.current
+            return {'status': 'READY', **self.workbench.train_preview(
+                self.project_bridge.service, current['project'], current['revision'], vault)}
+        except (ValueError, PermissionError, KeyError, OSError, RuntimeError):
+            return {'status': 'REJECTED'}
+
+    @Slot(str, result='QVariantMap')
     def workbenchStatus(self, tab):
         from xtrust.domain.workbench_catalog import tab_status
         try:

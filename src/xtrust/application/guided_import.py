@@ -25,3 +25,16 @@ def import_parameters(path, sha256, roles, kinds, validation_key, test_key, deli
             'method': method, 'validation': validation, 'test': test, 'seed': seed, 'delimiter': delimiter,
             'validation_public_pem': _bounded_read(Path(validation_key), 16384).decode('ascii'),
             'test_public_pem': _bounded_read(Path(test_key), 16384).decode('ascii')}
+
+
+def train_preview(raw, expected):
+    """Bounded display of the verified training projection only."""
+    from xtrust.domain.train_capsule import decode_capsule
+    data, _, _ = decode_capsule(raw, expected)
+    width = min(12, len(data.columns))
+    def display(value):
+        return "—" if value is None else str(value)[:160]
+    return {'columns': list(data.columns[:width]),
+            'rows': [[display(v) for v in row[:width]] for row in data.rows[:20]],
+            'total_rows': len(data.rows), 'total_columns': len(data.columns),
+            'scope': 'TRAIN_ONLY'}
