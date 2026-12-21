@@ -11,6 +11,9 @@ ApplicationWindow {
     visible: true
     title: "X-TRUST AURORA"
     property bool dark: true
+    property bool auroraEnabled: true
+    readonly property color accent: dark ? "#38bdf8" : "#0369a1"
+    readonly property color panelBorder: dark ? "#34465e" : "#cbd5e1"
     readonly property string activeModule: appBridge.activeModule
     readonly property var groups: appBridge.groups
     palette.window: dark ? "#101827" : "#f2f5fa"
@@ -22,12 +25,19 @@ ApplicationWindow {
     palette.highlight: dark ? "#245d78" : "#b6dced"
     palette.highlightedText: dark ? "#ffffff" : "#17253a"
     color: palette.window
+    background: Rectangle {
+        gradient: Gradient {
+            GradientStop { position: 0; color: window.dark ? "#101827" : "#f2f5fa" }
+            GradientStop { position: 1; color: window.auroraEnabled ? (window.dark ? "#18334a" : "#e0eff8") : window.palette.window }
+        }
+    }
     header: ToolBar {
         RowLayout {
             anchors.fill: parent
             anchors.margins: 8
             Label { text: "X-TRUST AURORA"; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
             ComboBox { id: mode; model: appBridge.modes; currentIndex: appBridge.modeIndex; onActivated: appBridge.selectMode(currentText); Accessible.name: "Working mode" }
+            Button { text: window.auroraEnabled ? "Aurora on" : "Aurora off"; onClicked: window.auroraEnabled = !window.auroraEnabled; Accessible.name: "Toggle aurora background" }
             Button { text: window.dark ? "Light" : "Dark"; onClicked: window.dark = !window.dark; Accessible.name: "Switch theme" }
         }
     }
@@ -56,6 +66,12 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 checkable: false
                                 highlighted: window.activeModule === modelData
+                                background: Rectangle {
+                                    radius: 6
+                                    color: parent.highlighted ? window.palette.highlight : window.palette.button
+                                    border.color: parent.highlighted ? window.accent : window.panelBorder
+                                    border.width: parent.activeFocus ? 2 : 1
+                                }
                                 onClicked: appBridge.navigate(modelData)
                                 Accessible.name: modelData
                             }
@@ -67,7 +83,8 @@ ApplicationWindow {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: 8
+            radius: 12
+            border.color: window.panelBorder
             color: window.palette.base
             ScrollView {
                 anchors.fill: parent
