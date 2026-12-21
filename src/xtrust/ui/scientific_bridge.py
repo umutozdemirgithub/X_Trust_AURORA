@@ -71,6 +71,26 @@ class ScientificBridge(QObject):
         except (ValueError, PermissionError, KeyError, OSError, RuntimeError):
             return {'status': 'REJECTED'}
 
+    @Slot(str, result='QVariantList')
+    def analysisFields(self, action):
+        from xtrust.application.guided_analysis import fields
+        return fields(action)
+
+    @Slot(str, str, str, 'QVariantList', 'QVariantMap', result='QVariantMap')
+    def guidedAnalysis(self, tab, action, vault, columns, values):
+        import json
+        from xtrust.application.guided_analysis import parameters
+        try:
+            args = parameters(action, vault, columns, values)
+            return self.workbenchExecute(tab, action, json.dumps(args))
+        except (ValueError, TypeError, OverflowError):
+            return {'status':'REJECTED','message':'Select columns and enter valid numeric parameters.'}
+
+    @Slot(str, result='QVariantMap')
+    def analysisStatus(self, job):
+        import json
+        return self.workbenchExecute('Compute & Memory Profiling', 'queue_status', json.dumps({'job':job}))
+
     @Slot(str, result='QVariantMap')
     def workbenchStatus(self, tab):
         from xtrust.domain.workbench_catalog import tab_status

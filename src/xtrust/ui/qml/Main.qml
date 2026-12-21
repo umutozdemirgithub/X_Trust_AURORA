@@ -23,7 +23,8 @@ ApplicationWindow {
     }
     property string activeVault: ""
     property var activeColumns: []
-    Connections { target: projectBridge; function onChanged() { window.activeVault = ""; window.activeColumns = [] } }
+    property var activeAnalysisColumns: []
+    Connections { target: projectBridge; function onChanged() { window.activeVault = ""; window.activeColumns = []; window.activeAnalysisColumns = [] } }
     property string moduleQuery: ""
     property bool dark: true
     property bool reducedMotion: false
@@ -426,7 +427,7 @@ ApplicationWindow {
                                         var roles = [], kinds = [], features = []
                                         for (var i=0; i<schemaRows.count; i++) { var item=schemaRows.itemAt(i); roles.push(item.roleValue); kinds.push(item.kindValue); if(item.roleValue === "feature") features.push(guided.info.columns[i]) }
                                         guided.outcome = scientificBridge.guidedImport(guided.csvUrl, guided.info.sha256, JSON.stringify(roles), JSON.stringify(kinds), guided.validationUrl, guided.testUrl, delimiter.currentText, sheetName.text, splitMethod.currentText, validationPct.value, testPct.value, splitSeed.value)
-                                        if (guided.outcome.status === "COMPLETED") { window.activeVault = guided.outcome.result.vault; window.activeColumns = features }
+                                        if (guided.outcome.status === "COMPLETED") { window.activeVault = guided.outcome.result.vault; window.activeColumns = features; window.activeAnalysisColumns = guided.info.columns.filter(function(c,i) { return ["feature", "target", "time"].indexOf(roles[i]) >= 0 }) }
                                     }
                                 }
                                 Label { text: (guided.outcome.status || "") + " " + (guided.outcome.message || ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
@@ -510,11 +511,12 @@ ApplicationWindow {
                                         property var selected: info.routes && actionPicker.currentIndex >= 0 && actionPicker.currentIndex < info.routes.length ? info.routes[actionPicker.currentIndex] : ({})
                                         property var outcome: ({})
                                         onInfoChanged: outcome = ({})
-                                        onSelectedChanged: outcome = ({})
+                                        onSelectedChanged: { outcome = ({}); analysisJob = "" }
                                         Connections {
                                             target: projectBridge
                                             function onChanged() {
                                                 actionLayout.outcome = ({})
+                                                actionLayout.analysisJob = ""
                                                 actionParameters.text = "{}"
                                             }
                                         }
@@ -549,11 +551,54 @@ ApplicationWindow {
                                             visible: window.activeVault !== "" && (actionLayout.selected.required || []).indexOf("vault") >= 0
                                             onClicked: { var args = {vault: window.activeVault}; if ((actionLayout.selected.required || []).indexOf("columns") >= 0) args.columns = window.activeColumns; actionParameters.text = JSON.stringify(args) }
                                         }
+                                        property bool guidedAnalysisMode: window.activeModule !== "Data Hub" && window.activeVault !== "" && actionPicker.currentText.indexOf("sealed_") === 0 && (actionLayout.selected.required || []).indexOf("columns") >= 0
+                                        property string analysisJob: ""
+                                        onAnalysisJobChanged: if (analysisJob === "") analysisPoll.stop()
+                                        Timer {
+                                            id: analysisPoll; interval: 600; repeat: true
+                                            onTriggered: {
+                                                var r = scientificBridge.analysisStatus(actionLayout.analysisJob)
+                                                if (r.status !== "COMPLETED") { actionLayout.outcome = r; stop(); return }
+                                                actionLayout.outcome = {status: r.result.state, result: r.result.result, message: r.result.error || ""}
+                                                if (["COMPLETED", "FAILED", "CANCELLED"].indexOf(r.result.state) >= 0) stop()
+                                            }
+                                        }
+                                        ColumnLayout {
+                                            visible: actionLayout.guidedAnalysisMode
+                                            Layout.fillWidth: true
+                                            Label { text: "Train columns (select in dataset order; target last when required)"; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                            Repeater {
+                                                id: analysisColumns
+                                                model: window.activeAnalysisColumns
+                                                delegate: CheckBox { required property string modelData; text: modelData; checked: false }
+                                            }
+                                            Repeater {
+                                                id: analysisOptions
+                                                model: scientificBridge.analysisFields(actionPicker.currentText)
+                                                delegate: RowLayout {
+                                                    required property var modelData
+                                                    property alias entered: optionValue.text
+                                                    Label { text: modelData.name; color: window.textMain }
+                                                    TextField { id: optionValue; text: modelData.default; Layout.fillWidth: true }
+                                                }
+                                            }
+                                            PremiumButton {
+                                                text: "Run train-only analysis"
+                                                enabled: !analysisPoll.running && actionLayout.info.execution_enabled === true
+                                                onClicked: {
+                                                    var cols = [], opts = {}
+                                                    for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c.checked) cols.push(c.modelData) }
+                                                    for (var j=0; j<analysisOptions.count; j++) { var o=analysisOptions.itemAt(j); opts[o.modelData.name]=o.entered }
+                                                    actionLayout.outcome = scientificBridge.guidedAnalysis(closureTab.currentText, actionPicker.currentText, window.activeVault, cols, opts)
+                                                    if (actionLayout.outcome.status === "COMPLETED" && actionLayout.outcome.result.job) { actionLayout.analysisJob=actionLayout.outcome.result.job; analysisPoll.start() }
+                                                }
+                                            }
+                                        }
                                         TextArea {
                                             id: actionParameters
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 90
-                                            visible: actionPicker.count > 0 && actionLayout.info.execution_enabled === true
+                                            visible: !actionLayout.guidedAnalysisMode && actionPicker.count > 0 && actionLayout.info.execution_enabled === true
                                             enabled: visible
                                             text: "{}"
                                             color: window.textMain
@@ -565,7 +610,7 @@ ApplicationWindow {
                                         }
                                         PremiumButton {
                                             objectName: "workbenchAccessCheck"
-                                            visible: actionPicker.count > 0
+                                            visible: !actionLayout.guidedAnalysisMode && actionPicker.count > 0
                                             text: actionLayout.info.execution_enabled === true ? "Run project operation" : "Check project execution access"
                                             onClicked: actionLayout.outcome = scientificBridge.workbenchExecute(closureTab.currentText, actionPicker.currentText, actionLayout.info.execution_enabled === true ? actionParameters.text : "{}")
                                         }
