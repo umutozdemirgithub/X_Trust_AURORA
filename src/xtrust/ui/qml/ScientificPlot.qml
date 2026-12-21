@@ -6,6 +6,10 @@ import QtQuick.Dialogs
 Rectangle {
     id: plot
     property var points: []
+    property bool numericX: false
+    property bool scatter: false
+    property bool exportAllowed: true
+    property string sourceLabel: "Verified source"
     property string provenance: ""
     property string caption: "Model performance"
     property color ink: "#14263E"
@@ -28,7 +32,7 @@ Rectangle {
         nameFilters: ["PNG images (*.png)"]
         defaultSuffix: "png"
         onAccepted: {
-            if (!plot.verified) return
+            if (!plot.verified || !plot.exportAllowed) return
             var target = selectedFile.toString()
             if (target.indexOf("file:///") !== 0) return
             target = decodeURIComponent(target.slice(Qt.platform.os === "windows" ? 8 : 7))
@@ -54,7 +58,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             Button { text: "Reset"; enabled: plot.verified; onClicked: plot.zoom = 1 }
-            Button { text: "PNG"; enabled: plot.verified; onClicked: exportDialog.open() }
+            Button { text: "PNG"; enabled: plot.verified && plot.exportAllowed; onClicked: exportDialog.open() }
             Label { id: exportStatus; color: plot.ink; font.pixelSize: 10; Layout.fillWidth: true }
         }
         Item {
@@ -76,11 +80,14 @@ Rectangle {
                 onPaint: {
                     var ctx = getContext("2d"); ctx.clearRect(0, 0, width, height)
                     if (!plot.verified || width < 30 || height < 30) return
-                    var min = Infinity, max = -Infinity
+                    var min = Infinity, max = -Infinity, xmin = Infinity, xmax = -Infinity
                     for (var i = 0; i < plot.points.length; ++i) {
                         var y = Number(plot.points[i].y)
                         if (!isFinite(y)) return
                         min = Math.min(y, min); max = Math.max(y, max)
+                        var x = plot.numericX ? Number(plot.points[i].x) : i
+                        if (!isFinite(x)) return
+                        xmin = Math.min(xmin, x); xmax = Math.max(xmax, x)
                     }
                     if (max === min) { max = min + 1; min = min - 1 }
                     var baseline = min + (max - min) / 2
@@ -93,9 +100,11 @@ Rectangle {
                     ctx.beginPath()
                     for (var j = 0; j < plot.points.length; ++j) {
                         var val = Number(plot.points[j].y)
-                        var px = 14 + j * (width-24) / (plot.points.length-1)
+                        var xv = plot.numericX ? Number(plot.points[j].x) : j
+                        var px = 14 + (xmax === xmin ? 0.5 : (xv-xmin)/(xmax-xmin)) * (width-24)
                         var py = 7 + (1 - (val-min)/(max-min)) * (height-23)
-                        if (j === 0) ctx.moveTo(px,py); else ctx.lineTo(px,py)
+                        if (plot.scatter) { ctx.moveTo(px+2,py); ctx.arc(px,py,2,0,2*Math.PI) }
+                        else if (j === 0) ctx.moveTo(px,py); else ctx.lineTo(px,py)
                     }
                     ctx.stroke()
                 }
@@ -104,12 +113,14 @@ Rectangle {
                     function onPointsChanged() { canvas.requestPaint() }
                     function onProvenanceChanged() { canvas.requestPaint() }
                     function onZoomChanged() { canvas.requestPaint() }
+                    function onNumericXChanged() { canvas.requestPaint() }
+                    function onScatterChanged() { canvas.requestPaint() }
                 }
             }
         }
         Label {
             visible: plot.verified
-            text: "Verified source: " + plot.provenance.slice(0, 16) + "…"
+            text: plot.sourceLabel + ": " + plot.provenance.slice(0, 16) + "…"
             color: plot.ink
             font.pixelSize: 10
             Accessible.name: "Scientific plot provenance"

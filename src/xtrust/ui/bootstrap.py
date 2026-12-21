@@ -47,6 +47,9 @@ def main(argv=None) -> int:
     engine.rootContext().setContextProperty("projectBridge", project_bridge)
     if project_bridge.loaded:
         bridge.selectMode(project_bridge.mode)
+    from xtrust.ui.scientific_bridge import ScientificBridge
+    scientific = ScientificBridge(parent=engine)
+    engine.rootContext().setContextProperty("scientificBridge", scientific)
     engine.load(QUrl.fromLocalFile(str(qml_entry())))
     try:
         if not engine.rootObjects():

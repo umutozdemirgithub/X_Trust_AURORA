@@ -365,7 +365,20 @@ ApplicationWindow {
                                 model: ["Histogram", "KDE", "ECDF", "Normal Q-Q", "Correlation"]
                                 Accessible.name: "Scientific analysis view"
                             }
+                            CheckBox {
+                                id: syntheticDemo
+                                visible: window.activeModule === "Data Analysis"
+                                text: "Synthetic demonstration (not project data)"
+                                onVisibleChanged: if (!visible) checked = false
+                            }
                             ScientificPlot {
+                                property var demoData: syntheticDemo.checked ? scientificBridge.preview(scientificView.currentText) : ({})
+                                points: demoData.points || []
+                                provenance: demoData.provenance || ""
+                                numericX: true
+                                scatter: scientificView.currentText === "Normal Q-Q" || scientificView.currentText === "Correlation"
+                                exportAllowed: false
+                                sourceLabel: "Synthetic demonstration — not project data"
                                 visible: window.activeModule === "Data Analysis"
                                 Layout.fillWidth: true; Layout.preferredHeight: 200
                                 caption: scientificView.currentText
