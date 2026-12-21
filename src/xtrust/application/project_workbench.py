@@ -163,6 +163,33 @@ class _ProjectWorkbenchCore:
         return {'vault': vault, 'scope': 'TRAIN_PROJECTION_METADATA', 'train_rows': len(data.rows),
                 'authorization': False, **views[action]}
 
+    def _sealed_gate_review(self, vault, registration=None, artifact=None):
+        """Review verified lineage without granting a gate or releasing holdout."""
+        raw, info = self._sealed_capsule(vault)
+        from xtrust.domain.train_capsule import decode_capsule
+        _, _, meta = decode_capsule(raw, info['capsule_sha256'])
+        gates = [{'gate': 'G01', 'status': 'EVIDENCE_VERIFIED', 'evidence': meta['contract_hash']},
+                 {'gate': 'G02', 'status': 'EVIDENCE_VERIFIED', 'evidence': meta['split_hash']},
+                 {'gate': 'G03', 'status': 'PENDING', 'evidence': None}]
+        if artifact is not None and registration is None:
+            raise ValueError('Registration required for result review')
+        if registration is not None:
+            rec, _, _, _ = self._registered_request(registration)
+            protocol = self._read_cv('sealed_protocol', rec['parent'])
+            if protocol['parent'] != vault:
+                raise PermissionError('Registration belongs to another vault')
+            gates[2] = {'gate': 'G03', 'status': 'DRAFT_VERIFIED', 'evidence': registration}
+            if artifact is not None:
+                result = self._read_cv('sealed_cv_registered_result', artifact)
+                if result['parent'] != registration:
+                    raise PermissionError('Result belongs to another registration')
+                self._cv_registered_report(artifact)
+                gates[2]['result_evidence'] = artifact
+        gates.extend({'gate': f'G{i:02}', 'status': 'LOCKED', 'evidence': None} for i in range(4, 8))
+        payload = {'vault': vault, 'project': self.project, 'revision': self.revision,
+                   'gates': gates, 'approved_prefix': 0, 'holdout_release': 'BLOCKED'}
+        return {'payload': payload, 'sha256': digest(canonical_json(payload))}
+
     def _cv_draft(self,vault,**args):
         from xtrust.domain.cv_preregistration import draft_protocol
         raw,info=self._sealed_capsule(vault)
@@ -426,6 +453,7 @@ class _ProjectWorkbenchCore:
         if action=='sealed_protocol_draft':return self._cv_draft(**a)
         if action=='sealed_cv_register':return self._cv_register(**a)
         if action=='sealed_cv_run_registered':return self._cv_run_registered(**a)
+        if action=='sealed_gate_review':return self._sealed_gate_review(**a)
         if action=='sealed_cv_registered_report':return self._cv_registered_report(**a)
         if action=='sealed_cv_submit':return self._cv_submit(**a)
         if action=='sealed_cv_collect':return self._cv_collect(**a)

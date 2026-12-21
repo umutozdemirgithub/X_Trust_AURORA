@@ -60,6 +60,12 @@ class TrustedLocalTests(unittest.TestCase):
                 report=run('Smart Advisor Health Checks','sealed_cv_registered_report',artifact=saved['artifact'])
                 self.assertEqual(report['payload']['g04_g07'],'LOCKED')
                 self.assertEqual(report['payload']['primary_metric'],'mae')
+                review=run('Artifact & Run Binding','sealed_gate_review',vault=vault['vault'],registration=reg['registration'],artifact=saved['artifact'])['payload']
+                self.assertEqual([g['status'] for g in review['gates']], ['EVIDENCE_VERIFIED','EVIDENCE_VERIFIED','DRAFT_VERIFIED']+['LOCKED']*4)
+                self.assertEqual(review['approved_prefix'],0)
+                self.assertEqual(review['holdout_release'],'BLOCKED')
+                with self.assertRaises(ValueError):
+                    run('Artifact & Run Binding','sealed_gate_review',vault=vault['vault'],artifact=saved['artifact'])
                 other=projects.create('Other')
                 with self.assertRaises(PermissionError): wb.execute(projects,other['project'],other['revision'],'Access Control & Encryption','vault_audit',json.dumps({'vault':vault['vault']}))
             finally: wb.close()
