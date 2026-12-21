@@ -29,10 +29,20 @@ def main(argv=None) -> int:
     from xtrust.ui.state_monitor import StateMonitor
     monitor = StateMonitor(state, parent=engine)
     engine.rootContext().setContextProperty("stateMonitor", monitor)
+    from xtrust.ui.resource_telemetry import ResourceTelemetry
+    telemetry = ResourceTelemetry(parent=engine)
+    engine.rootContext().setContextProperty("resourceTelemetry", telemetry)
+    from xtrust.ui.dashboard_bridge import DashboardBridge
+    dashboard = DashboardBridge(state, parent=engine)
+    engine.rootContext().setContextProperty("dashboardBridge", dashboard)
     engine.load(QUrl.fromLocalFile(str(qml_entry())))
     try:
         if not engine.rootObjects():
             return 2
+        benchmark_receipt = os.environ.get("XTRUST_UI_FRAME_RECEIPT")
+        if benchmark_receipt:
+            from xtrust.ui.ui_latency import UiFrameProbe
+            frame_probe = UiFrameProbe(engine.rootObjects()[0], bridge, app, benchmark_receipt)
         receipt = os.environ.get("XTRUST_SMOKE_RECEIPT")
         if receipt:
             def ready():

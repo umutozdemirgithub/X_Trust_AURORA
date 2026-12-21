@@ -12,7 +12,11 @@ $code=$LASTEXITCODE
 $ErrorActionPreference='Stop'
 $log | Set-Content (Join-Path $Evidence 'REGRESSION.txt') -Encoding UTF8
 $log | ForEach-Object { Write-Host $_ }
-if ($code -ne 0 -or ($log -join "`n") -notmatch '(?m)^Ran 139 tests\b' -or ($log -join "`n") -notmatch '(?m)^OK\s*$') { throw 'Regression failed' }
+$joined = $log -join "`n"
+if ($joined -notmatch '(?m)^Ran (\d+) tests?\b') { throw 'Regression count missing' }
+$testCount = [int]$Matches[1]
+if ($code -ne 0 -or $testCount -lt 148 -or $joined -notmatch '(?m)^OK\s*$') { throw "Regression failed (count=$testCount, exit=$code)" }
+
 & (Join-Path $PSScriptRoot 'build_windows.ps1') -Python $Python
 $exe=Join-Path $root 'dist\X_TRUST_AURORA\X_TRUST_AURORA.exe'
 $receipt=Join-Path $Evidence 'SMOKE.json'
