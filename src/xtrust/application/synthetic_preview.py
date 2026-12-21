@@ -3,8 +3,12 @@ from xtrust.domain.dataset import Dataset, Role
 from xtrust.application.scientific_report import preview, report
 
 
+def synthetic_dataset():
+    return Dataset(('x', 'y'), ((1, 3), (2, 4), (2, 5), (5, 8), (9, 12), (None, 14)), (Role.FEATURE, Role.TARGET))
+
+
 def demo(view):
-    data = Dataset(('x', 'y'), ((1, 3), (2, 4), (2, 5), (5, 8), (9, 12), (None, 14)), (Role.FEATURE, Role.TARGET))
+    data = synthetic_dataset()
     p = preview(data, 'x', bins=5, compare='y')
     d = p['distribution']
     if view == 'Histogram':
@@ -40,3 +44,18 @@ def advisor_preview(view):
     result = demo(view)
     return {'scope': result['scope'], 'provenance': result['provenance'],
             'messages': [_ADVICE[code] for code in result['advice']]}
+
+
+def overview_preview():
+    """Fixed demonstration statistics, never a project dataset."""
+    data = synthetic_dataset()
+    payload = report(data)['payload']
+    summary = payload['summary']
+    quality = summary['quality']
+    return {'scope': 'SYNTHETIC DEMO — NOT PROJECT DATA',
+            'provenance': data.version_hash,
+            'rows': quality['rows'], 'features': sum(r is Role.FEATURE for r in data.roles),
+            'missing': sum(quality['missing'].values()),
+            'completeness': quality['completeness'],
+            'columns': [{'name': name, 'role': role.value, **summary['numeric'][name]}
+                        for name, role in zip(data.columns, data.roles)]}

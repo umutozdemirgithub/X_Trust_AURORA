@@ -149,7 +149,7 @@ ApplicationWindow {
             required property int index
             required property var modelData
             width: pc.width; height: 34
-            contentItem: Text { text: modelData[pc.textRole]; color: window.textMain; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+            contentItem: Text { text: pc.textRole ? modelData[pc.textRole] : modelData; color: window.textMain; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
             background: Rectangle { color: parent.hovered || pc.highlightedIndex === index ? window.raised : window.surface; radius: 5 }
         }
         popup: Popup { y: pc.height + 3; width: pc.width; implicitHeight: Math.min(240, contentItem.implicitHeight + 8); padding: 4; contentItem: ListView { clip: true; implicitHeight: contentHeight; model: pc.popup.visible ? pc.delegateModel : null; currentIndex: pc.highlightedIndex } background: Rectangle { color: window.surface; border.color: window.accent; radius: 8 } }
@@ -357,7 +357,7 @@ ApplicationWindow {
                                 PremiumButton { text: "Import dataset"; enabled: false; Layout.fillWidth: true }
                                 PremiumButton { text: "Assign roles"; enabled: false; Layout.fillWidth: true }
                             }
-                            ComboBox {
+                            ProjectCombo {
                                 id: scientificView
                                 objectName: "s002AnalysisView"
                                 visible: window.activeModule === "Data Analysis"
@@ -367,9 +367,25 @@ ApplicationWindow {
                             }
                             CheckBox {
                                 id: syntheticDemo
-                                visible: window.activeModule === "Data Analysis"
+                                visible: window.activeModule === "Data Analysis" || window.activeModule === "Data Hub"
                                 text: "Synthetic demonstration (not project data)"
                                 onVisibleChanged: if (!visible) checked = false
+                            }
+                            ColumnLayout {
+                                visible: syntheticDemo.visible && syntheticDemo.checked
+                                Layout.fillWidth: true
+                                property var overview: visible ? scientificBridge.overview() : ({})
+                                id: demoOverview
+                                Label { text: "SYNTHETIC SUMMARY — NOT PROJECT DATA"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { text: "Rows: " + (demoOverview.overview.rows || 0) + "  |  Features: " + (demoOverview.overview.features || 0) + "  |  Missing: " + (demoOverview.overview.missing || 0); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Repeater {
+                                    model: demoOverview.overview.columns || []
+                                    delegate: Label {
+                                        required property var modelData
+                                        text: modelData.name + " (" + modelData.role + ") — n=" + modelData.count + ", mean=" + Number(modelData.mean).toFixed(2) + ", median=" + Number(modelData.median).toFixed(2) + ", missing=" + modelData.missing
+                                        color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap
+                                    }
+                                }
                             }
                             ScientificPlot {
                                 property var demoData: syntheticDemo.checked ? scientificBridge.preview(scientificView.currentText) : ({})
@@ -380,7 +396,7 @@ ApplicationWindow {
                                 exportAllowed: false
                                 sourceLabel: "Synthetic demonstration — not project data"
                                 visible: window.activeModule === "Data Analysis"
-                                Layout.fillWidth: true; Layout.preferredHeight: 200
+                                Layout.fillWidth: true; Layout.preferredHeight: 280
                                 caption: scientificView.currentText
                                 ink: window.textMain; accent: window.accent; surface: window.surface; borderInk: window.panelBorder
                             }

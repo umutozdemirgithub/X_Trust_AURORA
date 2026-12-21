@@ -27,3 +27,17 @@ class SyntheticPreviewTests(unittest.TestCase):
         self.assertTrue(any('missingness' in m for m in a['messages']))
     def test_advisor_invalid(self):
         with self.assertRaises(ValueError): advisor_preview('unknown')
+
+    def test_overview_counts(self):
+        from xtrust.application.synthetic_preview import overview_preview
+        p = overview_preview()
+        self.assertEqual((p['rows'], p['features'], p['missing']), (6, 1, 1))
+        self.assertAlmostEqual(p['completeness'], 11/12)
+
+    def test_overview_provenance_and_roles(self):
+        from xtrust.application.synthetic_preview import overview_preview
+        p = overview_preview()
+        self.assertEqual(p['provenance'], demo('KDE')['provenance'])
+        self.assertEqual([c['role'] for c in p['columns']], ['feature','target'])
+        self.assertEqual(p['columns'][0]['median'], 2)
+        self.assertIn('NOT PROJECT DATA', p['scope'])

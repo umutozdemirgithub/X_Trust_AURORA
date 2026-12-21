@@ -1,6 +1,6 @@
 """Qt adapter for fixed synthetic demonstration, not production authorization."""
 from PySide6.QtCore import QObject, Slot
-from xtrust.application.synthetic_preview import demo, advisor_preview
+from xtrust.application.synthetic_preview import demo, advisor_preview, overview_preview
 
 
 class ScientificBridge(QObject):
@@ -17,3 +17,7 @@ class ScientificBridge(QObject):
             return advisor_preview(view)
         except ValueError:
             return {}
+
+    @Slot(result='QVariantMap')
+    def overview(self):
+        return overview_preview()

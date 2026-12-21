@@ -32,7 +32,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Dependency consistency failed' }
 } | ConvertTo-Json | Set-Content (Join-Path $Evidence 'BUILD_ENVIRONMENT.json') -Encoding UTF8
 
 # Full inherited and new regression. No historical PASS reuse.
-& (Join-Path $PSScriptRoot 'qualify_windows.ps1') -Python $py -Evidence $Evidence -MinimumTests 383
+& (Join-Path $PSScriptRoot 'qualify_windows.ps1') -Python $py -Evidence $Evidence -MinimumTests 414
 if ($LASTEXITCODE -ne 0) { throw 'Windows integration qualification failed' }
 
 $exe=Join-Path $root 'dist\X_TRUST_AURORA\X_TRUST_AURORA.exe'
@@ -188,7 +188,7 @@ $risks=@'
 '@
 $risks | Set-Content (Join-Path $Evidence 'OPEN_RISKS.md') -Encoding UTF8
 [ordered]@{status='CANDIDATE';physical='PENDING';risk_closure='NONE';user_approval_required=$true;stage='S002-PARTIAL';measured_proxy=$true} | ConvertTo-Json | Set-Content (Join-Path $Evidence 'QUALIFICATION_SUMMARY.json') -Encoding UTF8
-$zip=Join-Path (Split-Path $Evidence -Parent) 'X_TRUST_S002_PARTIAL_EVIDENCE.zip'
+$zip=Join-Path (Split-Path $Evidence -Parent) 'X_TRUST_S002_HF01_EVIDENCE.zip'
 if (Test-Path -LiteralPath $zip) { throw 'Evidence ZIP exists; refuses overwrite' }
 Compress-Archive -Path (Join-Path $Evidence '*') -DestinationPath $zip -CompressionLevel Optimal
 Get-FileHash -LiteralPath $zip -Algorithm SHA256 | ConvertTo-Json | Set-Content ($zip + '.sha256.json') -Encoding UTF8
