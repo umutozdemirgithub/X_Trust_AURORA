@@ -95,6 +95,12 @@ def require_train_only(data: Dataset, plan: SplitPlan, contract: DatasetContract
     """Internal synthetic computation: rejects all validation/test rows, even if supplied mixed."""
     if type(data) is not Dataset or type(plan) is not SplitPlan or type(contract) is not DatasetContract or plan.contract_hash != contract.contract_hash or contract.dataset_hash != data.data_hash:
         raise PermissionError('Stale split or dataset')
+    try:
+        expected = plan_split(data, contract, plan.train, plan.validation, plan.test, method=plan.method, seed=plan.seed)
+    except (ValueError, TypeError, IndexError) as exc:
+        raise PermissionError("Invalid split plan") from exc
+    if expected != plan:
+        raise PermissionError("Altered split plan")
     if type(indices) not in (list, tuple) or any(type(i) is not int for i in indices):
         raise PermissionError('Invalid analysis indices')
     if not set(indices).issubset(set(plan.train)):

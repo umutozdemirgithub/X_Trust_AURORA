@@ -1,0 +1,27 @@
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from xtrust.domain.synthetic_store import SyntheticStore
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / 'fixtures.db'
+        self.store = SyntheticStore(self.path)
+    def test_persistence(self):
+        sha = self.store.save_fixture('baseline')
+        self.assertEqual(SyntheticStore(self.path).read(sha), [{'feature': 1, 'target': 0}])
+    def test_idempotence(self):
+        self.assertEqual(self.store.save_fixture('baseline'), self.store.save_fixture('baseline'))
+    def test_versions(self):
+        self.assertNotEqual(self.store.save_fixture('baseline'), self.store.save_fixture('revised'))
+    def test_unknown(self):
+        with self.assertRaises(ValueError): self.store.save_fixture('production')
+    def test_tamper(self):
+        sha = self.store.save_fixture('baseline')
+        with sqlite3.connect(self.path) as db: db.execute('UPDATE snapshots SET payload=?', (b'[]',))
+        with self.assertRaises(ValueError): self.store.read(sha)
+    def test_missing(self):
+        with self.assertRaises(KeyError): self.store.read('0'*64)

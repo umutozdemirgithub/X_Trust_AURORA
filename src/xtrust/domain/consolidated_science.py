@@ -49,6 +49,18 @@ def synthetic_preview(method):
     if method=='Power': return {'method':method,'result':str(paired_t_power(30,.5)),'note':'Paired t; standardized difference; alpha=.05'}
     if method=='Mutual information': return {'method':method,'result':str(histogram_mi([[i,i] for i in range(32)])),'note':'Histogram estimator; nats; bin dependent'}
     if method=='Trend': return {'method':method,'result':str(trend([1,3,5,7])),'note':'Synthetic descriptive trend'}
+    from .closure_diagnostics import METHODS as DIAG, preview as diag_preview
+    if method in DIAG: return diag_preview(method)
+    from .closure_multivariate import METHODS as MULTI, preview as multi_preview
+    if method in MULTI: return multi_preview(method)
+    from .closure_operations import METHODS as OPERATIONS, preview as operations_preview
+    if method in OPERATIONS: return operations_preview(method)
+    from .closure_governance import METHODS as GOVERNANCE, preview as governance_preview
+    if method in GOVERNANCE: return governance_preview(method)
+    from .closure_expanded import METHODS as EXPANDED, preview as expanded_preview
+    if method in EXPANDED: return expanded_preview(method)
+    from .closure_quality import METHODS as QUALITY_METHODS, preview
+    if method in QUALITY_METHODS: return preview(method)
     from .closure_hub import METHODS, synthetic_hub
     if method in METHODS: return synthetic_hub(method)
     from .closure_science import synthetic_extra
