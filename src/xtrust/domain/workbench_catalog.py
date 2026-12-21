@@ -75,7 +75,9 @@ def actions(tab):
         raise ValueError('Unknown architecture tab')
     if tab in METHODS:
         return [{'action':m,'required':['binding','columns'],'optional':['options'],
-                 'note':'Verified G01/G02 train-only route; isolation required.'} for m in METHODS[tab]]
+                 'note':'Verified G01/G02 train-only route; isolation required.'} for m in METHODS[tab]] + [
+            {'action':'sealed_'+m,'required':['vault','columns'],'optional':['options'],
+             'note':'Trusted local train-only asynchronous analysis; no holdout or gate approval.'} for m in METHODS[tab]]
     if tab in HUB:
         a,r,o=HUB[tab]
         routes=[{'action':a,'required':list(r),'optional':list(o),'note':NOTES.get(a,'Project/revision-bound; isolation required.')}]

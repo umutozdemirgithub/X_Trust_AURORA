@@ -24,7 +24,10 @@ class ExecutionPolicy:
             raise PermissionError('Scientific worker disabled pending verified OS isolation')
 
 # Explicit trusted-local research profile, not an OS isolation qualification.
+from xtrust.domain.engine_inventory import METHODS
+
 SEALED_LOCAL_ROUTES = frozenset({
+    *((tab, "sealed_" + method) for tab, methods in METHODS.items() for method in methods),
     ('Local & File Upload', 'import_sealed_csv'),
     ('Access Control & Encryption', 'vault_audit'),
     ('Compute & Memory Profiling', 'queue_status'),

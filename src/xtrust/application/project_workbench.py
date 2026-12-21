@@ -452,6 +452,11 @@ class _ProjectWorkbenchCore:
             return {'tabs':sum(len(m.tabs) for m in MODULES_V22),'routed_tabs':sum(bool(actions(t)) for m in MODULES_V22 for t in m.tabs),
                     'datasets':len(self._scope()),'production_access':'BLOCKED','operational_tabs':0,
                     'g03_g07':'LOCKED','isolation':'NOT QUALIFIED','auto_execute':False}
+        if action.startswith('sealed_') and action[7:] in ALL_METHODS:
+            capsule,info=self._sealed_capsule(a['vault'])
+            sha=info['capsule_sha256']
+            return {'job':self._queue()._submit(capsule,sha,action[7:],a['columns'],a.get('options')),
+                    'capsule_sha256':sha,'g01_g02':'PLAN_ONLY'}
         if action in ALL_METHODS:
             return self.analyze(a['binding'],action,a['columns'],a.get('options'))
         if action.startswith('import_'):

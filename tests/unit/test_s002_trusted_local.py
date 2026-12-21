@@ -32,6 +32,12 @@ class TrustedLocalTests(unittest.TestCase):
                 vault=run('Local & File Upload','import_sealed_csv',path=str(p),sha256=digest(p.read_bytes()),roles=['feature','target','time'],kinds=['integer']*3,method='temporal',validation_public_pem=pem(),test_public_pem=pem())
                 self.assertFalse(vault['full_snapshot_persisted'])
                 self.assertEqual(run('Access Control & Encryption','vault_audit',vault=vault['vault']),vault)
+                analysis=run('Robust Summary Statistics','sealed_summary',vault=vault['vault'],columns=['x'])
+                result=wb._core._queue().wait(analysis['job'],60)
+                self.assertEqual(result['state'],'COMPLETED')
+                self.assertEqual(result['result']['payload']['result']['median'],17.5)
+                with self.assertRaises(PermissionError):
+                    run('Robust Summary Statistics','sealed_pca',vault=vault['vault'],columns=['x'])
                 draft=run('Artifact & Run Binding','sealed_protocol_draft',vault=vault['vault'],problem='regression',method='walk_forward',folds=3,metrics=['mae'])
                 reg=run('Artifact & Run Binding','sealed_cv_register',protocol=draft['protocol'],models=['dummy','ridge'],primary_metric='mae')
                 job=run('Ingestion & Validation Queue','sealed_cv_run_registered',registration=reg['registration'])['job']
