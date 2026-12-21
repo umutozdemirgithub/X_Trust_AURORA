@@ -154,6 +154,17 @@ class ClosureRouteTests(unittest.TestCase):
         advice=self.run_action('Smart Advisor Health Checks','sealed_cv_advice',artifact=saved['artifact'])
         self.assertTrue(advice['baseline_available']);self.assertFalse(advice['auto_execute'])
         self.assertEqual(len(advice['comparisons']),2)
+        with self.assertRaises(ValueError):self.core._cv_register(draft['protocol'],['ridge'],'mae')
+        with self.assertRaises(ValueError):self.core._cv_register(draft['protocol'],['dummy','ridge'],'r2')
+        reg=self.run_action('Artifact & Run Binding','sealed_cv_register',protocol=draft['protocol'],models=['dummy','ridge'],primary_metric='mae')
+        job=self.run_action('Ingestion & Validation Queue','sealed_cv_run_registered',registration=reg['registration'])['job']
+        self.assertEqual(self.core._queue().wait(job,60)['state'],'COMPLETED')
+        report_key=self.run_action('Ingestion & Validation Queue','sealed_cv_collect',job=job)['artifact']
+        report=self.run_action('Smart Advisor Health Checks','sealed_cv_registered_report',artifact=report_key)
+        self.assertEqual(report['payload']['primary_metric'],'mae')
+        self.assertEqual(report['sha256'],digest(canonical_json(report['payload'])))
+        self.assertEqual(report['payload']['g04_g07'],'LOCKED')
+
         other=self.projects.create('Foreign CV');foreign=_ProjectWorkbenchCore(self.projects,other['project'],other['revision'])
         with self.assertRaises(PermissionError):foreign._cv_read(saved['artifact'])
         with self.assertRaises(PermissionError):foreign._cv_submit(draft['protocol'],['ridge'])

@@ -4,7 +4,7 @@ from .train_capsule import decode_capsule
 from .dataset import Role
 
 def draft_protocol(raw,sha,*,problem,method,folds,metrics,seed=42,gap=0):
-    from sklearn.model_selection import KFold,StratifiedKFold,TimeSeriesSplit
+    from sklearn.model_selection import KFold,StratifiedKFold,TimeSeriesSplit,GroupKFold
     data,kinds,meta=decode_capsule(raw,sha)
     features=[c for c,r in zip(data.columns,data.roles) if r is Role.FEATURE]
     targets=[c for c,r in zip(data.columns,data.roles) if r is Role.TARGET]
@@ -14,13 +14,16 @@ def draft_protocol(raw,sha,*,problem,method,folds,metrics,seed=42,gap=0):
     supported={'regression':{'mae','rmse','r2'},'classification':{'accuracy','balanced_accuracy','f1_macro','log_loss'}}
     if problem not in supported or type(metrics) not in (list,tuple) or not metrics or len(metrics)!=len(set(metrics)) or not set(metrics)<=supported[problem]:
         raise ValueError('Invalid metrics for declared problem')
-    # The train capsule deliberately omits group identities; never substitute random folds.
-    if meta['split_method']=='group':raise PermissionError('Group-aware inner CV requires a separately scoped group plan')
     y=[r[data.columns.index(targets[0])] for r in data.rows]
     if any(v is None for v in y):raise ValueError('Target missingness')
     if problem=='regression' and any(type(v) not in (int,float) for v in y):raise ValueError('Numeric regression target required')
     n=len(y)
-    if meta['split_method'] in ('temporal','rolling'):
+    if meta['split_method']=='group':
+        codes=meta.get('train_group_codes')
+        if method!='group_kfold' or gap or codes is None:raise PermissionError('Group-aware capsule and group_kfold required')
+        if len(set(codes))<folds:raise ValueError('Insufficient training groups')
+        iterator=GroupKFold(n_splits=folds).split(range(n),y,groups=codes)
+    elif meta['split_method'] in ('temporal','rolling'):
         if method!='walk_forward' or not meta['ordered_train']:raise PermissionError('Temporal split requires walk-forward')
         times=[c for c,r in zip(data.columns,data.roles) if r is Role.TIME]
         if len(times)!=1:raise ValueError('Time role required')
@@ -39,6 +42,8 @@ def draft_protocol(raw,sha,*,problem,method,folds,metrics,seed=42,gap=0):
     for a,b in iterator:
         train=a.tolist();val=b.tolist()
         if set(train)&set(val) or not train or not val:raise ValueError('Invalid fold')
+        if meta['split_method']=='group' and {codes[i] for i in train}&{codes[i] for i in val}:
+            raise PermissionError('Inner group leakage')
         result.append({'train':train,'validation':val})
     payload={'format':'xtrust.protocol.draft.v1','capsule_sha256':sha,'split_hash':meta['split_hash'],'problem':problem,
              'target':targets[0],'features':features,'method':method,'folds':result,'metrics':list(metrics),'seed':seed,'gap':gap,

@@ -1,4 +1,4 @@
-param([switch]$RunIsolationV2,[switch]$RunIsolationV3,[switch]$SyncGitHub)
+param([switch]$RunIsolationV2,[switch]$RunIsolationV3,[switch]$RunIsolationV4,[switch]$SyncGitHub)
 # PowerShell 5.1 - run only from the freshly extracted candidate package.
 $ErrorActionPreference='Stop'
 $m=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'MANIFEST.json') -Raw | ConvertFrom-Json
@@ -56,6 +56,14 @@ if ($rc -eq 0 -and $RunIsolationV3) {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'packaging\run_s002_isolation_v3.ps1') -Evidence $iso -ExpectedExe $exeHash.Hash
     $isoExit=$LASTEXITCODE
     [ordered]@{manual_probe_exit=$isoExit;native_isolation_verified=$false;scientific_access='BLOCKED'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'ISOLATION_V3_STATUS.json') -Encoding UTF8
+    if ($isoExit -ne 0) { $rc=$isoExit }
+}
+if ($rc -eq 0 -and $RunIsolationV4) {
+    $iso=Join-Path $evidence 'isolation_v4'
+    $exeHash=Get-Content -Raw -LiteralPath (Join-Path $evidence 'EXE_HASH.json') | ConvertFrom-Json
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'packaging\run_s002_isolation_v4.ps1') -Evidence $iso -ExpectedExe $exeHash.Hash
+    $isoExit=$LASTEXITCODE
+    [ordered]@{manual_probe_exit=$isoExit;native_isolation_verified=$false;scientific_access='BLOCKED'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'ISOLATION_V4_STATUS.json') -Encoding UTF8
     if ($isoExit -ne 0) { $rc=$isoExit }
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'MANIFEST.json') -Destination $evidence

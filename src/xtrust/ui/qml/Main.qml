@@ -387,6 +387,27 @@ ApplicationWindow {
                                         property var outcome: ({})
                                         onInfoChanged: outcome = ({})
                                         onSelectedChanged: outcome = ({})
+                                        Connections {
+                                            target: projectBridge
+                                            function onChanged() {
+                                                actionLayout.outcome = ({})
+                                                actionParameters.text = "{}"
+                                            }
+                                        }
+                                        property var cvRows: {
+                                            var r = outcome.status === "COMPLETED" ? outcome.result : null
+                                            var p = r && r.payload ? r.payload : null
+                                            if (!p || !p.scores || !Array.isArray(p.scores))
+                                                return []
+                                            var rows = []
+                                            p.scores.forEach(function(model) {
+                                                Object.keys(model.summary || {}).forEach(function(metric) {
+                                                    var v = model.summary[metric]
+                                                    rows.push({model: model.model, metric: metric, mean: v.mean, sd: v.sample_std})
+                                                })
+                                            })
+                                            return rows
+                                        }
                                         Label { text: "PROJECT WORKBENCH · " + (actionLayout.info.status || "NOT_ROUTED"); color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                         ProjectCombo {
                                             id: actionPicker
@@ -420,7 +441,36 @@ ApplicationWindow {
                                             onClicked: actionLayout.outcome = scientificBridge.workbenchExecute(closureTab.currentText, actionPicker.currentText, actionLayout.info.execution_enabled === true ? actionParameters.text : "{}")
                                         }
                                         Label { objectName: "workbenchAccessResult"; text: (actionLayout.outcome.status || "") + (actionLayout.outcome.message ? " — " + actionLayout.outcome.message : ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap; visible: text.length > 0 }
-                                        Label { visible: actionLayout.outcome.status === "COMPLETED"; text: visible ? JSON.stringify(actionLayout.outcome.result, null, 2) : ""; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                        Label {
+                                            visible: actionLayout.cvRows.length > 0
+                                            text: "Inner cross-validation · mean ± sample SD"
+                                            color: window.accent; font.bold: true
+                                        }
+                                        Repeater {
+                                            model: actionLayout.cvRows
+                                            delegate: RowLayout {
+                                                required property var modelData
+                                                Layout.fillWidth: true
+                                                Label { text: modelData.model + " / " + modelData.metric; textFormat: Text.PlainText; Layout.fillWidth: true; color: window.textMain; wrapMode: Text.Wrap }
+                                                Label { text: Number(modelData.mean).toPrecision(5) + " ± " + Number(modelData.sd).toPrecision(4); textFormat: Text.PlainText; color: window.accent }
+                                            }
+                                        }
+                                        ScrollView {
+                                            visible: actionLayout.outcome.status === "COMPLETED"
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: visible ? 160 : 0
+                                            clip: true
+                                            TextArea {
+                                                text: parent && actionLayout.outcome.status === "COMPLETED" ? JSON.stringify(actionLayout.outcome.result, null, 2) : ""
+                                                textFormat: TextEdit.PlainText
+                                                color: window.textMain
+                                                readOnly: true
+                                                selectByMouse: true
+                                                wrapMode: TextEdit.Wrap
+                                                font.family: "Consolas"
+                                                Accessible.name: "Project operation result"
+                                            }
+                                        }
                                     }
                                 }
                                 Label { text: "Project-data execution locked pending OS isolation and G01/G02 evidence."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }

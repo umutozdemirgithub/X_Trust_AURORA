@@ -175,22 +175,58 @@ class _ProjectWorkbenchCore:
         raw,info=self._sealed_capsule(rec['parent'])
         return raw,info['capsule_sha256'],{'protocol':rec['proof'],'models':models}
 
+    def _cv_register(self,protocol,models,primary_metric):
+        from xtrust.domain.capsule_cv import verify_request
+        raw,sha,options=self._cv_request(protocol,models)
+        _,_,plan,_=verify_request(raw,sha,options)
+        if primary_metric not in plan['metrics'] or 'dummy' not in models or len(models)<2:
+            raise ValueError('Primary metric and dummy comparator required')
+        proof={'protocol_sha256':options['protocol']['sha256'],'capsule_sha256':sha,
+               'models':models,'primary_metric':primary_metric,'g03':'DRAFT_NOT_APPROVED',
+               'pipeline':'fold_local_median_scale_mode_onehot_v1','production_access':'BLOCKED'}
+        key=self._save_cv('sealed_cv_registration',protocol,proof)
+        return {'registration':key,**proof}
+
+    def _registered_request(self,registration):
+        from xtrust.domain.capsule_cv import verify_request
+        rec=self._read_cv('sealed_cv_registration',registration)
+        proof=rec['proof']
+        if set(proof)!={'protocol_sha256','capsule_sha256','models','primary_metric','g03','pipeline','production_access'}:
+            raise ValueError('Registration shape')
+        raw,sha,options=self._cv_request(rec['parent'],proof['models'])
+        _,_,plan,_=verify_request(raw,sha,options)
+        if proof['protocol_sha256']!=options['protocol']['sha256'] or proof['capsule_sha256']!=sha or proof['primary_metric'] not in plan['metrics'] or 'dummy' not in proof['models'] or len(proof['models'])<2 or proof['g03']!='DRAFT_NOT_APPROVED' or proof['pipeline']!='fold_local_median_scale_mode_onehot_v1' or proof['production_access']!='BLOCKED':
+            raise PermissionError('Registration binding')
+        return rec,raw,sha,options
+
+    def _cv_run_registered(self,registration):
+        rec,raw,sha,options=self._registered_request(registration)
+        job=self._queue()._submit(raw,sha,'__cv_internal__',[],options)
+        self._cv_jobs[job]=(rec['parent'],list(options['models']),registration)
+        while len(self._cv_jobs)>32:self._cv_jobs.pop(next(iter(self._cv_jobs)))
+        return {'job':job,'registration':registration,'g03':'DRAFT_NOT_APPROVED'}
+
     def _cv_submit(self,protocol,models):
         raw,sha,options=self._cv_request(protocol,models)
         job=self._queue()._submit(raw,sha,'__cv_internal__',[],options)
-        self._cv_jobs[job]=(protocol,list(models))
+        self._cv_jobs[job]=(protocol,list(models),None)
         while len(self._cv_jobs)>32:self._cv_jobs.pop(next(iter(self._cv_jobs)))
         return {'job':job,'protocol':protocol,'scope':'INNER_CV_INTERNAL_ONLY','g03':'DRAFT_NOT_APPROVED'}
 
     def _cv_collect(self,job):
         from xtrust.domain.capsule_cv import validate_receipt
         if job not in self._cv_jobs:raise PermissionError('Unknown scoped CV job')
-        protocol,models=self._cv_jobs[job]
+        protocol,models,registration=self._cv_jobs[job]
         result=self._queue().status(job)
         if result['state']!='COMPLETED' or result['result'] is None:
             raise ValueError('Completed CV result required')
         raw,sha,options=self._cv_request(protocol,models)
         validate_receipt(result['result'],raw,sha,options)
+        if registration is not None:
+            rec,_,_,registered=self._registered_request(registration)
+            if rec['parent']!=protocol or canonical_json(registered)!=canonical_json(options):raise PermissionError('Registration changed')
+            key=self._save_cv('sealed_cv_registered_result',registration,{'result':result['result']})
+            return {'artifact':key,'registration':registration,**result['result']}
         key=self._save_cv('sealed_cv_result',protocol,{'models':models,'result':result['result']})
         return {'artifact':key,**result['result']}
 
@@ -201,6 +237,20 @@ class _ProjectWorkbenchCore:
         raw,sha,options=self._cv_request(rec['parent'],proof['models'])
         validate_receipt(proof['result'],raw,sha,options)
         return {'artifact':artifact,**proof['result']}
+
+    def _cv_registered_report(self,artifact):
+        from xtrust.domain.capsule_cv import validate_receipt,advise
+        rec=self._read_cv('sealed_cv_registered_result',artifact)
+        reg,raw,sha,options=self._registered_request(rec['parent'])
+        receipt=rec['proof']['result']
+        validate_receipt(receipt,raw,sha,options)
+        advice=advise(receipt,raw,sha,options)
+        payload={'format':'xtrust.cv.registered.report.v1','registration':rec['parent'],
+                 'result_artifact':artifact,'receipt_sha256':receipt['sha256'],
+                 'primary_metric':reg['proof']['primary_metric'],'models':reg['proof']['models'],
+                 'scores':receipt['payload']['scores'],'advisor':advice,
+                 'g03':'DRAFT_NOT_APPROVED','g04_g07':'LOCKED','production_access':'BLOCKED'}
+        return {'payload':payload,'sha256':digest(canonical_json(payload))}
 
     def _vault_audit(self,vault):
         from xtrust.domain.vault_package import verify_vault
@@ -353,6 +403,9 @@ class _ProjectWorkbenchCore:
         a=parse_request(tab,action,raw)
         self._scope()
         if action=='sealed_protocol_draft':return self._cv_draft(**a)
+        if action=='sealed_cv_register':return self._cv_register(**a)
+        if action=='sealed_cv_run_registered':return self._cv_run_registered(**a)
+        if action=='sealed_cv_registered_report':return self._cv_registered_report(**a)
         if action=='sealed_cv_submit':return self._cv_submit(**a)
         if action=='sealed_cv_collect':return self._cv_collect(**a)
         if action=='sealed_cv_read':return self._cv_read(**a)

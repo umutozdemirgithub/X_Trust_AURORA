@@ -3,6 +3,9 @@ import multiprocessing
 if __name__ == "__main__":
     multiprocessing.freeze_support()
     import sys
+    if sys.argv[1:]==['--sandbox-science-v4']:
+        from xtrust.application.sandbox_science import main
+        raise SystemExit(main())
     if sys.argv[1:]==['--sandbox-worker-probe']:
         from xtrust.application.sandbox_worker_probe import main
         raise SystemExit(main())
