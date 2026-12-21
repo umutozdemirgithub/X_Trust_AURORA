@@ -66,7 +66,14 @@ class TrustedLocalTests(unittest.TestCase):
                 self.assertEqual(review['holdout_release'],'BLOCKED')
                 with self.assertRaises(ValueError):
                     run('Artifact & Run Binding','sealed_gate_review',vault=vault['vault'],artifact=saved['artifact'])
+                ranking=run('Artifact & Run Binding','sealed_candidate_review',artifact=saved['artifact'])['payload']
+                self.assertEqual(ranking['leading_candidates'],['ridge'])
+                self.assertIsNone(ranking['champion'])
+                self.assertEqual(ranking['holdout_release'],'BLOCKED')
+                self.assertLess(ranking['ranking'][0]['mean'],ranking['ranking'][1]['mean'])
                 other=projects.create('Other')
+                with self.assertRaises(PermissionError):
+                    wb.execute(projects,other['project'],other['revision'],'Artifact & Run Binding','sealed_candidate_review',json.dumps({'artifact':saved['artifact']}))
                 with self.assertRaises(PermissionError): wb.execute(projects,other['project'],other['revision'],'Access Control & Encryption','vault_audit',json.dumps({'vault':vault['vault']}))
             finally: wb.close()
 

@@ -190,6 +190,22 @@ class _ProjectWorkbenchCore:
                    'gates': gates, 'approved_prefix': 0, 'holdout_release': 'BLOCKED'}
         return {'payload': payload, 'sha256': digest(canonical_json(payload))}
 
+    def _sealed_candidate_review(self, artifact):
+        """Rank preregistered candidates, without approving G04 or opening holdout."""
+        report = self._cv_registered_report(artifact)['payload']
+        metric = report['primary_metric']
+        lower = metric in ('mae', 'rmse', 'log_loss')
+        ranked = sorted(({'model': entry['model'], **entry['summary'][metric]}
+                         for entry in report['scores']),
+                        key=lambda entry: (entry['mean'] if lower else -entry['mean'], entry['model']))
+        best = ranked[0]['mean']
+        tied = [entry['model'] for entry in ranked if entry['mean'] == best]
+        payload = {'artifact': artifact, 'registration': report['registration'],
+                   'primary_metric': metric, 'direction': 'min' if lower else 'max',
+                   'ranking': ranked, 'leading_candidates': tied,
+                   'status': 'REVIEW_ONLY', 'champion': None, 'holdout_release': 'BLOCKED'}
+        return {'payload': payload, 'sha256': digest(canonical_json(payload))}
+
     def _cv_draft(self,vault,**args):
         from xtrust.domain.cv_preregistration import draft_protocol
         raw,info=self._sealed_capsule(vault)
@@ -453,6 +469,7 @@ class _ProjectWorkbenchCore:
         if action=='sealed_protocol_draft':return self._cv_draft(**a)
         if action=='sealed_cv_register':return self._cv_register(**a)
         if action=='sealed_cv_run_registered':return self._cv_run_registered(**a)
+        if action=='sealed_candidate_review':return self._sealed_candidate_review(**a)
         if action=='sealed_gate_review':return self._sealed_gate_review(**a)
         if action=='sealed_cv_registered_report':return self._cv_registered_report(**a)
         if action=='sealed_cv_submit':return self._cv_submit(**a)
