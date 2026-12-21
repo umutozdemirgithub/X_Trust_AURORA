@@ -9,12 +9,15 @@ try {
     if (!(Test-Path -LiteralPath $launcher -PathType Leaf)) { throw 'Windows Sandbox unavailable' }
     $root=Split-Path -Parent $PSScriptRoot
     $env:PYTHONPATH=Join-Path $root 'src'
-    $stage=& py.exe -3.11 -c "from pathlib import Path; import tempfile; from xtrust.infrastructure.sandbox_staging import stage_probe; from xtrust.infrastructure.sandbox_launcher import prepare_windows_config; p=stage_probe(Path(tempfile.gettempdir()),b'XTRUST SYNTHETIC ONLY'); p.with_suffix('.wsb').write_bytes(prepare_windows_config(p)); print(p)"
+    Push-Location -LiteralPath $root
+    try {
+    $stage=& py.exe -3.11 -c "from pathlib import Path; import tempfile; from xtrust.infrastructure.sandbox_staging import stage_probe; from xtrust.infrastructure.sandbox_launcher import prepare_observation_config; p=stage_probe(Path(tempfile.gettempdir()),b'XTRUST SYNTHETIC ONLY'); p.with_suffix('.wsb').write_bytes(prepare_observation_config(p,Path(r'packaging/observe_s002_guest.ps1').read_text(encoding='utf-8-sig'))); print(p)"
     if ($LASTEXITCODE -ne 0 -or !$stage) { throw 'Synthetic staging failed' }
+    } finally { Pop-Location }
     $config="$stage.wsb"
     $result.stage=$stage
     $result.config_sha256=(Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash
-    Write-Host 'In Sandbox, inspect C:\XTrustInput\probe.bin; attempt to write there; create a synthetic file in C:\XTrustOutput. Close Sandbox manually. Do not use real data.'
+    Write-Host 'Wait for the automatic synthetic guest observation, then close Sandbox manually. Do not use real data.'
     $p=Start-Process -FilePath $launcher -ArgumentList ('"'+$config+'"') -PassThru
     $result.native_launch=$true
     $result.status='REVIEW_REQUIRED'

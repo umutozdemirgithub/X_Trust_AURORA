@@ -88,3 +88,16 @@ def collect_evidence(root: Path, expected_digest: str):
         raise ValueError('Unexpected hard link')
     payload = _bounded_read(path, 8192)
     return decode_evidence(payload, expected_digest)
+
+
+def prepare_observation_config(root: Path, script: str) -> bytes:
+    """Embed the trusted repository guest script; never use dataset text as commands."""
+    import base64
+    import xml.etree.ElementTree as ET
+    if type(script) is not str or not script or len(script) > 8192:
+        raise ValueError('Invalid trusted observation script')
+    xml = ET.fromstring(prepare_windows_config(root))
+    command = ET.SubElement(ET.SubElement(xml, 'LogonCommand'), 'Command')
+    encoded = base64.b64encode(script.encode('utf-16-le')).decode('ascii')
+    command.text = 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' + encoded
+    return ET.tostring(xml, encoding='utf-8', xml_declaration=True)

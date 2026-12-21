@@ -10,6 +10,13 @@ if ($pre.status -eq 'REVIEW_REQUIRED') {
     & (Join-Path $PSScriptRoot 'launch_s002_synthetic.ps1') -Evidence (Join-Path $iso 'launch')
     Write-Host 'Close the synthetic Sandbox before proceeding. No real data.'
     Read-Host 'Press Enter after closing Sandbox' | Out-Null
+    $launch=Get-Content -Raw -LiteralPath (Join-Path $iso 'launch\SANDBOX_LAUNCH.json') | ConvertFrom-Json
+    if ($launch.native_launch -and $launch.stage) {
+        $env:PYTHONPATH=Join-Path (Split-Path -Parent $PSScriptRoot) 'src'
+        $guest=& py.exe -3.11 -c "import sys,json,hashlib; from pathlib import Path; from xtrust.infrastructure.guest_observation import inspect_guest; print(json.dumps(inspect_guest(Path(sys.argv[1]),hashlib.sha256(b'XTRUST SYNTHETIC ONLY').hexdigest())))" $launch.stage
+        if ($LASTEXITCODE -eq 0) { $guest | Set-Content -LiteralPath (Join-Path $iso 'GUEST_REVIEW.json') -Encoding UTF8 }
+        else { [ordered]@{status='BLOCKED';scientific_access='BLOCKED';reason='Guest observation missing or invalid'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $iso 'GUEST_REVIEW.json') -Encoding UTF8 }
+    }
 }
 $observations=[ordered]@{}
 foreach ($id in @('ISO-01','ISO-02','ISO-03','ISO-04','ISO-05','ISO-06','ISO-07','ISO-08')) { $observations[$id]='NOT RUN' }
