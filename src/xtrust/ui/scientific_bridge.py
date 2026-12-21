@@ -39,3 +39,8 @@ class ScientificBridge(QObject):
                     for key, value in result.items()}
         except ValueError:
             return {}
+
+    @Slot(str, result='QVariantList')
+    def internalMethods(self, tab):
+        from xtrust.domain.engine_inventory import METHODS
+        return list(METHODS.get(tab, ()))

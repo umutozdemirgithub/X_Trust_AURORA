@@ -1,0 +1,140 @@
+"""Parameterized, bounded train-only scientific engine, not an OS boundary.
+
+No demo fixtures, external IO or gate issuance. Explicit methods, exact role binding,
+complete-case policy and provenance. Production callers must use the guarded facade.
+"""
+import math
+from collections import Counter
+from .artifacts import canonical_json, digest
+from .dataset import Dataset, Role
+from .dataset_contract import bind_contract, require_train_only
+from . import closure_quality as quality, closure_expanded as expanded
+from . import closure_science as science, closure_multivariate as multi
+from . import advanced_science as advanced, extended_science as ext
+from .closure_diagnostics import zero_mass, format_audit, range_audit, separability
+from .consolidated_science import histogram_mi, trend
+from .scientific_inference import bootstrap_mean
+from .descriptive import describe
+
+from .engine_inventory import METHODS, ALL_METHODS
+
+def _json_safe(value):
+    import numpy as np
+    if isinstance(value,np.ndarray): return _json_safe(value.tolist())
+    if isinstance(value,np.generic): return _json_safe(value.item())
+    if isinstance(value,dict): return {str(k):_json_safe(v) for k,v in value.items()}
+    if isinstance(value,(list,tuple)): return [_json_safe(v) for v in value]
+    if isinstance(value,float) and not math.isfinite(value): return None
+    return value
+
+def analyze(data, kinds, plan, *, method, columns, options=None):
+    if method not in ALL_METHODS: raise ValueError('Unsupported method')
+    options={} if options is None else options
+    if type(options) is not dict: raise ValueError('Options must be a mapping')
+    limits={'bootstrap_mean':{'resamples','seed','confidence'},'lof':{'neighbors'},'histogram_mi':{'bins'},
+            'pca':{'components'},'tsne':{'perplexity'},'silhouette':{'k'},'seasonality':{'period'},
+            'acf':{'lags'},'welch':{'fs','segment'},'range_audit':{'lower','upper'}}
+    if set(options)-limits.get(method,set()): raise ValueError('Unexpected method options')
+    contract=bind_contract(data,kinds)
+    rows=require_train_only(data, plan, contract, plan.train)
+    # Identical rows in different partitions are a conservative leakage blocker.
+    partition_keys=[{digest(canonical_json(data.rows[i])) for i in part} for part in (plan.train,plan.validation,plan.test)]
+    if partition_keys[0]&partition_keys[1] or partition_keys[0]&partition_keys[2] or partition_keys[1]&partition_keys[2]:
+        raise PermissionError('Duplicate observations cross split boundaries')
+    if type(columns) not in (tuple,list) or not columns or len(columns)!=len(set(columns)):
+        raise ValueError('Unique selected columns required')
+    eligible=set(contract.features+contract.targets+contract.time_columns)
+    if not set(columns)<=eligible: raise PermissionError('Excluded or unknown column')
+    indices=[data.columns.index(c) for c in columns]
+    if method=='class_balance' and (len(columns)!=1 or columns[0] not in contract.targets):
+        raise ValueError('Select a target')
+    if method in ('feature_target','separability') and (columns[-1] not in contract.targets or not set(columns[:-1])<=set(contract.features)):
+        raise ValueError('Select features followed by target')
+    if method=='temporal_gaps' and (len(columns)!=1 or columns[0] not in contract.time_columns):
+        raise ValueError('Select a time column')
+    if method in ('isolation_forest','lof','pca','tsne','silhouette','vif') and not set(columns)<=set(contract.features):
+        raise PermissionError('Unsupervised methods require feature-only selection')
+    if method=='bootstrap_mean' and (type(options.get('resamples',2000)) is not int or len(rows)*options.get('resamples',2000)>5_000_000):
+        raise ValueError('Bootstrap operation budget exceeded')
+    selected=[tuple(r[i] for i in indices) for r in rows]
+    records=[dict(zip(columns,r)) for r in selected]
+    clean=[r for r in selected if all(v is not None for v in r)]
+    numeric=lambda: _numeric(clean)
+    def series():
+        if len(columns)!=1: raise ValueError('Single column required')
+        return [r[0] for r in numeric()]
+    def q():
+        return Dataset(tuple(columns),tuple(selected),tuple(data.roles[i] for i in indices)).quality()
+    def profile():
+        return quality.profile(records)
+    def recommendations():
+        info=q(); hints=[]
+        if any(info['missing'].values()): hints.append('Review missingness before train-fitted imputation.')
+        if info['duplicate_rows']: hints.append('Review duplicates and entity grouping before modeling.')
+        if info['target_copy_candidates']: hints.append('Investigate target-copy leakage; do not automatically drop.')
+        return hints
+    def text():
+        if len(columns)!=1 or any(type(r[0]) is not str for r in clean): raise ValueError('Select a text field')
+        return expanded.text_profile([r[0] for r in clean])
+    def class_counts():
+        counts=Counter(canonical_json(r[0]).decode() for r in clean)
+        if not counts: raise ValueError('No observed classes')
+        return {'counts':dict(counts),'ratio':max(counts.values())/min(counts.values())}
+    def separation():
+        if not clean or any(type(v) not in (int,float) for r in clean for v in r[:-1]):
+            raise ValueError('Numeric features and observed class required')
+        return separability([r[:-1] for r in clean],[canonical_json(r[-1]).decode() for r in clean])
+    def drift():
+        x=series()
+        if len(x)<6: raise ValueError('Two windows of at least three observations required')
+        return science.distribution_drift(x[:len(x)//2],x[len(x)//2:])
+    def format_check():
+        if len(columns)!=1: raise ValueError('One text field required')
+        return format_audit([r[0] for r in clean])
+    calls={
+        'profile':profile,'types':lambda:{c:info['types'] for c,info in profile()['columns'].items()},
+        'cardinality':lambda:profile()['columns'],'constant':lambda: {c:{'dominant_fraction':max(Counter(canonical_json(r[j]) for r in selected if r[j] is not None).values(),default=0)/max(1,sum(r[j] is not None for r in selected))} for j,c in enumerate(columns)},
+        'missingness':lambda:{'missing_counts':q()['missing'],'complete_rows':len(clean)},
+        'duplicates':lambda:{'exact_duplicates':q()['duplicate_rows']},
+        'summary':lambda:quality.robust_summary(series()),'bootstrap_mean':lambda:bootstrap_mean(series(),**options),
+        'format_audit':format_check,'range_audit':lambda:range_audit(series(),**options),'separability':separation,'train_window_drift':drift,
+        'shape':lambda:expanded.shape(series()),'shapiro':lambda:quality.normality(series()),
+        'zero_mass':lambda:zero_mass(series()),'iqr_outliers':lambda:{'count':describe(series())['iqr_outliers']},
+        'isolation_forest':lambda:science.anomaly_detection(numeric()),'lof':lambda:science.anomaly_detection(numeric(),'lof',**options),
+        'pearson':lambda:advanced.correlation(numeric(),'pearson'),'spearman':lambda:advanced.correlation(numeric(),'spearman'),
+        'kendall':lambda:advanced.correlation(numeric(),'kendall'),'histogram_mi':lambda:histogram_mi(numeric(),**options),
+        'vif':lambda:ext.vif(numeric()),'feature_target':lambda:multi.feature_target(numeric()),
+        'pca':lambda:advanced.pca(numeric(),**options),'tsne':lambda:science.latent_tsne(numeric(),**options),
+        'silhouette':lambda:multi.cluster_tendency(numeric(),**options),'seasonality':lambda:science.seasonality(series(),**options),
+        'trend':lambda:trend(series()),'stationarity_screen':lambda:multi.stationarity_screen(series()),
+        'acf':lambda:ext.autocorrelation(series(),**options),'welch':lambda:advanced.spectrum(series(),options.get('fs',1),segment=options.get('segment',32)),
+        'temporal_gaps':lambda:expanded.temporal_gaps(series()),'class_balance':class_counts,
+        'target_copy':lambda:q()['target_copy_candidates'],'text_profile':text,
+        'hypotheses':recommendations,'blueprint':recommendations,
+        'reproducibility':lambda:{'dataset':data.version_hash,'contract':contract.contract_hash,'split':plan.split_hash},
+        'report_payload':lambda:{'profile':profile(),'quality':q(),'recommendations':recommendations()},
+    }
+    temporal={'seasonality','trend','stationarity_screen','acf','welch','temporal_gaps','train_window_drift'}
+    if method in temporal and (plan.method not in ('temporal','rolling') or len(clean)!=len(selected) or tuple(sorted(plan.train))!=plan.train):
+        raise ValueError('Time-series methods need chronological split and no missing observations')
+    if method in temporal:
+        if len(contract.time_columns)!=1: raise ValueError('Exactly one time role required')
+        t=[r[data.columns.index(contract.time_columns[0])] for r in rows]
+        if any(type(v) not in (int,float) for v in t) or any(b<=a for a,b in zip(t,t[1:])):
+            raise ValueError('Strictly increasing numeric timestamps required')
+        if method not in ('temporal_gaps','train_window_drift') and len(t)>2:
+            step=t[1]-t[0]
+            if any(not math.isclose(b-a,step,rel_tol=1e-8,abs_tol=0) for a,b in zip(t,t[1:])):
+                raise ValueError('Uniform sampling required')
+    result=_json_safe(calls[method]())
+    payload={'version':1,'scope':'TRAIN_ONLY_INTERNAL','method':method,'columns':list(columns),
+             'options':options,'dataset_hash':data.version_hash,'contract_hash':contract.contract_hash,
+             'split_hash':plan.split_hash,'train_rows':len(rows),'complete_cases':len(clean),
+             'limitations':'Exploratory results; complete-case numeric analysis, no automatic gate or causal conclusion.',
+             'result':result}
+    return {'payload':payload,'sha256':digest(canonical_json(payload))}
+
+def _numeric(rows):
+    if not rows or any(type(v) not in (int,float) for r in rows for v in r):
+        raise ValueError('Complete finite numeric observations required')
+    return rows

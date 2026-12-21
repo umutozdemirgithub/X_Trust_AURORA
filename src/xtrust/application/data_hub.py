@@ -54,3 +54,29 @@ class DataHub:
     def analysis(self, key):
         self._authorize()
         return summarize(self._registry.read(key))
+
+    def plan(self, key, kinds, **options):
+        self._authorize()
+        from xtrust.domain.split_generation import generate_split
+        return generate_split(self._registry.read(key), kinds, **options)
+
+    def card(self, key, kinds, metadata):
+        self._authorize()
+        from xtrust.domain.hub_operations import data_card
+        return data_card(self._registry.read(key), kinds, metadata)
+
+    def compare(self, before, after):
+        self._authorize()
+        from xtrust.domain.hub_operations import compare_versions
+        return compare_versions(self._registry.read(before), self._registry.read(after))
+
+    def mask(self, key, columns):
+        self._authorize()
+        from xtrust.domain.hub_operations import redact_columns
+        masked = redact_columns(self._registry.read(key), columns)
+        return self._registry.put(masked, parent=key)
+
+    def constraints(self, key, schema):
+        self._authorize()
+        from xtrust.domain.hub_operations import check_constraints
+        return check_constraints(self._registry.read(key), schema)
