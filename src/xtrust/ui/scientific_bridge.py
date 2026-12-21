@@ -107,6 +107,43 @@ class ScientificBridge(QObject):
         except (ValueError, TypeError, KeyError, OSError, OverflowError):
             return False
 
+    @Slot(QUrl, 'QVariantMap', str, result=bool)
+    def exportVerified(self, url, receipt, fmt):
+        """Only verified, train-only receipts; never overwrite existing files."""
+        if not self.trustedLocal or not url.isLocalFile():
+            return False
+        try:
+            from xtrust.application.verified_exports import save_new
+            save_new(url.toLocalFile(), receipt, fmt)
+            return True
+        except (ValueError, TypeError, KeyError, OSError, OverflowError, ImportError, RuntimeError):
+            return False
+
+    @Slot('QVariantMap', result=str)
+    def verifiedCsv(self, receipt):
+        if not self.trustedLocal:
+            return ''
+        try:
+            from xtrust.application.verified_exports import table_text
+            return table_text(receipt)
+        except (ValueError, TypeError, KeyError, OSError, OverflowError):
+            return ''
+
+    @Slot('QVariantMap', result=bool)
+    def copyVerifiedTable(self, receipt):
+        if not self.trustedLocal:
+            return False
+        try:
+            from xtrust.application.verified_exports import table_text
+            from PySide6.QtGui import QGuiApplication
+            clipboard = QGuiApplication.clipboard()
+            if clipboard is None:
+                return False
+            clipboard.setText(table_text(receipt))
+            return True
+        except (ValueError, TypeError, KeyError, OSError, OverflowError, RuntimeError):
+            return False
+
     @Slot(str, result='QVariantMap')
     def analysisStatus(self, job):
         import json

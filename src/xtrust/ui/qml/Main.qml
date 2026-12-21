@@ -631,34 +631,62 @@ ApplicationWindow {
                                         }
                                         property var scientificView: guidedAnalysisMode && outcome.status === "COMPLETED" && outcome.result ? scientificBridge.analysisPresentation(outcome.result) : ({})
                                         FileDialog { id: analysisExport; fileMode: FileDialog.SaveFile; nameFilters: ["Scientific receipt (*.json)"]; onAccepted: exportNotice.text = scientificBridge.exportAnalysis(selectedFile, actionLayout.outcome.result) ? "Export saved" : "Export rejected (choose a new file)" }
+                                        FileDialog {
+                                            id: exportPNGDialog
+                                            title: "Export verified scientific PNG"
+                                            fileMode: FileDialog.SaveFile
+                                            nameFilters: ["PNG (*.png)"]
+                                            defaultSuffix: "png"
+                                            onAccepted: exportNotice.text = scientificBridge.exportVerified(selectedFile, actionLayout.outcome.result, "png")
+                                                ? "Verified PNG saved" : "Export rejected (choose a new .png file)"
+                                        }
+                                        FileDialog {
+                                            id: exportSVGDialog
+                                            title: "Export verified scientific SVG"
+                                            fileMode: FileDialog.SaveFile
+                                            nameFilters: ["SVG (*.svg)"]
+                                            defaultSuffix: "svg"
+                                            onAccepted: exportNotice.text = scientificBridge.exportVerified(selectedFile, actionLayout.outcome.result, "svg")
+                                                ? "Verified SVG saved" : "Export rejected (choose a new .svg file)"
+                                        }
+                                        FileDialog {
+                                            id: exportPDFDialog
+                                            title: "Export verified scientific PDF"
+                                            fileMode: FileDialog.SaveFile
+                                            nameFilters: ["PDF (*.pdf)"]
+                                            defaultSuffix: "pdf"
+                                            onAccepted: exportNotice.text = scientificBridge.exportVerified(selectedFile, actionLayout.outcome.result, "pdf")
+                                                ? "Verified PDF saved" : "Export rejected (choose a new .pdf file)"
+                                        }
+                                        FileDialog {
+                                            id: exportCSVDialog
+                                            title: "Export verified scientific CSV"
+                                            fileMode: FileDialog.SaveFile
+                                            nameFilters: ["CSV (*.csv)"]
+                                            defaultSuffix: "csv"
+                                            onAccepted: exportNotice.text = scientificBridge.exportVerified(selectedFile, actionLayout.outcome.result, "csv")
+                                                ? "Verified CSV saved" : "Export rejected (choose a new .csv file)"
+                                        }
                                         ColumnLayout {
                                             visible: !!actionLayout.scientificView.method
                                             Layout.fillWidth: true
                                             Label { text: "TRAIN ONLY · " + (actionLayout.scientificView.method || ""); color: window.accent; font.bold: true }
                                             Label { text: "Complete cases: " + (actionLayout.scientificView.complete_cases || 0) + " / " + (actionLayout.scientificView.train_rows || 0); color: window.textMain }
-                                            Canvas {
+                                            ScientificPlot {
                                                 id: scientificPlot
-                                                property var view: actionLayout.scientificView
-                                                visible: (view.points || []).length > 0
-                                                Layout.fillWidth: true; Layout.preferredHeight: visible ? 240 : 0
-                                                onViewChanged: requestPaint()
-                                                onWidthChanged: requestPaint()
-                                                onHeightChanged: requestPaint()
-                                                Connections { target: window; function onDarkChanged() { scientificPlot.requestPaint() } }
-                                                onPaint: {
-                                                    var ctx=getContext("2d"); ctx.clearRect(0,0,width,height)
-                                                    var pts=view.points || []; if (!pts.length || width<100 || height<80) return
-                                                    var xs=pts.map(function(p){return p.x}), ys=pts.map(function(p){return p.y})
-                                                    var lo=Math.min.apply(null,xs), hi=Math.max.apply(null,xs), bot=Math.min.apply(null,ys), top=Math.max.apply(null,ys)
-                                                    var l=64,r=width-18,t=20,b=height-44
-                                                    ctx.strokeStyle=window.textMuted; ctx.fillStyle=window.textMuted; ctx.font="11px sans-serif"
-                                                    ctx.beginPath();ctx.moveTo(l,t);ctx.lineTo(l,b);ctx.lineTo(r,b);ctx.stroke()
-                                                    for(var i=0;i<=4;i++){var f=i/4;ctx.fillText((lo+(hi-lo)*f).toPrecision(3),l+(r-l)*f-10,b+14);ctx.fillText((top-(top-bot)*f).toPrecision(3),2,t+(b-t)*f+4)}
-                                                    ctx.fillText(view.xlabel || "",l,b+32);ctx.fillText(view.ylabel || "",l,12)
-                                                    ctx.strokeStyle=window.accent;ctx.fillStyle=window.accent;ctx.beginPath()
-                                                    for(var j=0;j<pts.length;j++){var x=l+(r-l)*(hi===lo?0.5:(pts[j].x-lo)/(hi-lo));var y=b-(b-t)*(top===bot?0.5:(pts[j].y-bot)/(top-bot));if(view.style==="scatter"){ctx.fillRect(x-2,y-2,4,4)}else if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
-                                                    if(view.style!=="scatter")ctx.stroke()
-                                                }
+                                                objectName: "verifiedScientificPlot"
+                                                visible: (actionLayout.scientificView.points || []).length > 0
+                                                Layout.fillWidth: true
+                                                Layout.preferredHeight: visible ? 300 : 0
+                                                points: actionLayout.scientificView.points || []
+                                                provenance: actionLayout.scientificView.sha256 || ""
+                                                numericX: true
+                                                scatter: actionLayout.scientificView.style === "scatter"
+                                                caption: actionLayout.scientificView.method || "Verified science"
+                                                sourceLabel: "Train-only receipt"
+                                                exportAllowed: false
+                                                ink: window.textMain; accent: window.accent
+                                                surface: window.surface; borderInk: window.panelBorder
                                             }
                                             GridLayout {
                                                 visible: (actionLayout.scientificView.matrix || []).length > 0
@@ -685,7 +713,24 @@ ApplicationWindow {
                                             Repeater { model: actionLayout.scientificView.rows || []; delegate: RowLayout { required property var modelData; Layout.fillWidth: true; Label { text: modelData.label; textFormat: Text.PlainText; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap } Label { text: modelData.value; textFormat: Text.PlainText; color: window.textMain; Layout.maximumWidth: 280; wrapMode: Text.Wrap } } }
                                             Label { text: "Scientific interpretation limits"; color: window.accent; font.bold: true }
                                             Repeater { model: actionLayout.scientificView.advice || []; delegate: Label { required property string modelData; text: modelData; textFormat: Text.PlainText; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap } }
-                                            PremiumButton { text: "Export verified scientific receipt"; onClicked: analysisExport.open() }
+                                            Label { text: "SMART ADVISOR · METHOD-SPECIFIC, NON-AUTOMATIC"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                            Repeater {
+                                                model: actionLayout.scientificView.advisor_details || []
+                                                delegate: Label {
+                                                    required property string modelData
+                                                    text: modelData; textFormat: Text.PlainText
+                                                    color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap
+                                                }
+                                            }
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                PremiumButton { text: "Copy table"; onClicked: exportNotice.text = scientificBridge.copyVerifiedTable(actionLayout.outcome.result) ? "Verified table copied" : "Copy rejected" }
+                                                PremiumButton { text: "CSV"; onClicked: exportCSVDialog.open() }
+                                                PremiumButton { text: "PNG"; onClicked: exportPNGDialog.open() }
+                                                PremiumButton { text: "SVG"; onClicked: exportSVGDialog.open() }
+                                                PremiumButton { text: "PDF"; onClicked: exportPDFDialog.open() }
+                                            }
+                                            PremiumButton { text: "Export verified scientific receipt (JSON)"; onClicked: analysisExport.open() }
                                             Label { id: exportNotice; color: window.textMain }
                                         }
                                         ScrollView {
@@ -706,7 +751,7 @@ ApplicationWindow {
                                         }
                                     }
                                 }
-                                Label { text: "Project-data execution locked pending OS isolation and G01/G02 evidence."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { text: scientificBridge.trustedLocal ? "Only explicitly authorized local train-only routes are available; production execution remains blocked." : "Project-data execution blocked under the current access profile."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { text: "Available synthetic demonstrations: " + (closurePanel.advice.available_demonstrations || []).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 property var selectedDemo: ({})
                                 onAdviceChanged: selectedDemo = ({})
@@ -809,10 +854,10 @@ ApplicationWindow {
                                     }
                                 }
                             }
-                            PremiumButton { visible: window.activeModule === "Data Analysis"; text: "Generate scientific report"; enabled: false; Layout.fillWidth: true }
+                            Label { visible: window.activeModule === "Data Analysis"; text: "To generate a verified scientific PDF, select a research subtab, run a train-only analysis, and use the PDF button in its results. Synthetic previews cannot be exported as verified results."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                         }
                     }
-                    Label { text: "Module workspace — scientific engine not connected."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                    Label { text: scientificBridge.trustedLocal ? "Trusted Local Research · verified train-only routes only; external holdouts remain sealed." : "scientific engine not connected: explicitly enable Trusted Local Research to allow train-only routes."; visible: window.activeModule === "Data Hub" || window.activeModule === "Data Analysis"; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                     SurfaceCard {
                         visible: window.activeModule === "Overview"
                         Layout.fillWidth: true

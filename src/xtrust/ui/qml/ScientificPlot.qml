@@ -17,7 +17,16 @@ Rectangle {
     property color surface: "#FFFFFF"
     property color borderInk: "#B3C5D8"
     property real zoom: 1.0
-    readonly property bool verified: provenance.length > 0 && points.length >= 2
+    property real panX: 0
+    property real panY: 0
+    property int hoverIndex: -1
+    property bool allowFullscreen: true
+    property real dragStartX: 0
+    property real dragStartY: 0
+    property real panStartX: 0
+    property real panStartY: 0
+    readonly property bool verified: provenance.length > 0 && points.length >= 1
+    onZoomChanged: { if (zoom === 1) { panX = 0; panY = 0 } }
     signal plotPointSelected(int pointIndex)
     color: surface
     border.color: borderInk
@@ -60,6 +69,11 @@ Rectangle {
             Layout.fillWidth: true
             Button { text: "Reset"; enabled: plot.verified; onClicked: plot.zoom = 1 }
             Button { text: "PNG"; enabled: plot.verified && plot.exportAllowed; onClicked: exportDialog.open() }
+            Button {
+                text: "Full screen"; enabled: plot.verified && plot.allowFullscreen
+                Accessible.name: "Full screen scientific plot"
+                onClicked: fullPreview.open()
+            }
             Label { id: exportStatus; color: plot.ink; font.pixelSize: 10; Layout.fillWidth: true }
         }
         Item {
@@ -102,12 +116,19 @@ Rectangle {
                     for (var j = 0; j < plot.points.length; ++j) {
                         var val = Number(plot.points[j].y)
                         var xv = plot.numericX ? Number(plot.points[j].x) : j
-                        var px = 14 + (xmax === xmin ? 0.5 : (xv-xmin)/(xmax-xmin)) * (width-24)
-                        var py = 7 + (1 - (val-min)/(max-min)) * (height-23)
+                        var px = 14 + (xmax === xmin ? 0.5 : (xv-xmin)/(xmax-xmin)) * (width-24) + plot.panX
+                        var py = 7 + (1 - (val-min)/(max-min)) * (height-23) + plot.panY
                         if (plot.scatter) { ctx.moveTo(px+2,py); ctx.arc(px,py,2,0,2*Math.PI) }
                         else if (j === 0) ctx.moveTo(px,py); else ctx.lineTo(px,py)
                     }
-                    ctx.stroke()
+                    if (plot.scatter) ctx.fill(); else ctx.stroke()
+                    if (plot.hoverIndex >= 0 && plot.hoverIndex < plot.points.length) {
+                        var h = plot.points[plot.hoverIndex]
+                        var hx = plot.numericX ? Number(h.x) : plot.hoverIndex
+                        var hpX = 14 + (xmax === xmin ? .5 : (hx-xmin)/(xmax-xmin)) * (width-24) + plot.panX
+                        var hpY = 7 + (1 - (Number(h.y)-min)/(max-min)) * (height-23) + plot.panY
+                        ctx.beginPath(); ctx.arc(hpX, hpY, 5, 0, 2*Math.PI); ctx.stroke()
+                    }
                 }
                 Connections {
                     target: plot
@@ -116,8 +137,50 @@ Rectangle {
                     function onZoomChanged() { canvas.requestPaint() }
                     function onNumericXChanged() { canvas.requestPaint() }
                     function onScatterChanged() { canvas.requestPaint() }
+                    function onPanXChanged() { canvas.requestPaint() }
+                    function onPanYChanged() { canvas.requestPaint() }
+                    function onHoverIndexChanged() { canvas.requestPaint() }
                 }
             }
+            MouseArea {
+                anchors.fill: canvas
+                enabled: plot.verified
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.CrossCursor
+                onPressed: function(mouse) {
+                    plot.dragStartX=mouse.x; plot.dragStartY=mouse.y
+                    plot.panStartX=plot.panX; plot.panStartY=plot.panY
+                }
+                onPositionChanged: function(mouse) {
+                    if (pressed) {
+                        plot.panX=plot.panStartX + mouse.x - plot.dragStartX
+                        plot.panY=plot.panStartY + mouse.y - plot.dragStartY
+                        return
+                    }
+                    var best = -1, gap = Infinity
+                    var xs = plot.points.map(function(p,i){return plot.numericX ? Number(p.x) : i})
+                    var xmin = Math.min.apply(null,xs), xmax = Math.max.apply(null,xs)
+                    for(var i=0;i<xs.length;i++) {
+                        var pixel = 14 + (xmax===xmin ? .5 : (xs[i]-xmin)/(xmax-xmin))*(canvas.width-24)+plot.panX
+                        var d = Math.abs(pixel-mouse.x)
+                        if(d<gap){gap=d;best=i}
+                    }
+                    plot.hoverIndex = gap < 22 ? best : -1
+                }
+                onExited: plot.hoverIndex = -1
+                onWheel: function(wheel) {
+                    plot.zoom = Math.max(1, Math.min(8, plot.zoom*(wheel.angleDelta.y>0?1.15:1/1.15)))
+                    wheel.accepted = true
+                }
+            }
+        }
+        Label {
+            visible: plot.verified && plot.hoverIndex >= 0
+            text: "Point " + (plot.hoverIndex+1) + " · x=" + Number(plot.points[plot.hoverIndex].x).toPrecision(5)
+                  + " · y=" + Number(plot.points[plot.hoverIndex].y).toPrecision(5)
+            color: plot.ink
+            font.pixelSize: 11
         }
         Label {
             visible: plot.verified
@@ -125,6 +188,45 @@ Rectangle {
             color: plot.ink
             font.pixelSize: 10
             Accessible.name: "Scientific plot provenance"
+        }
+    }
+
+    Popup {
+        id: fullPreview
+        modal: true
+        focus: true
+        parent: Overlay.overlay
+        width: Math.max(400, Overlay.overlay.width-80)
+        height: Math.max(300, Overlay.overlay.height-80)
+        anchors.centerIn: Overlay.overlay
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle { color: plot.surface; border.color: plot.borderInk; radius: 12 }
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 12
+            Label { text: plot.caption + " · verified train-only snapshot"; color: plot.ink; font.bold: true }
+            Loader {
+                id: fullscreenGraph
+                active: fullPreview.visible
+                source: "ScientificPlot.qml"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                onLoaded: {
+                    item.points = plot.points
+                    item.numericX = plot.numericX
+                    item.scatter = plot.scatter
+                    item.exportAllowed = false
+                    item.sourceLabel = plot.sourceLabel
+                    item.provenance = plot.provenance
+                    item.caption = plot.caption
+                    item.ink = plot.ink
+                    item.accent = plot.accent
+                    item.surface = plot.surface
+                    item.borderInk = plot.borderInk
+                    item.allowFullscreen = false
+                }
+            }
+            Button { text: "Close"; onClicked: fullPreview.close() }
         }
     }
 }

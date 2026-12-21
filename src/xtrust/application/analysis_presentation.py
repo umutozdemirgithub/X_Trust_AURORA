@@ -24,7 +24,30 @@ def presentation(receipt):
     elif method=='acf': pairs=list(enumerate(result)); xlabel='Lag'; ylabel='Autocorrelation'; style='scatter'
     elif method=='welch': pairs=list(zip(result['frequency'],result['values'])); xlabel='Frequency (Hz)'; ylabel=result['unit']
     elif method=='pca': pairs=list(enumerate(result['explained_ratio'],1)); xlabel='Component'; ylabel='Explained variance ratio'; style='scatter'
-    points=[{'x':float(x),'y':float(y)} for x,y in pairs if math.isfinite(x) and math.isfinite(y)]
+    elif method=='seasonality': pairs=list(enumerate(result['seasonal'],1)); xlabel='Phase'; ylabel='Seasonal component'
+    elif method in ('isolation_forest','lof') and isinstance(result,dict): pairs=list(enumerate(result.get('scores',[]))); xlabel='Observation'; ylabel='Exploratory anomaly score'
+    elif method=='class_balance':
+        labels=list(result['counts']); pairs=list(enumerate(result['counts'].values(),1)); xlabel='Class index'; ylabel='Count'; style='bar'
+    elif method=='tsne' and isinstance(result,dict): pairs=result.get('embedding',[]); xlabel='Embedding dimension 1'; ylabel='Embedding dimension 2'; style='scatter'
+    elif method=='missingness' and isinstance(result,dict):
+        counts=result.get('missing_counts',{});
+        if isinstance(counts,dict): pairs=list(enumerate(counts.values(),1)); xlabel='Column index'; ylabel='Missing observations'; style='bar'
+    elif method=='vif' and isinstance(result,list): pairs=list(enumerate(result,1)); xlabel='Feature index'; ylabel='Variance inflation factor'; style='bar'
+    elif method=='feature_target' and isinstance(result,list): pairs=list(enumerate(result,1)); xlabel='Feature index'; ylabel='Pearson association with target'; style='bar'
+    elif method=='stationarity_screen' and isinstance(result,dict):
+        pairs=[(1,result['first_mean']),(2,result['second_mean'])]; xlabel='Train window half'; ylabel='Observed mean'; style='bar'
+    elif method=='trend' and isinstance(result,dict) and 'slope' in result:
+        pairs=[(0,float(result['intercept'])),(1,float(result['intercept'])+float(result['slope']))]
+        xlabel='Unit time step'; ylabel='Linear trend (extrapolation for illustration only)'
+    elif method=='temporal_gaps' and isinstance(result,dict):
+        for key in ('gap_indices','gaps','intervals'):
+            if isinstance(result.get(key),list) and all(type(v) in (int,float) for v in result[key]): pairs=list(enumerate(result[key])); break
+        xlabel='Interval index'; ylabel='Gap'
+    elif method=='bootstrap_mean' and isinstance(result,dict):
+        for key in ('samples','distribution'):
+            if isinstance(result.get(key),list): pairs=list(enumerate(result[key])); break
+        xlabel='Bootstrap iteration'; ylabel='Mean'
+    points=[{'x':float(x),'y':float(y)} for x,y in pairs if type(x) in (float,int) and type(y) in (float,int) and math.isfinite(x) and math.isfinite(y)]
     if len(points)>512: points=[points[round(i*(len(points)-1)/511)] for i in range(512)]
     matrix=[]; labels=[]
     if method in ('pearson','spearman','kendall'):
@@ -40,4 +63,7 @@ def presentation(receipt):
     if method=='class_balance' and result['ratio']>2:
         advice.append('Class imbalance detected; consider stratified validation and balanced metrics.')
     if p['complete_cases']<p['train_rows']: advice.append('Incomplete observations excluded from complete-case calculations; review missingness.')
-    return dict(rows=rows,points=points,matrix=matrix,labels=labels,xlabel=xlabel,ylabel=ylabel,style=style,advice=advice,method=method,sha256=receipt['sha256'],train_rows=p['train_rows'],complete_cases=p['complete_cases'])
+    view=dict(rows=rows,points=points,matrix=matrix,labels=labels,xlabel=xlabel,ylabel=ylabel,style=style,advice=advice,method=method,sha256=receipt['sha256'],train_rows=p['train_rows'],complete_cases=p['complete_cases'])
+    from xtrust.application.scientific_advisor import details
+    view['advisor_details']=details(method,view)
+    return view
