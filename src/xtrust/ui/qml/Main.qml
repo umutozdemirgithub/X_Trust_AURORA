@@ -70,10 +70,10 @@ ApplicationWindow {
                 for (var i=0; i<4; ++i) {
                     c.beginPath(); c.moveTo(-30,height*(0.18+i*0.20))
                     c.bezierCurveTo(width*0.25,height*(0.02+i*0.19)+phase*35,width*0.65,height*(0.48+i*0.13)-phase*35,width+30,height*(0.12+i*0.23))
-                    c.strokeStyle=colors[i]; c.globalAlpha=0.035; c.lineWidth=110; c.stroke()
-                    c.globalAlpha=0.065; c.lineWidth=76; c.stroke()
-                    c.globalAlpha=0.14; c.lineWidth=36; c.stroke()
-                    c.globalAlpha=0.35; c.lineWidth=3; c.stroke()
+                    c.strokeStyle=colors[i]; c.globalAlpha=0.045; c.lineWidth=150; c.stroke()
+                    c.globalAlpha=0.08; c.lineWidth=100; c.stroke()
+                    c.globalAlpha=0.12; c.lineWidth=48; c.stroke()
+                    c.globalAlpha=0.12; c.lineWidth=9; c.stroke()
                 }
                 c.globalAlpha=1
             }
@@ -81,6 +81,18 @@ ApplicationWindow {
         }
     }
 
+    component ModuleGlyph: Canvas {
+        property int glyph: 0
+        property color ink: window.accent
+        onGlyphChanged: requestPaint()
+        onInkChanged: requestPaint()
+        onPaint: {
+            var c=getContext("2d"); c.clearRect(0,0,width,height); c.save(); c.scale(width/24,height/24)
+            c.strokeStyle=ink; c.lineWidth=1.7; c.lineCap="round"; c.lineJoin="round"
+            var paths=[[[3,12],[12,4],[21,12],[21,21],[3,21],[3,12]],[[4,5],[20,5],[20,19],[4,19],[4,5],[20,5]],[[3,20],[3,4],[3,20],[21,20]],[[3,5],[21,5],[14,13],[14,20],[10,18],[10,13],[3,5]],[[12,3],[21,12],[12,21],[3,12],[12,3]],[[3,6],[21,6],[21,12],[3,12],[3,18],[21,18]],[[12,2],[15,9],[22,12],[15,15],[12,22],[9,15],[2,12],[9,9],[12,2]],[[6,3],[20,12],[6,21],[6,3]],[[3,20],[3,12],[8,12],[8,20],[12,20],[12,4],[17,4],[17,20],[21,20]],[[2,12],[7,6],[17,6],[22,12],[17,18],[7,18],[2,12]],[[12,3],[21,7],[19,16],[12,22],[5,16],[3,7],[12,3]],[[12,3],[12,21],[5,21],[19,21],[12,21],[12,7],[3,7],[21,7]],[[2,14],[6,8],[10,16],[14,6],[18,14],[22,10]],[[9,3],[15,3],[15,10],[21,20],[3,20],[9,10],[9,3]],[[5,3],[15,3],[20,8],[20,21],[5,21],[5,3]],[[3,6],[21,6],[3,12],[21,12],[3,18],[21,18]]]
+            var p=paths[glyph%paths.length]; c.beginPath(); c.moveTo(p[0][0],p[0][1]); for(var j=1;j<p.length;j++) c.lineTo(p[j][0],p[j][1]); c.stroke(); c.restore()
+        }
+    }
     component LiveTrace: Canvas {
         property var samples: []
         property color ink: window.accent
@@ -215,7 +227,7 @@ ApplicationWindow {
             Layout.minimumWidth: 160
             Layout.fillHeight: true
             radius: 14
-            color: window.dark ? "#D9121D36" : "#DDF8F5FF"
+            gradient: Gradient { GradientStop { position: 0; color: window.dark ? "#D91A2945" : "#E6F4EEFF" } GradientStop { position: 1; color: window.dark ? "#E60B172C" : "#E6EAF9F8" } }
             border.color: window.panelBorder
             ScrollView {
                 id: sidebarScroll
@@ -247,7 +259,7 @@ ApplicationWindow {
                                     contentItem: RowLayout {
                                         spacing: 9
                                         Rectangle { Layout.preferredWidth: 3; Layout.preferredHeight: 19; radius: 2; color: window.activeModule === modelData ? window.accent : "transparent" }
-                                        Rectangle { Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 7; color: window.raised; Label { anchors.centerIn: parent; text: ["◉","▤","▥","≋","◇","⚙","✦","▷","▦","◎","⬡","⚖","≈","⚗","▧","⚙"][Math.max(0, ["Overview","Data Hub","Data Analysis","Preprocessing","Model Selection","Hyperparameter Optimization","AutoML","Training Studio","Model Arena","Explainable AI","Robustness Lab","Fairness Lab","Uncertainty Lab","Experiments","Reports","Settings & Diagnostics"].indexOf(modelData))]; font.bold: true; color: window.moduleHue(modelData) } }
+                                        Rectangle { Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 7; color: window.raised; ModuleGlyph { anchors.centerIn: parent; width: 17; height: 17; glyph: Math.max(0, ["Overview","Data Hub","Data Analysis","Preprocessing","Model Selection","Hyperparameter Optimization","AutoML","Training Studio","Model Arena","Explainable AI","Robustness Lab","Fairness Lab","Uncertainty Lab","Experiments","Reports","Settings & Diagnostics"].indexOf(modelData)); ink: window.moduleHue(modelData) } }
                                         Label { text: modelData; color: window.textMain; font.weight: window.activeModule === modelData ? Font.DemiBold : Font.Normal; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12 }
                                     }
                                     highlighted: window.activeModule === modelData
@@ -273,7 +285,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             radius: 16
-            color: window.dark ? "#D9121D36" : "#DDF8F5FF"
+            gradient: Gradient { GradientStop { position: 0; color: window.dark ? "#D91A2945" : "#E6F4EEFF" } GradientStop { position: 1; color: window.dark ? "#E60B172C" : "#E6EAF9F8" } }
             border.color: window.panelBorder
             ScrollView {
                 id: workspaceScroll
@@ -324,7 +336,7 @@ ApplicationWindow {
                     SurfaceCard {
                         visible: window.activeModule === "Overview"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: (width < 574 ? 4 : 2) * 78 + 48
+                        Layout.preferredHeight: (width < 574 ? 4 : 2) * 88 + 48
                         ColumnLayout {
                             id: gateLayout
                             anchors.fill: parent; anchors.margins: 12; spacing: 8
@@ -332,7 +344,7 @@ ApplicationWindow {
                             GridLayout {
                                 Layout.fillWidth: true
                                 columns: width < 550 ? 2 : 4
-                                columnSpacing: 8; rowSpacing: 8
+                                columnSpacing: 20; rowSpacing: 18
                                 Repeater {
                                     model: dashboardBridge.gates
                                     delegate: Rectangle {
@@ -341,6 +353,11 @@ ApplicationWindow {
                                         property color gateHue: window.hues[index % window.hues.length]
                                         Layout.fillWidth: true; Layout.preferredHeight: 70; Layout.minimumWidth: 90
                                         radius: 9; border.color: gateHue
+                                        Canvas {
+                                            anchors.left: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                            width: 20; height: 14; visible: index < 6 && (index+1) % (gateLayout.width < 550 ? 2 : 4) !== 0
+                                            onPaint: { var c=getContext("2d"); c.clearRect(0,0,width,height); c.strokeStyle=gateHue; c.lineWidth=1.5; c.beginPath(); c.moveTo(1,7); c.lineTo(17,7); c.lineTo(12,3); c.moveTo(17,7); c.lineTo(12,11); c.stroke() }
+                                        }
                                         gradient: Gradient { GradientStop { position: 0; color: Qt.tint(window.raised, Qt.rgba(gateHue.r,gateHue.g,gateHue.b,0.12)) } GradientStop { position: 1; color: window.surface } }
                                         ColumnLayout {
                                             anchors.fill: parent; anchors.margins: 7; spacing: 3
@@ -437,8 +454,8 @@ ApplicationWindow {
             anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
             Label { text: "No project loaded  ·  Scientific results: NOT RUN"; Layout.fillWidth: true; elide: Text.ElideRight; color: window.textMuted; font.pixelSize: 11 }
             PremiumButton { text: "Advisor"; visible: !window.compact && !window.advisorEnabled; onClicked: window.advisorEnabled = true }
-            LiveTrace { visible: !window.compact; Layout.preferredWidth: 48; Layout.preferredHeight: 22; samples: resourceTelemetry.cpuHistory }
-            LiveTrace { visible: !window.compact; Layout.preferredWidth: 48; Layout.preferredHeight: 22; samples: resourceTelemetry.ramHistory; ink: window.purple }
+            LiveTrace { visible: !window.compact; Layout.preferredWidth: 68; Layout.preferredHeight: 26; samples: resourceTelemetry.cpuHistory }
+            LiveTrace { visible: !window.compact; Layout.preferredWidth: 68; Layout.preferredHeight: 26; samples: resourceTelemetry.ramHistory; ink: window.purple }
             Repeater { model: ["CPU " + resourceTelemetry.cpu, "RAM " + resourceTelemetry.ram, "GPU " + resourceTelemetry.gpu]; delegate: Rectangle { required property string modelData; Layout.preferredWidth: metric.implicitWidth + 16; Layout.preferredHeight: 26; radius: 8; color: window.raised; border.color: window.panelBorder; Label { id: metric; anchors.centerIn: parent; text: modelData; color: window.textMain; font.pixelSize: 11 } } }
         }
     }

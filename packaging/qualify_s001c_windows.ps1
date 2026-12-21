@@ -71,7 +71,7 @@ Record PASS / FAIL / BLOCKED separately for every item. Do not mark PASS by defa
 | C01 | Typography, spacing, controls, token consistency | PENDING | |
 | C02 | Dark Midnight visual, contrast, focus | PENDING | |
 | C02-L | Light Crystal visual, contrast, focus | PENDING | |
-| C03 | Aurora ON/OFF and reduced-motion | PENDING | |
+| C03 | Aurora always active and reduced-motion | PENDING | |
 | C04 | Six sidebar groups and 16 modules | PENDING | |
 | C05 | Mode switching and header controls | PENDING | |
 | C06 | Dashboard KPI empty states and honest status | PENDING | |
