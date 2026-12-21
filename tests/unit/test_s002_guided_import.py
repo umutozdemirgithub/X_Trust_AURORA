@@ -67,3 +67,21 @@ def test_xlsx_selection(tmp_path):
     with pytest.raises(ValueError): inspect_csv(p, sheet='unknown')
     ws['A2'] = '=1+1'; book.save(p)
     with pytest.raises(ValueError): inspect_csv(p, sheet='Measurements')
+
+
+def test_local_custodian_keys(tmp_path):
+    from pathlib import Path
+    from cryptography.hazmat.primitives import serialization as s
+    from xtrust.application.guided_import import create_local_custodian_keys
+    result = create_local_custodian_keys(tmp_path)
+    keys = []
+    for role in ('validation', 'test'):
+        pub = Path(result[role])
+        private = pub.with_name(f'{role}_private.pem')
+        key = s.load_pem_private_key(private.read_bytes(), password=None)
+        public = s.load_pem_public_key(pub.read_bytes())
+        assert public.key_size == 3072
+        assert public.public_numbers() == key.public_key().public_numbers()
+        keys.append(public.public_numbers())
+    assert keys[0] != keys[1]
+    assert create_local_custodian_keys(tmp_path)['directory'] != result['directory']

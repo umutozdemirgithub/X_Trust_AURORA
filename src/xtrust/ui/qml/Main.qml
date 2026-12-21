@@ -359,6 +359,17 @@ ApplicationWindow {
                                     }
                                 }
                                 FileDialog { id: csvDialog; nameFilters: ["Datasets (*.csv *.xlsx *.parquet)"]; onAccepted: { guided.csvUrl = selectedFile; guided.info = scientificBridge.inspectCsv(selectedFile, delimiter.currentText, sheetName.text); guided.outcome = ({}) } }
+                                FolderDialog {
+                                    id: keyFolder
+                                    title: "Choose private local key storage (not a shared folder)"
+                                    onAccepted: {
+                                        var result = scientificBridge.createLocalKeys(selectedFolder, keyConsent.checked)
+                                        guided.keyStatus = result.status === "READY" ? "Keys saved: " + result.directory : (result.message || result.status)
+                                        if (result.status === "READY") { guided.validationUrl = result.validation; guided.testUrl = result.test }
+                                        keyConsent.checked = false
+                                    }
+                                }
+                                property string keyStatus: ""
                                 FileDialog { id: validationDialog; nameFilters: ["Public PEM keys (*.pem)"]; onAccepted: guided.validationUrl = selectedFile }
                                 FileDialog { id: testDialog; nameFilters: ["Public PEM keys (*.pem)"]; onAccepted: guided.testUrl = selectedFile }
                                 RowLayout {
@@ -388,6 +399,9 @@ ApplicationWindow {
                                         ProjectCombo { id: kindPicker; model: ["text", "integer", "float", "boolean", "datetime", "category"]; currentIndex: Math.max(0, model.indexOf(guided.info.kinds[index])) }
                                     }
                                 }
+                                CheckBox { id: keyConsent; text: "I accept local custody of two unencrypted private keys; store separately and securely."; enabled: scientificBridge.trustedLocal }
+                                PremiumButton { text: "Create local research keys"; enabled: scientificBridge.trustedLocal && keyConsent.checked; onClicked: keyFolder.open() }
+                                Label { text: guided.keyStatus; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                                 RowLayout {
                                     PremiumButton { text: "Validation public key"; enabled: scientificBridge.trustedLocal; onClicked: validationDialog.open() }
                                     Label { text: guided.validationUrl.toString() ? "Selected" : "Required"; color: window.textMuted }

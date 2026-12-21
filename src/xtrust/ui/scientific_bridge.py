@@ -23,6 +23,18 @@ class ScientificBridge(QObject):
         self.workbench.trusted_local = enabled is True
         self.profileChanged.emit()
 
+    @Slot(QUrl, bool, result='QVariantMap')
+    def createLocalKeys(self, directory, confirmed):
+        if not self.trustedLocal or not directory.isLocalFile() or confirmed is not True:
+            return {'status': 'BLOCKED'}
+        try:
+            from xtrust.application.guided_import import create_local_custodian_keys
+            result = create_local_custodian_keys(directory.toLocalFile())
+            return {'status': 'READY', 'validation': QUrl.fromLocalFile(result['validation']),
+                    'test': QUrl.fromLocalFile(result['test']), 'directory': result['directory']}
+        except (ValueError, OSError, RuntimeError):
+            return {'status': 'REJECTED', 'message': 'Unable to create keys in selected folder.'}
+
     @Slot(QUrl, str, str, result='QVariantMap')
     def inspectCsv(self, url, delimiter, sheet):
         if not self.trustedLocal or not url.isLocalFile():
