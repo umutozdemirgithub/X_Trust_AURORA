@@ -1,0 +1,33 @@
+param([Parameter(Mandatory=$true)][string]$Python,[Parameter(Mandatory=$true)][string]$Evidence)
+$ErrorActionPreference='Stop'
+$root=Split-Path -Parent $PSScriptRoot
+Set-Location -LiteralPath $root
+New-Item -ItemType Directory -Force -Path $Evidence | Out-Null
+$env:PYTHONPATH=Join-Path $root 'src'
+$env:PYTHONUTF8='1'
+$env:PYTHONIOENCODING='utf-8'
+$ErrorActionPreference='Continue'
+$log=@(& $Python -m unittest discover -s tests -v 2>&1 | ForEach-Object { "$_" })
+$code=$LASTEXITCODE
+$ErrorActionPreference='Stop'
+$log | Set-Content (Join-Path $Evidence 'REGRESSION.txt') -Encoding UTF8
+$log | ForEach-Object { Write-Host $_ }
+if ($code -ne 0 -or ($log -join "`n") -notmatch '(?m)^Ran 138 tests\b' -or ($log -join "`n") -notmatch '(?m)^OK\s*$') { throw 'Regression failed' }
+& (Join-Path $PSScriptRoot 'build_windows.ps1') -Python $Python
+$exe=Join-Path $root 'dist\X_TRUST_AURORA\X_TRUST_AURORA.exe'
+$receipt=Join-Path $Evidence 'SMOKE.json'
+Remove-Item -LiteralPath $receipt -ErrorAction SilentlyContinue
+$env:XTRUST_SMOKE_RECEIPT=$receipt
+try {
+    $proc=Start-Process -FilePath $exe -PassThru
+    if (!$proc.WaitForExit(30000)) { $proc.Kill(); throw 'Smoke timeout' }
+    if ($proc.ExitCode -ne 0 -or !(Test-Path $receipt)) { throw 'Smoke failed' }
+} finally { Remove-Item Env:XTRUST_SMOKE_RECEIPT -ErrorAction SilentlyContinue }
+Get-FileHash -LiteralPath $exe -Algorithm SHA256 | ConvertTo-Json | Set-Content (Join-Path $Evidence 'EXE_HASH.json') -Encoding UTF8
+& $Python -m pip freeze | Set-Content (Join-Path $Evidence 'DEPENDENCIES.txt') -Encoding UTF8
+git rev-parse HEAD | Set-Content (Join-Path $Evidence 'COMMIT.txt')
+git bundle create (Join-Path $Evidence 'SOURCE.bundle') --all
+if ($LASTEXITCODE -ne 0) { throw 'Bundle failed' }
+git bundle verify (Join-Path $Evidence 'SOURCE.bundle')
+if ($LASTEXITCODE -ne 0) { throw 'Bundle verification failed' }
+Write-Host 'Automated candidate checks complete; physical and security acceptance remain pending.'

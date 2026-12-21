@@ -6,7 +6,11 @@ def qml_entry() -> Path:
     return Path(__file__).resolve().parent / "qml" / "Main.qml"
 
 def main(argv=None) -> int:
-    from PySide6.QtCore import QUrl
+    import os
+    import time
+    import json
+    started = time.perf_counter()
+    from PySide6.QtCore import QUrl, QTimer
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuickControls2 import QQuickStyle
@@ -29,6 +33,19 @@ def main(argv=None) -> int:
     try:
         if not engine.rootObjects():
             return 2
+        receipt = os.environ.get("XTRUST_SMOKE_RECEIPT")
+        if receipt:
+            def ready():
+                screen = app.primaryScreen()
+                Path(receipt).write_text(json.dumps({
+                    "startup_seconds": time.perf_counter() - started,
+                    "logical_dpi": screen.logicalDotsPerInch(),
+                    "device_pixel_ratio": screen.devicePixelRatio(),
+                    "width": screen.size().width(),
+                    "height": screen.size().height()
+                }), encoding="utf-8")
+                app.quit()
+            QTimer.singleShot(0, ready)
         return app.exec()
     finally:
         jobs.close()

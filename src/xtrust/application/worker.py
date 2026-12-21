@@ -11,6 +11,8 @@ def _diagnostic(sender):
         sender.close()
 
 def diagnostic_task(token, progress):
+    if token.is_set():
+        return
     ctx = mp.get_context("spawn")
     receiver, sender = ctx.Pipe(duplex=False)
     process = ctx.Process(target=_diagnostic, args=(sender,), daemon=True)
