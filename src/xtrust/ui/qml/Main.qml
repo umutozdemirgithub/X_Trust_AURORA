@@ -660,6 +660,28 @@ ApplicationWindow {
                                                     if(view.style!=="scatter")ctx.stroke()
                                                 }
                                             }
+                                            GridLayout {
+                                                visible: (actionLayout.scientificView.matrix || []).length > 0
+                                                Layout.fillWidth: true
+                                                columns: (actionLayout.scientificView.labels || []).length + 1
+                                                columnSpacing: 2; rowSpacing: 2
+                                                Repeater {
+                                                    model: { var n=(actionLayout.scientificView.labels || []).length; return n ? (n+1)*(n+1) : 0 }
+                                                    delegate: Rectangle {
+                                                        required property int index
+                                                        property int n: actionLayout.scientificView.labels.length
+                                                        property int rr: Math.floor(index/(n+1))-1
+                                                        property int cc: index%(n+1)-1
+                                                        property real coefficient: rr>=0 && cc>=0 ? actionLayout.scientificView.matrix[rr][cc] : 0
+                                                        Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredHeight: 28
+                                                        color: rr<0 || cc<0 ? "transparent" : Qt.rgba(coefficient<0?0.75:0.08,0.25,coefficient<0?0.15:0.8,0.15+0.8*Math.abs(coefficient))
+                                                        Label { anchors.fill: parent; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; textFormat: Text.PlainText; font.pixelSize: 10; color: rr>=0 && cc>=0 && Math.abs(coefficient)>0.5 ? "white" : window.textMain; text: rr<0 ? (cc<0?"":actionLayout.scientificView.labels[cc]) : (cc<0?actionLayout.scientificView.labels[rr]:coefficient.toFixed(2)) }
+                                                        ToolTip.visible: heatHover.containsMouse
+                                                        ToolTip.text: rr>=0 && cc>=0 ? actionLayout.scientificView.labels[rr]+" / "+actionLayout.scientificView.labels[cc]+": "+coefficient.toFixed(5) : ""
+                                                        MouseArea { id: heatHover; anchors.fill: parent; hoverEnabled: true }
+                                                    }
+                                                }
+                                            }
                                             Repeater { model: actionLayout.scientificView.rows || []; delegate: RowLayout { required property var modelData; Layout.fillWidth: true; Label { text: modelData.label; textFormat: Text.PlainText; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap } Label { text: modelData.value; textFormat: Text.PlainText; color: window.textMain; Layout.maximumWidth: 280; wrapMode: Text.Wrap } } }
                                             Label { text: "Scientific interpretation limits"; color: window.accent; font.bold: true }
                                             Repeater { model: actionLayout.scientificView.advice || []; delegate: Label { required property string modelData; text: modelData; textFormat: Text.PlainText; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap } }

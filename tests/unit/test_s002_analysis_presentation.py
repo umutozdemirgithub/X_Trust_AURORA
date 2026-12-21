@@ -12,3 +12,13 @@ def test_presentation(method,result,n):
     assert len(v['points'])==n and len(v['advice'])==2 and v['rows']
     r['payload']['train_rows']=11
     with pytest.raises(ValueError): presentation(r)
+
+@pytest.mark.parametrize('method',['pearson','spearman','kendall'])
+def test_heatmap(method):
+    r=receipt(method,[[1,-.8],[-.8,1]])
+    r['payload']['columns']=['x','y']; r['sha256']=digest(canonical_json(r['payload']))
+    v=presentation(r)
+    assert v['matrix']==[[1,-.8],[-.8,1]] and v['labels']==['x','y']
+    assert any('causation' in a for a in v['advice'])
+    r['payload']['result'][0][1]=2; r['sha256']=digest(canonical_json(r['payload']))
+    with pytest.raises(ValueError): presentation(r)
