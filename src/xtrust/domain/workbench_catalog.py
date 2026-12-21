@@ -104,5 +104,7 @@ def actions(tab):
 
 def tab_status(tab):
     routes=actions(tab)
+    for route in routes:
+        route['execution_status'] = ('DIAGNOSTIC_AVAILABLE' if tab == 'Smart Advisor Health Checks' and route['action'] == 'advisor_health' else 'BLOCKED')
     return {'routes':routes,'status':'ROUTED_BLOCKED' if routes else 'NOT_ROUTED',
             'note':LIMITATIONS.get(tab,'Production execution blocked; not a completed operational tab.')}

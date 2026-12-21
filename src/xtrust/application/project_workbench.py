@@ -551,6 +551,8 @@ class ProjectWorkbench:
             return {'tabs':sum(len(m.tabs) for m in MODULES_V22),
                     'routed_tabs':sum(bool(actions(t)) for m in MODULES_V22 for t in m.tabs),
                     'datasets':None,'production_access':'BLOCKED','operational_tabs':0,
+                    'diagnostic_routes':1,
+                    'blocked_routes':sum(len(actions(t)) for m in MODULES_V22 for t in m.tabs)-1,
                     'g03_g07':'LOCKED','isolation':'NOT QUALIFIED','auto_execute':False}
         ExecutionPolicy().authorize(Operation.SCIENTIFIC)
         if self._core is None or (self._core.projects,self._core.project,self._core.revision)!=(projects,project,revision):

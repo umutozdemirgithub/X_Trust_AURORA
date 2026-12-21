@@ -42,6 +42,15 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIsNone(result['datasets'])
         self.assertEqual(result['production_access'],'BLOCKED')
         self.assertIsNone(workbench._core)
+    def test_catalog_distinguishes_diagnostic_from_scientific_routes(self):
+        routes=[(t,r) for m in MODULES_V22 for t in m.tabs for r in tab_status(t)['routes']]
+        available=[(t,r['action']) for t,r in routes if r['execution_status']=='DIAGNOSTIC_AVAILABLE']
+        self.assertEqual(available,[('Smart Advisor Health Checks','advisor_health')])
+        health=ProjectWorkbench().execute(None,None,None,'Smart Advisor Health Checks','advisor_health','{}')
+        self.assertEqual(health['diagnostic_routes'],1)
+        self.assertEqual(health['blocked_routes'],len(routes)-1)
+        self.assertEqual(health['operational_tabs'],0)
+
     def test_public_health_rejects_extra_arguments(self):
         with self.assertRaises(ValueError):
             ProjectWorkbench().execute(None,None,None,'Smart Advisor Health Checks','advisor_health','{"dataset":"secret"}')
