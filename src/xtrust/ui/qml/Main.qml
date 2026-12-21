@@ -55,6 +55,7 @@ ApplicationWindow {
                                 text: modelData
                                 Layout.fillWidth: true
                                 checkable: true
+                                nextCheckState: function() { return true }
                                 checked: window.activeModule === modelData
                                 onClicked: appBridge.navigate(modelData)
                                 Accessible.name: modelData
@@ -69,9 +70,13 @@ ApplicationWindow {
             Layout.fillHeight: true
             radius: 8
             color: window.palette.base
-            ColumnLayout {
+            ScrollView {
                 anchors.fill: parent
-                anchors.margins: 20
+                anchors.margins: 12
+                contentWidth: availableWidth
+                clip: true
+                ColumnLayout {
+                width: parent.width
                 Label { text: window.activeModule; font.pixelSize: 26; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Label { text: appBridge.mode; Layout.fillWidth: true }
                 Label { text: "Module workspace — scientific engine not connected."; Layout.fillWidth: true; wrapMode: Text.Wrap }
@@ -115,7 +120,7 @@ ApplicationWindow {
                         Label { text: stateMonitor.history; Layout.fillWidth: true; wrapMode: Text.Wrap }
                     }
                 }
-                Item { Layout.fillHeight: true }
+                }
             }
         }
     }
