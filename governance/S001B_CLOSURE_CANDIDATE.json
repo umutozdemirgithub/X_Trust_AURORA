@@ -1,0 +1,22 @@
+{
+  "status": "CONDITIONAL_CLOSURE_CANDIDATE_AWAITING_APPROVAL",
+  "source_commit": "1ac6bf21d7115a92cdbac93b0fd1f36fc9793af5",
+  "source_tree": "3c063cb89dbf17aa812375027cd416e90a211dc0",
+  "tests": 139,
+  "physical_user_report": "14/14 PASS",
+  "bundle_restore": "PASS",
+  "drive_id": "104D6UsDsr5mahK9l5Zy5VwtpyVOGIMVW",
+  "evidence_sha256": "e08816c0884a7f28dd88c25203ff8f2ce172fd0a2ec83392c53d8f8a3ae0a22d",
+  "drive_metadata_sha_verified": true,
+  "open": [
+    "R02 OS isolation",
+    "R04 scientific engines",
+    "DPI matrix beyond 96 DPI 1920x1080",
+    "UI p95 latency",
+    "cancellation latency",
+    "cold cache startup",
+    "second physical PC restore",
+    "Drive downloaded byte verification",
+    "build binary archive and independent verification"
+  ]
+}
