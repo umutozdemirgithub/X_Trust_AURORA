@@ -70,8 +70,8 @@ ApplicationWindow {
                 for (var i=0; i<4; ++i) {
                     c.beginPath(); c.moveTo(-30,height*(0.18+i*0.20))
                     c.bezierCurveTo(width*0.25,height*(0.02+i*0.19)+phase*35,width*0.65,height*(0.48+i*0.13)-phase*35,width+30,height*(0.12+i*0.23))
-                    c.strokeStyle=colors[i]; c.globalAlpha=0.045; c.lineWidth=150; c.stroke()
-                    c.globalAlpha=0.08; c.lineWidth=100; c.stroke()
+                    c.strokeStyle=colors[i]; c.globalAlpha=0.065; c.lineWidth=150; c.stroke()
+                    c.globalAlpha=0.10; c.lineWidth=100; c.stroke()
                     c.globalAlpha=0.12; c.lineWidth=48; c.stroke()
                     c.globalAlpha=0.12; c.lineWidth=9; c.stroke()
                 }
@@ -142,7 +142,7 @@ ApplicationWindow {
         property string heading: ""
         property string detail: ""
         radius: 14
-        color: window.surface
+        gradient: Gradient { GradientStop { position: 0; color: Qt.tint(window.surface, window.dark ? "#223B6190" : "#22C5B4F4") } GradientStop { position: 1; color: window.surface } }
         border.color: window.panelBorder
         border.width: 1
     }
@@ -336,7 +336,7 @@ ApplicationWindow {
                     SurfaceCard {
                         visible: window.activeModule === "Overview"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: (width < 574 ? 4 : 2) * 88 + 48
+                        Layout.preferredHeight: (width < 574 ? 4 : 2) * 98 + 48
                         ColumnLayout {
                             id: gateLayout
                             anchors.fill: parent; anchors.margins: 12; spacing: 8
@@ -344,7 +344,8 @@ ApplicationWindow {
                             GridLayout {
                                 Layout.fillWidth: true
                                 columns: width < 550 ? 2 : 4
-                                columnSpacing: 20; rowSpacing: 18
+                                id: gateGrid
+                                columnSpacing: 20; rowSpacing: 28
                                 Repeater {
                                     model: dashboardBridge.gates
                                     delegate: Rectangle {
@@ -353,6 +354,13 @@ ApplicationWindow {
                                         property color gateHue: window.hues[index % window.hues.length]
                                         Layout.fillWidth: true; Layout.preferredHeight: 70; Layout.minimumWidth: 90
                                         radius: 9; border.color: gateHue
+                                        Canvas {
+                                            anchors.top: parent.bottom; anchors.right: parent.right
+                                            width: gateGrid.width; height: 28; z: 2
+                                            visible: index < 6 && (index+1) % gateGrid.columns === 0
+                                            onWidthChanged: requestPaint()
+                                            onPaint: { var c=getContext("2d"); c.clearRect(0,0,width,height); c.strokeStyle=gateHue; c.lineWidth=1.5; c.beginPath(); c.moveTo(width-12,0); c.lineTo(width-12,13); c.lineTo(12,13); c.lineTo(12,27); c.moveTo(8,22); c.lineTo(12,27); c.lineTo(16,22); c.stroke() }
+                                        }
                                         Canvas {
                                             anchors.left: parent.right; anchors.verticalCenter: parent.verticalCenter
                                             width: 20; height: 14; visible: index < 6 && (index+1) % (gateLayout.width < 550 ? 2 : 4) !== 0

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 
 Rectangle {
     id: plot
@@ -20,6 +21,20 @@ Rectangle {
     implicitHeight: 190
     implicitWidth: 250
 
+    FileDialog {
+        id: exportDialog
+        title: "Export scientific plot PNG"
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["PNG images (*.png)"]
+        defaultSuffix: "png"
+        onAccepted: {
+            if (!plot.verified) return
+            var target = selectedFile.toString()
+            if (target.indexOf("file:///") !== 0) return
+            target = decodeURIComponent(target.slice(Qt.platform.os === "windows" ? 8 : 7))
+            plot.grabToImage(function(result) { exportStatus.text = result.saveToFile(target) ? "PNG saved" : "PNG export failed" })
+        }
+    }
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 10
@@ -35,6 +50,12 @@ Rectangle {
                 text: "+"; implicitWidth: 34; implicitHeight: 30; enabled: plot.verified && plot.zoom < 4; Accessible.name: "Zoom in"
                 onClicked: plot.zoom = Math.min(4, plot.zoom * 1.2)
             }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Button { text: "Reset"; enabled: plot.verified; onClicked: plot.zoom = 1 }
+            Button { text: "PNG"; enabled: plot.verified; onClicked: exportDialog.open() }
+            Label { id: exportStatus; color: plot.ink; font.pixelSize: 10; Layout.fillWidth: true }
         }
         Item {
             Layout.fillWidth: true
