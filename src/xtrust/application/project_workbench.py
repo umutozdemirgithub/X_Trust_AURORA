@@ -235,6 +235,20 @@ class _ProjectWorkbenchCore:
         key = self._save_cv('sealed_lock_draft', selection, payload)
         return {'lock_draft': key, **payload}
 
+    def _sealed_lock_review(self, lock_draft):
+        """Revalidate the complete prospective lock and its upstream evidence."""
+        rec = self._read_cv('sealed_lock_draft', lock_draft)
+        expected = self._sealed_lock_draft(rec['parent'])
+        if expected['lock_draft'] != lock_draft or rec['proof'] != {k: v for k, v in expected.items() if k != 'lock_draft'}:
+            raise PermissionError('Lock evidence mismatch')
+        registration = self._read_cv('sealed_cv_registration', rec['proof']['registration'])
+        protocol = self._read_cv('sealed_protocol', registration['parent'])
+        review = self._sealed_gate_review(protocol['parent'], rec['proof']['registration'], rec['proof']['result_artifact'])
+        payload = {'lock_draft': lock_draft, 'selection': rec['parent'],
+                   'upstream_review_sha256': review['sha256'], 'model': rec['proof']['model'],
+                   'status': 'EVIDENCE_VERIFIED_NOT_APPROVED', 'holdout_release': 'BLOCKED'}
+        return {'payload': payload, 'sha256': digest(canonical_json(payload))}
+
     def _cv_draft(self,vault,**args):
         from xtrust.domain.cv_preregistration import draft_protocol
         raw,info=self._sealed_capsule(vault)
@@ -500,6 +514,7 @@ class _ProjectWorkbenchCore:
         if action=='sealed_cv_run_registered':return self._cv_run_registered(**a)
         if action=='sealed_selection_record':return self._sealed_selection_record(**a)
         if action=='sealed_lock_draft':return self._sealed_lock_draft(**a)
+        if action=='sealed_lock_review':return self._sealed_lock_review(**a)
         if action=='sealed_candidate_review':return self._sealed_candidate_review(**a)
         if action=='sealed_gate_review':return self._sealed_gate_review(**a)
         if action=='sealed_cv_registered_report':return self._cv_registered_report(**a)

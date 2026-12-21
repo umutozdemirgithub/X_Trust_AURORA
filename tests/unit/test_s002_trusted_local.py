@@ -79,6 +79,9 @@ class TrustedLocalTests(unittest.TestCase):
                 self.assertEqual(lock['holdout_release'],'BLOCKED')
                 self.assertEqual(lock['status'],'LOCK_DRAFT_NOT_APPROVED')
                 self.assertEqual(lock,run('Artifact & Run Binding','sealed_lock_draft',selection=selection['selection']))
+                checked=run('Artifact & Run Binding','sealed_lock_review',lock_draft=lock['lock_draft'])
+                self.assertEqual(checked['payload']['holdout_release'],'BLOCKED')
+                self.assertEqual(checked['payload']['model'],'ridge')
                 other=projects.create('Other')
                 with self.assertRaises(PermissionError):
                     wb.execute(projects,other['project'],other['revision'],'Artifact & Run Binding','sealed_candidate_review',json.dumps({'artifact':saved['artifact']}))
