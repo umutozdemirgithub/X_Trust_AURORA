@@ -1,5 +1,5 @@
 import unittest
-from xtrust.application.synthetic_preview import demo
+from xtrust.application.synthetic_preview import demo, advisor_preview
 from xtrust.application.execution_policy import ExecutionPolicy, Operation
 
 class SyntheticPreviewTests(unittest.TestCase):
@@ -19,3 +19,11 @@ class SyntheticPreviewTests(unittest.TestCase):
         with self.assertRaises(PermissionError): ExecutionPolicy().authorize(Operation.SCIENTIFIC)
     def test_invalid(self):
         with self.assertRaises(ValueError): demo('unknown')
+
+    def test_advisor_scope(self):
+        a=advisor_preview('Histogram')
+        self.assertIn('NOT PROJECT DATA',a['scope'])
+        self.assertEqual(a['provenance'],demo('Histogram')['provenance'])
+        self.assertTrue(any('missingness' in m for m in a['messages']))
+    def test_advisor_invalid(self):
+        with self.assertRaises(ValueError): advisor_preview('unknown')

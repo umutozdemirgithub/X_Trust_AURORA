@@ -384,6 +384,22 @@ ApplicationWindow {
                                 caption: scientificView.currentText
                                 ink: window.textMain; accent: window.accent; surface: window.surface; borderInk: window.panelBorder
                             }
+                            ColumnLayout {
+                                id: syntheticAdvisor
+                                objectName: "s002SyntheticAdvisor"
+                                visible: window.activeModule === "Data Analysis" && syntheticDemo.checked
+                                Layout.fillWidth: true
+                                property var adviceData: visible ? scientificBridge.advisor(scientificView.currentText) : ({})
+                                Label { text: "SMART ADVISOR — SYNTHETIC DEMO"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { text: "Not project data. No automatic changes."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Repeater {
+                                    model: syntheticAdvisor.adviceData.messages || []
+                                    delegate: Label {
+                                        required property string modelData
+                                        text: modelData; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap
+                                    }
+                                }
+                            }
                             PremiumButton { visible: window.activeModule === "Data Analysis"; text: "Generate scientific report"; enabled: false; Layout.fillWidth: true }
                         }
                     }

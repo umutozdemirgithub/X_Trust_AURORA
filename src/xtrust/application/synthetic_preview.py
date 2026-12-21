@@ -25,3 +25,18 @@ def demo(view):
         raise ValueError('Unknown preview view')
     return {'points': [{'x': x, 'y': y} for x, y in pairs], 'provenance': data.version_hash,
             'scope': 'SYNTHETIC DEMO — NOT PROJECT DATA', 'advice': report(data)['payload']['advice']}
+
+
+_ADVICE = {
+    'REVIEW_MISSINGNESS_BEFORE_IMPUTATION': 'Review missingness before selecting an imputation strategy.',
+    'REVIEW_DUPLICATES_BEFORE_SPLIT': 'Review duplicate observations before splitting.',
+    'REVIEW_POTENTIAL_TARGET_LEAKAGE': 'Investigate potential target leakage.',
+    'SELECT_TARGET_IF_SUPERVISED': 'Select a target for supervised learning.',
+    'REVIEW_IQR_OUTLIERS_NO_AUTOMATIC_REMOVAL': 'Review IQR outliers; do not remove automatically.',
+    'EMPTY_DATASET': 'No observations available.',
+}
+
+def advisor_preview(view):
+    result = demo(view)
+    return {'scope': result['scope'], 'provenance': result['provenance'],
+            'messages': [_ADVICE[code] for code in result['advice']]}
