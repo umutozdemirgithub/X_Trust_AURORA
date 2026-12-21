@@ -11,3 +11,17 @@ psutil==7.2.2
 # XLSX decoder verified on Linux; Windows reinstall pending.
 openpyxl==3.1.5
 et-xmlfile==2.0.0
+
+# Candidate Windows Python 3.11 pins; clean installation not yet verified.
+matplotlib==3.10.8
+numpy==2.2.6
+contourpy==1.3.2
+cycler==0.12.1
+fonttools==4.63.0
+kiwisolver==1.4.9
+packaging==25.0
+pillow==12.3.0
+pyparsing==3.3.2
+python-dateutil==2.9.0.post0
+six==1.17.0
+pyarrow==20.0.0

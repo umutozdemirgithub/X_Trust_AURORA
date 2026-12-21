@@ -32,7 +32,8 @@ Rectangle {
         nameFilters: ["PNG images (*.png)"]
         defaultSuffix: "png"
         onAccepted: {
-            if (!plot.verified || !plot.exportAllowed) return
+            if (!plot.verified) return
+            if (!plot.exportAllowed) return
             var target = selectedFile.toString()
             if (target.indexOf("file:///") !== 0) return
             target = decodeURIComponent(target.slice(Qt.platform.os === "windows" ? 8 : 7))
