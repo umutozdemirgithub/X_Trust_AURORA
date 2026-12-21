@@ -3,6 +3,7 @@ from pathlib import Path
 import stat
 import hashlib
 import json
+import os
 from xtrust.infrastructure.sandbox_config import build_config
 
 
@@ -11,6 +12,27 @@ def _plain(path: Path, directory: bool) -> None:
     if (stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400
             or not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode))):
         raise ValueError('Unsafe staging entry')
+
+
+def _bounded_read(path: Path, limit: int) -> bytes:
+    """Check opened handle identity; ancestor replacement remains an open risk."""
+    _plain(path, False)
+    before = path.lstat()
+    flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0)
+    fd = os.open(path, flags)
+    with os.fdopen(fd, 'rb') as stream:
+        opened = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1
+                or getattr(opened, 'st_file_attributes', 0) & 0x400
+                or not os.path.samestat(before, opened) or opened.st_size > limit):
+            raise ValueError('Unsafe opened file')
+        payload = stream.read(limit + 1)
+        after = os.fstat(stream.fileno())
+        if (len(payload) > limit or len(payload) != opened.st_size
+                or after.st_size != opened.st_size or after.st_mtime_ns != opened.st_mtime_ns
+                or not os.path.samestat(after, path.lstat())):
+            raise ValueError('File changed during read')
+        return payload
 
 
 def verify_stage(root: Path) -> str:
@@ -26,10 +48,8 @@ def verify_stage(root: Path) -> str:
     manifest, probe = root / 'manifest.json', root / 'input' / 'probe.bin'
     for path in (manifest, probe):
         _plain(path, False)
-    with manifest.open('rb') as stream:
-        raw = stream.read(4097)
-    with probe.open('rb') as stream:
-        payload = stream.read(65537)
+    raw = _bounded_read(manifest, 4096)
+    payload = _bounded_read(probe, 65536)
     if len(raw) > 4096 or not 0 < len(payload) <= 65536:
         raise ValueError('Staging size exceeded')
     digest = hashlib.sha256(payload).hexdigest()
@@ -66,6 +86,5 @@ def collect_evidence(root: Path, expected_digest: str):
     _plain(path, False)
     if path.lstat().st_nlink != 1:
         raise ValueError('Unexpected hard link')
-    with path.open('rb') as stream:
-        payload = stream.read(8193)
+    payload = _bounded_read(path, 8192)
     return decode_evidence(payload, expected_digest)
