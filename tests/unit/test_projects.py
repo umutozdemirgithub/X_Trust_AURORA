@@ -1,3 +1,4 @@
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,5 +23,5 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.p.restore(a['project'],b['revision'],a['revision'])
     def test_tamper(self):
         a=self.p.create('A')
-        with self.p.store.connect() as db: db.execute('UPDATE artifacts SET payload=? WHERE id=?',(b'bad',a['revision']))
+        with closing(self.p.store.connect()) as db, db: db.execute('UPDATE artifacts SET payload=? WHERE id=?',(b'bad',a['revision']))
         with self.assertRaises(ValueError): self.p.open(a['project'])
