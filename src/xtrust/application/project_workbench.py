@@ -270,6 +270,61 @@ class _ProjectWorkbenchCore:
         key = self._save_cv('sealed_prefix_approval', lock_draft, proof)
         return {'approval': key, **proof}
 
+    def _sealed_final_evaluate(self, approval, private_key, confirm):
+        """Internal trusted-local entry; key is an object, never a JSON parameter.
+
+        Consume the vault before scoring. Failure is terminal, including a crash.
+        This is a local database ledger, not rollback-resistant custody.
+        """
+        if confirm is not True:
+            raise ValueError('Explicit final evaluation confirmation required')
+        rec = self._read_cv('sealed_prefix_approval', approval)
+        review = self._sealed_lock_review(rec['parent'])
+        expected = self._sealed_approve_prefix(rec['parent'], review['sha256'], True)
+        if expected['approval'] != approval:
+            raise PermissionError('Approval evidence mismatch')
+        lock = self._read_cv('sealed_lock_draft', rec['parent'])['proof']
+        registration, capsule, sha, options = self._registered_request(lock['registration'])
+        protocol = self._read_cv('sealed_protocol', registration['parent'])
+        vault = protocol['parent']
+        self._sealed_capsule(vault)
+        obj = self._read_scoped(vault, 'sealed_vault')
+        raw = self.store.read(obj['encrypted'])
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        if not isinstance(private_key, rsa.RSAPrivateKey):
+            raise ValueError('RSA private key required')
+        public = private_key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        if digest(public) != json.loads(raw)['test']['custodian_sha256']:
+            raise PermissionError('Test custodian mismatch')
+        with closing(self.store.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            self.projects._expect(db, self.project, self.revision)
+            db.execute('CREATE TABLE IF NOT EXISTS final_consumption (encrypted TEXT PRIMARY KEY, approval TEXT NOT NULL)')
+            if db.execute('SELECT 1 FROM final_consumption WHERE encrypted=?', (obj['encrypted'],)).fetchone():
+                raise PermissionError('Test partition already consumed')
+            db.execute('INSERT INTO final_consumption VALUES (?,?)', (obj['encrypted'], approval))
+        from xtrust.domain.final_evaluation import evaluate_final
+        result = evaluate_final(raw, digest(raw), capsule, sha, options, lock['model'], private_key)
+        key = self._save_cv('sealed_final_result', approval, result)
+        return {'artifact': key, **result}
+
+    def _sealed_archive(self, artifact):
+        from xtrust.domain.gates import GateRecord
+        rec = self._read_cv('sealed_final_result', artifact)
+        result = rec['proof']
+        if digest(canonical_json(result['payload'])) != result['sha256']:
+            raise PermissionError('Final result digest mismatch')
+        approval = self._read_cv('sealed_prefix_approval', rec['parent'])
+        previous = approval['proof']['records'][-1]['identity']
+        g6 = GateRecord(Gate.FINAL_EVALUATION, previous, artifact, True)
+        payload = {'approval': rec['parent'], 'final_result': artifact, 'result': result,
+                   'g06': g6.identity, 'profile': 'TRUSTED_LOCAL_RESEARCH'}
+        evidence = digest(canonical_json(payload))
+        payload['g07'] = GateRecord(Gate.ARCHIVE, g6.identity, evidence, True).identity
+        key = self._save_cv('sealed_archive', artifact, payload)
+        return {'archive': key, **payload}
+
     def _cv_draft(self,vault,**args):
         from xtrust.domain.cv_preregistration import draft_protocol
         raw,info=self._sealed_capsule(vault)

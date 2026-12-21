@@ -26,10 +26,12 @@ class TrustedLocalTests(unittest.TestCase):
             try:
                 def run(tab,action,**a):
                     return wb.execute(projects,project['project'],project['revision'],tab,action,json.dumps(a))
-                def pem():
-                    return rsa.generate_private_key(public_exponent=65537,key_size=3072).public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+                def pem(key):
+                    return key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+                validation_key = rsa.generate_private_key(public_exponent=65537,key_size=3072)
+                test_key = rsa.generate_private_key(public_exponent=65537,key_size=3072)
                 p=Path(tmp)/'data.csv';p.write_text('x,y,t\n'+''.join(f'{i},{2*i},{i}\n' for i in range(60)))
-                vault=run('Local & File Upload','import_sealed_csv',path=str(p),sha256=digest(p.read_bytes()),roles=['feature','target','time'],kinds=['integer']*3,method='temporal',validation_public_pem=pem(),test_public_pem=pem())
+                vault=run('Local & File Upload','import_sealed_csv',path=str(p),sha256=digest(p.read_bytes()),roles=['feature','target','time'],kinds=['integer']*3,method='temporal',validation_public_pem=pem(validation_key),test_public_pem=pem(test_key))
                 self.assertFalse(vault['full_snapshot_persisted'])
                 self.assertEqual(run('Access Control & Encryption','vault_audit',vault=vault['vault']),vault)
                 from xtrust.domain.workbench_catalog import SEALED_HUB_VIEWS
@@ -90,6 +92,15 @@ class TrustedLocalTests(unittest.TestCase):
                 self.assertEqual(approval['holdout_release'],'BLOCKED')
                 self.assertEqual([r['gate'] for r in approval['records']],list(range(1,6)))
                 self.assertEqual(approval,run('Artifact & Run Binding','sealed_approve_prefix',lock_draft=lock['lock_draft'],review_sha256=checked['sha256'],confirm=True))
+                with self.assertRaises(PermissionError):
+                    wb._core._sealed_final_evaluate(approval['approval'], validation_key, True)
+                final = wb._core._sealed_final_evaluate(approval['approval'], test_key, True)
+                self.assertEqual(final['payload']['model'], 'ridge')
+                self.assertEqual(final['payload']['test_rows'], 12)
+                with self.assertRaises(PermissionError):
+                    wb._core._sealed_final_evaluate(approval['approval'], test_key, True)
+                archive = wb._core._sealed_archive(final['artifact'])
+                self.assertEqual(archive, wb._core._sealed_archive(final['artifact']))
                 other=projects.create('Other')
                 with self.assertRaises(PermissionError):
                     wb.execute(projects,other['project'],other['revision'],'Artifact & Run Binding','sealed_candidate_review',json.dumps({'artifact':saved['artifact']}))
