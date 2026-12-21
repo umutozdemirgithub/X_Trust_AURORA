@@ -33,8 +33,14 @@ $env:QT_QPA_PLATFORM = 'offscreen'
 
 function Run-TestSuite([string]$label,[string[]]$arguments) {
     $log = Join-Path $evidence "$label.log"
-    & $py @arguments 2>&1 | Tee-Object -FilePath $log
-    if ($LASTEXITCODE -ne 0) { throw "$label FAILED; inspect $log" }
+    $priorErrorAction = $ErrorActionPreference
+    try {
+        # PowerShell 5.1 may surface benign native stderr as NativeCommandError.
+        $ErrorActionPreference = 'Continue'
+        & $py @arguments 2>&1 | Tee-Object -FilePath $log
+        $exit = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $priorErrorAction }
+    if ($exit -ne 0) { throw "$label FAILED (exit $exit); inspect $log" }
 }
 Run-TestSuite 'HF01_EXPORTS' @('-m','pytest','-q','tests/unit/test_s002_hf01_verified_exports.py',
                   'tests/unit/test_s002_hf01_ui_route_inventory.py','tests/unit/test_s002_analysis_presentation.py')
@@ -82,9 +88,25 @@ if ($CustodianDirectory) {
         $aclStatus = if ($risk.Count) { 'FAIL_REVIEW_REQUIRED' } else { 'NO_BROAD_ACL_FOUND_MANUAL_REVIEW_REQUIRED' }
     }
 }
+# The ZIP contains plain source and a separate complete Git bundle. A plain extracted
+# source directory does not have .git; report its provenance honestly.
+$sourceCommit = ''
+$sourceProvenance = ''
+if (Test-Path -LiteralPath (Join-Path $root '.git')) {
+    $sourceCommit = ((& git rev-parse HEAD) | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Git source identity unavailable' }
+    $sourceProvenance = 'GIT_WORKTREE'
+} else {
+    $manifestFile = Join-Path (Split-Path -Parent $root) 'HF01_STATUS.json'
+    if (-not (Test-Path -LiteralPath $manifestFile)) { throw 'No Git history or archive manifest: cannot identify source' }
+    $manifest = Get-Content -Raw -LiteralPath $manifestFile | ConvertFrom-Json
+    $sourceCommit = $manifest.local_candidate_commit
+    $sourceProvenance = 'ARCHIVE_MANIFEST_ONLY_REQUIRES_SHA256_VERIFICATION'
+}
 [ordered]@{
     base_commit = 'cca54755c33f0d510b147aa603ab93d085f34915'
-    current_local_commit = ((& git rev-parse HEAD) | Out-String).Trim()
+    current_local_commit = $sourceCommit
+    source_identity_type = $sourceProvenance
     exe_sha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
     automated_stage = 'COMPLETED_IF_ALL_LOGS_HAVE_PASSED'
     native_smoke = 'COMPLETED'
