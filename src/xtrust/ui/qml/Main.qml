@@ -23,11 +23,11 @@ ApplicationWindow {
     palette.window: dark ? "#101827" : "#f2f5fa"
     palette.windowText: dark ? "#e7eef9" : "#17253a"
     palette.base: dark ? "#182337" : "#ffffff"
-    palette.text: palette.windowText
-    palette.button: palette.base
-    palette.buttonText: palette.windowText
+    palette.text: dark ? "#e7eef9" : "#17253a"
+    palette.button: dark ? "#22334b" : "#ffffff"
+    palette.buttonText: dark ? "#e7eef9" : "#17253a"
     palette.highlight: dark ? "#245d78" : "#b6dced"
-    palette.highlightedText: palette.windowText
+    palette.highlightedText: dark ? "#ffffff" : "#17253a"
     color: palette.window
     header: ToolBar {
         RowLayout {

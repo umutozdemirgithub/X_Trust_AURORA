@@ -9,6 +9,8 @@ def main(argv=None) -> int:
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlApplicationEngine
+    from PySide6.QtQuickControls2 import QQuickStyle
+    QQuickStyle.setStyle("Basic")
     app = QGuiApplication(list(sys.argv if argv is None else argv))
     app.setApplicationName("X-TRUST AURORA")
     engine = QQmlApplicationEngine()
