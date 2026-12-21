@@ -26,10 +26,17 @@ class ExecutionPolicy:
 # Explicit trusted-local research profile, not an OS isolation qualification.
 from xtrust.domain.engine_inventory import METHODS
 
-from xtrust.domain.workbench_catalog import SEALED_HUB_VIEWS
+from xtrust.domain.workbench_catalog import SEALED_HUB_VIEWS, HUB
+
+# Explicitly scoped pre-seal staging and independent image operations.
+STAGING_ACTIONS = frozenset({"import_object", "import_sqlite", "import_jsonl",
+    "constraints", "compare", "reference_move", "downstream", "split",
+    "split_group", "split_time", "privacy", "mask", "card", "search_attached",
+    "image_import", "image_verify"})
 
 SEALED_LOCAL_ROUTES = frozenset({
     *SEALED_HUB_VIEWS.items(),
+    *((tab, spec[0]) for tab, spec in HUB.items() if spec[0] in STAGING_ACTIONS),
     *((tab, "sealed_" + method) for tab, methods in METHODS.items() for method in methods),
     ('Local & File Upload', 'import_sealed_csv'),
     ('Access Control & Encryption', 'vault_audit'),
