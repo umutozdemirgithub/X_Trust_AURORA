@@ -322,6 +322,58 @@ ApplicationWindow {
                         }
                         Label { text: "●  NATIVE DESKTOP"; color: window.positive; font.bold: true; font.pixelSize: 10; visible: !window.mobileLayout }
                     }
+                    SurfaceCard {
+                        objectName: "s002ScientificWorkspace"
+                        visible: window.activeModule === "Data Hub" || window.activeModule === "Data Analysis"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: scientificWorkspace.implicitHeight + 28
+                        ColumnLayout {
+                            id: scientificWorkspace
+                            anchors.fill: parent; anchors.margins: 14
+                            spacing: 10
+                            Label { text: window.activeModule === "Data Hub" ? "DATASET REGISTRY" : "SCIENTIFIC ANALYSIS"; color: window.accent; font.bold: true; Layout.fillWidth: true }
+                            Label { text: "BLOCKED — verified OS isolation required"; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            Label { text: "No dataset loaded. No scientific results available."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: width < 420 ? 2 : 4
+                                Repeater {
+                                    model: ["Samples", "Features", "Missing values", "Completeness"]
+                                    delegate: Rectangle {
+                                        required property string modelData
+                                        Layout.fillWidth: true; Layout.preferredHeight: 66
+                                        color: window.raised; radius: 8
+                                        ColumnLayout {
+                                            anchors.fill: parent; anchors.margins: 8
+                                            Label { text: modelData; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                            Label { text: "—"; color: window.textMain; font.pixelSize: 20 }
+                                        }
+                                    }
+                                }
+                            }
+                            RowLayout {
+                                visible: window.activeModule === "Data Hub"
+                                Layout.fillWidth: true
+                                PremiumButton { text: "Import dataset"; enabled: false; Layout.fillWidth: true }
+                                PremiumButton { text: "Assign roles"; enabled: false; Layout.fillWidth: true }
+                            }
+                            ComboBox {
+                                id: scientificView
+                                objectName: "s002AnalysisView"
+                                visible: window.activeModule === "Data Analysis"
+                                Layout.fillWidth: true
+                                model: ["Histogram", "KDE", "ECDF", "Normal Q-Q", "Correlation"]
+                                Accessible.name: "Scientific analysis view"
+                            }
+                            ScientificPlot {
+                                visible: window.activeModule === "Data Analysis"
+                                Layout.fillWidth: true; Layout.preferredHeight: 200
+                                caption: scientificView.currentText
+                                ink: window.textMain; accent: window.accent; surface: window.surface; borderInk: window.panelBorder
+                            }
+                            PremiumButton { visible: window.activeModule === "Data Analysis"; text: "Generate scientific report"; enabled: false; Layout.fillWidth: true }
+                        }
+                    }
                     Label { text: "Module workspace — scientific engine not connected."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                     SurfaceCard {
                         visible: window.activeModule === "Overview"
