@@ -1,5 +1,5 @@
 import unittest
-import test_trusted
+from tests.unit import test_trusted
 from xtrust.application.scientific_service import ScientificService
 from xtrust.domain.artifacts import canonical_json
 from xtrust.domain.gates import Gate, Scope, Purpose, GateRecord
