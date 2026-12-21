@@ -7,3 +7,7 @@ PySide6_WebEngine==6.12.1.140
 shiboken6==6.12.1
 
 psutil==7.2.2
+
+# XLSX decoder verified on Linux; Windows reinstall pending.
+openpyxl==3.1.5
+et-xmlfile==2.0.0
