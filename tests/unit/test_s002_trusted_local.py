@@ -1,0 +1,45 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from xtrust.application.project_workbench import ProjectWorkbench
+from xtrust.application.execution_policy import authorize_local_route, SEALED_LOCAL_ROUTES
+from xtrust.infrastructure.projects import Projects
+from xtrust.domain.artifacts import digest
+from xtrust.domain.workbench_catalog import actions
+
+class TrustedLocalTests(unittest.TestCase):
+    def test_allowlist_exact_and_default_closed(self):
+        for tab, action in SEALED_LOCAL_ROUTES:
+            self.assertIn(action, [r['action'] for r in actions(tab)])
+            with self.assertRaises(PermissionError): authorize_local_route(tab, action)
+            authorize_local_route(tab, action, trusted_local=True)
+        for tab, action in [('Local & File Upload','import_file'),('Holdout Vault','seal_vault'),('Ingestion & Validation Queue','sealed_cv_submit'),('Holdout Vault','queue_sealed')]:
+            with self.assertRaises(PermissionError): authorize_local_route(tab, action, trusted_local=True)
+
+    def test_public_sealed_workflow(self):
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.hazmat.primitives import serialization
+        with tempfile.TemporaryDirectory() as tmp:
+            projects=Projects(Path(tmp)/'p.db'); project=projects.create('Local research')
+            wb=ProjectWorkbench(trusted_local=True)
+            try:
+                def run(tab,action,**a):
+                    return wb.execute(projects,project['project'],project['revision'],tab,action,json.dumps(a))
+                def pem():
+                    return rsa.generate_private_key(public_exponent=65537,key_size=3072).public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+                p=Path(tmp)/'data.csv';p.write_text('x,y,t\n'+''.join(f'{i},{2*i},{i}\n' for i in range(60)))
+                vault=run('Local & File Upload','import_sealed_csv',path=str(p),sha256=digest(p.read_bytes()),roles=['feature','target','time'],kinds=['integer']*3,method='temporal',validation_public_pem=pem(),test_public_pem=pem())
+                self.assertFalse(vault['full_snapshot_persisted'])
+                self.assertEqual(run('Access Control & Encryption','vault_audit',vault=vault['vault']),vault)
+                draft=run('Artifact & Run Binding','sealed_protocol_draft',vault=vault['vault'],problem='regression',method='walk_forward',folds=3,metrics=['mae'])
+                reg=run('Artifact & Run Binding','sealed_cv_register',protocol=draft['protocol'],models=['dummy','ridge'],primary_metric='mae')
+                job=run('Ingestion & Validation Queue','sealed_cv_run_registered',registration=reg['registration'])['job']
+                self.assertEqual(wb._core._queue().wait(job,60)['state'],'COMPLETED')
+                saved=run('Ingestion & Validation Queue','sealed_cv_collect',job=job)
+                report=run('Smart Advisor Health Checks','sealed_cv_registered_report',artifact=saved['artifact'])
+                self.assertEqual(report['payload']['g04_g07'],'LOCKED')
+                self.assertEqual(report['payload']['primary_metric'],'mae')
+                other=projects.create('Other')
+                with self.assertRaises(PermissionError): wb.execute(projects,other['project'],other['revision'],'Access Control & Encryption','vault_audit',json.dumps({'vault':vault['vault']}))
+            finally: wb.close()

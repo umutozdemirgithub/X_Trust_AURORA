@@ -535,7 +535,9 @@ class _ProjectWorkbenchCore:
         raise ValueError('Unsupported action')
 
 class ProjectWorkbench:
-    def __init__(self):self._core=None
+    def __init__(self, *, trusted_local=False):
+        self._core=None
+        self.trusted_local = trusted_local is True
 
     def close(self):
         if self._core is not None:
@@ -556,8 +558,12 @@ class ProjectWorkbench:
                     'diagnostic_routes':1,
                     'blocked_routes':sum(len(actions(t)) for m in MODULES_V22 for t in m.tabs)-1,
                     'g03_g07':'LOCKED','isolation':'NOT QUALIFIED','auto_execute':False}
-        ExecutionPolicy().authorize(Operation.SCIENTIFIC)
+        from .execution_policy import authorize_local_route
+        authorize_local_route(tab, action, trusted_local=self.trusted_local)
+        args = parse_request(tab, action, raw)
         if self._core is None or (self._core.projects,self._core.project,self._core.revision)!=(projects,project,revision):
             self.close()
             self._core=_ProjectWorkbenchCore(projects,project,revision)
+        if action == "vault_audit":
+            return self._core._sealed_capsule(args["vault"])[1]
         return self._core.execute(tab,action,raw)

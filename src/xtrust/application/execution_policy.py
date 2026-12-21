@@ -22,3 +22,17 @@ class ExecutionPolicy:
     def authorize(self, operation: Operation) -> None:
         if operation is not Operation.DIAGNOSTIC:
             raise PermissionError('Scientific worker disabled pending verified OS isolation')
+
+# Explicit trusted-local research profile, not an OS isolation qualification.
+SEALED_LOCAL_ROUTES = frozenset({
+    ('Local & File Upload', 'import_sealed_csv'),
+    ('Access Control & Encryption', 'vault_audit'),
+    *[('Artifact & Run Binding', a) for a in ('sealed_protocol_draft','sealed_cv_register','sealed_cv_read')],
+    *[('Ingestion & Validation Queue', a) for a in ('queue_sealed','sealed_cv_run_registered','sealed_cv_collect','queue_status','queue_cancel')],
+    *[('Smart Advisor Health Checks', a) for a in ('sealed_cv_registered_report','sealed_cv_advice')],
+})
+
+def authorize_local_route(tab, action, *, trusted_local=False):
+    if trusted_local is True and (tab, action) in SEALED_LOCAL_ROUTES:
+        return
+    ExecutionPolicy().authorize(Operation.SCIENTIFIC)
