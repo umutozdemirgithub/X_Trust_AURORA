@@ -1,0 +1,18 @@
+"""Native Qt entry point; importing this module does not initialize Qt."""
+from pathlib import Path
+import sys
+
+def qml_entry() -> Path:
+    return Path(__file__).resolve().parent / "qml" / "Main.qml"
+
+def main(argv=None) -> int:
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtQml import QQmlApplicationEngine
+    app = QGuiApplication(list(sys.argv if argv is None else argv))
+    app.setApplicationName("X-TRUST AURORA")
+    engine = QQmlApplicationEngine()
+    engine.load(QUrl.fromLocalFile(str(qml_entry())))
+    if not engine.rootObjects():
+        return 2
+    return app.exec()
