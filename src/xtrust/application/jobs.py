@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from threading import Event, RLock
 from uuid import uuid4
+from xtrust.application.execution_audit import ExecutionAudit
 from xtrust.domain.state import JobState, transition
 
 @dataclass(frozen=True)
@@ -24,6 +25,7 @@ class JobManager:
         self._lock = RLock()
         self._jobs = {}
         self._closed = False
+        self._audit = ExecutionAudit(history_limit)
 
     def submit(self, task):
         if not callable(task):
@@ -42,7 +44,11 @@ class JobManager:
             snap = JobSnapshot(key, transition(ready, JobState.QUEUED))
             future = self._pool.submit(self._run, key, task, token)
             self._jobs[key] = (snap, token, future)
+            self._audit.record(key, snap.state.name)
             return key
+
+    def audit_snapshot(self):
+        return self._audit.snapshot()
 
     def snapshot(self, key):
         with self._lock:
@@ -54,6 +60,7 @@ class JobManager:
 
     def _state(self, key, state, **changes):
         self._update(key, state=transition(self.snapshot(key).state, state), **changes)
+        self._audit.record(key, state.name)
 
     def _run(self, key, task, token):
         with self._lock:
