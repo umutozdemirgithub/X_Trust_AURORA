@@ -309,6 +309,21 @@ class _ProjectWorkbenchCore:
         key = self._save_cv('sealed_final_result', approval, result)
         return {'artifact': key, **result}
 
+    def _sealed_final_from_file(self, approval, key_path, confirm):
+        # Only an external key file path crosses the JSON interface, never PEM bytes.
+        if confirm is not True:
+            raise ValueError('Explicit final evaluation confirmation required')
+        self._read_cv('sealed_prefix_approval', approval)
+        if type(key_path) is not str or not key_path or not Path(key_path).is_absolute():
+            raise ValueError('Absolute custodian key path required')
+        from cryptography.hazmat.primitives.serialization import load_pem_private_key
+        with Path(key_path).open('rb') as stream:
+            raw = stream.read(65537)
+        if len(raw) > 65536:
+            raise ValueError('Custodian key exceeds size budget')
+        key = load_pem_private_key(raw, password=None)
+        return self._sealed_final_evaluate(approval, key, confirm)
+
     def _sealed_archive(self, artifact):
         from xtrust.domain.gates import GateRecord
         rec = self._read_cv('sealed_final_result', artifact)
@@ -591,6 +606,8 @@ class _ProjectWorkbenchCore:
         if action=='sealed_selection_record':return self._sealed_selection_record(**a)
         if action=='sealed_lock_draft':return self._sealed_lock_draft(**a)
         if action=='sealed_approve_prefix':return self._sealed_approve_prefix(**a)
+        if action=='sealed_final_evaluate':return self._sealed_final_from_file(**a)
+        if action=='sealed_archive':return self._sealed_archive(**a)
         if action=='sealed_lock_review':return self._sealed_lock_review(**a)
         if action=='sealed_candidate_review':return self._sealed_candidate_review(**a)
         if action=='sealed_gate_review':return self._sealed_gate_review(**a)

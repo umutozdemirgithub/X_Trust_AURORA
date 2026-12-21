@@ -94,12 +94,16 @@ class TrustedLocalTests(unittest.TestCase):
                 self.assertEqual(approval,run('Artifact & Run Binding','sealed_approve_prefix',lock_draft=lock['lock_draft'],review_sha256=checked['sha256'],confirm=True))
                 with self.assertRaises(PermissionError):
                     wb._core._sealed_final_evaluate(approval['approval'], validation_key, True)
-                final = wb._core._sealed_final_evaluate(approval['approval'], test_key, True)
+                key_path = Path(tmp)/'test.pem'
+                key_path.write_bytes(test_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+                with self.assertRaises(ValueError):
+                    run('Artifact & Run Binding','sealed_final_evaluate',approval=approval['approval'],key_path=str(key_path),confirm=False)
+                final = run('Artifact & Run Binding','sealed_final_evaluate',approval=approval['approval'],key_path=str(key_path),confirm=True)
                 self.assertEqual(final['payload']['model'], 'ridge')
                 self.assertEqual(final['payload']['test_rows'], 12)
                 with self.assertRaises(PermissionError):
-                    wb._core._sealed_final_evaluate(approval['approval'], test_key, True)
-                archive = wb._core._sealed_archive(final['artifact'])
+                    run('Artifact & Run Binding','sealed_final_evaluate',approval=approval['approval'],key_path=str(key_path),confirm=True)
+                archive = run('Artifact & Run Binding','sealed_archive',artifact=final['artifact'])
                 self.assertEqual(archive, wb._core._sealed_archive(final['artifact']))
                 other=projects.create('Other')
                 with self.assertRaises(PermissionError):

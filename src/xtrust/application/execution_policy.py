@@ -36,7 +36,7 @@ SEALED_LOCAL_ROUTES = frozenset({
     ('Compute & Memory Profiling', 'queue_status'),
     ('Real-Time Event Log Stream', 'queue_events'),
     ('Smart Advisor Health Checks', 'advisor_health'),
-    *[('Artifact & Run Binding', a) for a in ('sealed_protocol_draft','sealed_cv_register','sealed_cv_read','sealed_gate_review','sealed_candidate_review','sealed_selection_record','sealed_lock_draft','sealed_lock_review','sealed_approve_prefix')],
+    *[('Artifact & Run Binding', a) for a in ('sealed_protocol_draft','sealed_cv_register','sealed_cv_read','sealed_gate_review','sealed_candidate_review','sealed_selection_record','sealed_lock_draft','sealed_lock_review','sealed_approve_prefix','sealed_final_evaluate','sealed_archive')],
     *[('Ingestion & Validation Queue', a) for a in ('queue_sealed','sealed_cv_run_registered','sealed_cv_collect','queue_status','queue_cancel')],
     *[('Smart Advisor Health Checks', a) for a in ('sealed_cv_registered_report','sealed_cv_advice')],
 })

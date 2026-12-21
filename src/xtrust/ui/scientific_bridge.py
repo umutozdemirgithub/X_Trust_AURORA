@@ -19,7 +19,7 @@ class ScientificBridge(QObject):
             info['execution_enabled']=any(r['execution_status'] in ('TRUSTED_LOCAL_AVAILABLE','DIAGNOSTIC_AVAILABLE') for r in info['routes'])
             if any(r['execution_status']=='TRUSTED_LOCAL_AVAILABLE' for r in info['routes']):
                 info['status']='TRUSTED_LOCAL_PARTIAL'
-                info['note']='Trusted local research only; no OS isolation qualification or holdout release.'
+                info['note']='Trusted local research only; no OS isolation qualification; final evaluation requires explicit approval and external custodian key.'
             return info
         except ValueError:
             return {'routes': [], 'status': 'NOT_ROUTED', 'note': 'Select a tab'}

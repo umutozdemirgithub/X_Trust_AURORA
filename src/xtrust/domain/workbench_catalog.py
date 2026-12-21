@@ -96,6 +96,8 @@ def actions(tab):
         if tab in SEALED_HUB_VIEWS:
             routes.append({'action':SEALED_HUB_VIEWS[tab],'required':['vault'],'optional':[], 'note':'Verified sealed train projection metadata only; no holdout release.'})
         if tab=='Artifact & Run Binding':
+            routes.append({'action':'sealed_final_evaluate','required':['approval','key_path','confirm'],'optional':[],'note':'One-time final evaluation; absolute external unencrypted PEM key file path, explicit confirm=true. Never paste private key contents.'})
+            routes.append({'action':'sealed_archive','required':['artifact'],'optional':[],'note':'Archive scoped final evaluation receipt.'})
             routes.append({'action':'sealed_selection_record','required':['artifact','model'],'optional':[],'note':'Record leading candidate choice; no gate approval.'})
             routes.append({'action':'sealed_approve_prefix','required':['lock_draft','review_sha256','confirm'],'optional':[],'note':'Explicit scoped G01–G05 approval; holdout remains blocked.'})
             routes.append({'action':'sealed_lock_review','required':['lock_draft'],'optional':[],'note':'Revalidate prospective lock evidence; no holdout release.'})
