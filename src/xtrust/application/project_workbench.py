@@ -542,6 +542,16 @@ class ProjectWorkbench:
             self._core.close();self._core=None
 
     def execute(self,projects,project,revision,tab,action,raw):
+        # Only the static health diagnostic is public. It must not construct
+        # a workbench, open a project store, or inspect dataset contents.
+        if tab == 'Smart Advisor Health Checks' and action == 'advisor_health':
+            parse_request(tab, action, raw)
+            ExecutionPolicy().authorize(Operation.DIAGNOSTIC)
+            from xtrust.domain.data_intelligence import MODULES_V22
+            return {'tabs':sum(len(m.tabs) for m in MODULES_V22),
+                    'routed_tabs':sum(bool(actions(t)) for m in MODULES_V22 for t in m.tabs),
+                    'datasets':None,'production_access':'BLOCKED','operational_tabs':0,
+                    'g03_g07':'LOCKED','isolation':'NOT QUALIFIED','auto_execute':False}
         ExecutionPolicy().authorize(Operation.SCIENTIFIC)
         if self._core is None or (self._core.projects,self._core.project,self._core.revision)!=(projects,project,revision):
             self.close()

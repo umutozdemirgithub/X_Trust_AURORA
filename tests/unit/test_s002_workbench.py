@@ -35,6 +35,19 @@ class WorkbenchTests(unittest.TestCase):
     def test_guard_first(self):
         with self.assertRaises(PermissionError):
             ProjectWorkbench().execute(None,None,None,'Local & File Upload','import_file','not json')
+    def test_public_health_without_store(self):
+        workbench=ProjectWorkbench()
+        result=workbench.execute(None,None,None,'Smart Advisor Health Checks','advisor_health','{}')
+        self.assertEqual(result['routed_tabs'],72)
+        self.assertIsNone(result['datasets'])
+        self.assertEqual(result['production_access'],'BLOCKED')
+        self.assertIsNone(workbench._core)
+    def test_public_health_rejects_extra_arguments(self):
+        with self.assertRaises(ValueError):
+            ProjectWorkbench().execute(None,None,None,'Smart Advisor Health Checks','advisor_health','{"dataset":"secret"}')
+    def test_health_action_cannot_bypass_other_tab(self):
+        with self.assertRaises(PermissionError):
+            ProjectWorkbench().execute(None,None,None,'Holdout Vault','advisor_health','{}')
     def test_request_tab_binding(self):
         with self.assertRaises(ValueError): parse_request('Holdout Vault','summary','{}')
         with self.assertRaises(ValueError): parse_request('Robust Summary Statistics','summary','{"binding":"a","binding":"b","columns":["x"]}')
