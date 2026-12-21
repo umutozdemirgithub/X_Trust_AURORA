@@ -15,8 +15,8 @@ class TrustedWorkflow(WorkflowController):
         try:
             snapshot = Snapshot(self.store.read(root))
             contract = None
-            for record in records:
-                if not record.passed:
+            for index, record in enumerate(records, 1):
+                if int(record.gate) != index or not record.passed:
                     return False
                 payload = self.store.read(record.evidence)
                 if record.gate == Gate.DATA_CONTRACT:
