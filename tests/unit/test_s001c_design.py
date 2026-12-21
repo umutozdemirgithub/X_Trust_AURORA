@@ -27,7 +27,7 @@ class S001CDesignTests(unittest.TestCase):
 
     def test_accessibility_and_motion_controls(self):
         source = qml_entry().read_text(encoding="utf-8")
-        for fragment in ('Accessible.name:', 'reducedMotion', 'activeFocus', 'Shortcut', 'window.auroraEnabled = !window.auroraEnabled'):
+        for fragment in ('Accessible.name:', 'reducedMotion', 'activeFocus', 'Shortcut', '!reducedMotion && visible'):
             self.assertIn(fragment, source)
 
     def test_live_telemetry_is_not_hardcoded(self):

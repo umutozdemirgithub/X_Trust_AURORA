@@ -17,12 +17,10 @@ ApplicationWindow {
     Settings {
         category: "AuroraAppearance"
         property alias dark: window.dark
-        property alias auroraEnabled: window.auroraEnabled
         property alias reducedMotion: window.reducedMotion
         property alias advisorEnabled: window.advisorEnabled
     }
     property bool dark: true
-    property bool auroraEnabled: true
     property bool reducedMotion: false
     property bool advisorEnabled: true
     property bool compact: width < 1050
@@ -39,7 +37,7 @@ ApplicationWindow {
     readonly property color positive: dark ? "#7EE6C3" : "#147A5A"
     readonly property string activeModule: appBridge.activeModule
     readonly property var groups: appBridge.groups
-    readonly property bool motionActive: auroraEnabled && !reducedMotion && visible
+    readonly property bool motionActive: !reducedMotion && visible
     palette.window: dark ? "#080F1E" : "#EDF3FA"
     palette.windowText: dark ? "#F2F6FD" : "#14263E"
     palette.base: dark ? "#111D30" : "#FFFFFF"
@@ -50,27 +48,33 @@ ApplicationWindow {
     palette.highlightedText: dark ? "#FFFFFF" : "#14263E"
     color: bg
 
+    readonly property var hues: dark ? ["#58E5F5", "#B6A0FF", "#70E8B9", "#FFD18B", "#F5A3DC", "#8BB9FF"] : ["#086B85", "#6542A5", "#08765A", "#875000", "#A13778", "#285DA9"]
+    function moduleHue(name) {
+        var names = ["Overview", "Data Hub", "Data Analysis", "Preprocessing", "Model Selection", "Hyperparameter Optimization", "AutoML", "Training Studio", "Model Arena", "Explainable AI", "Robustness Lab", "Fairness Lab", "Uncertainty Lab"]
+        var i = names.indexOf(name)
+        return hues[(i < 0 ? 5 : i) % hues.length]
+    }
     background: Item {
-        Rectangle { anchors.fill: parent; color: window.bg }
-        Rectangle {
+        Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0; color: window.dark ? "#132C49" : "#CBEFF8" } GradientStop { position: 0.5; color: window.dark ? "#34234D" : "#EAD9FA" } GradientStop { position: 1; color: window.dark ? "#12453F" : "#D2F5E5" } } }
+        Canvas {
             id: auroraWave
-            visible: window.auroraEnabled
-            x: -width * 0.28
-            y: -height * 0.35
-            width: parent.width * 1.32
-            height: parent.height * 1.15
-            opacity: window.dark ? 0.30 : 0.58
-            gradient: Gradient {
-                GradientStop { position: 0; color: window.dark ? "#19486E" : "#D8EDFC" }
-                GradientStop { position: 0.5; color: window.dark ? "#20234A" : "#EFE9FF" }
-                GradientStop { position: 1; color: window.bg }
+            anchors.fill: parent
+            property real phase: 0
+            onPhaseChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                var c = getContext("2d"); c.clearRect(0,0,width,height)
+                var colors = ["#43DDF0", "#A67CF5", "#EF91D0", "#59DDB0"]
+                for (var i=0; i<4; ++i) {
+                    c.beginPath(); c.moveTo(-30,height*(0.18+i*0.20))
+                    c.bezierCurveTo(width*0.25,height*(0.02+i*0.19)+phase*35,width*0.65,height*(0.48+i*0.13)-phase*35,width+30,height*(0.12+i*0.23))
+                    c.strokeStyle=colors[i]; c.globalAlpha=0.19; c.lineWidth=42; c.stroke()
+                    c.globalAlpha=0.35; c.lineWidth=3; c.stroke()
+                }
+                c.globalAlpha=1
             }
-            SequentialAnimation on rotation {
-                running: window.motionActive
-                loops: Animation.Infinite
-                NumberAnimation { from: -4; to: 4; duration: 14000; easing.type: Easing.InOutSine }
-                NumberAnimation { from: 4; to: -4; duration: 14000; easing.type: Easing.InOutSine }
-            }
+            Timer { interval: 100; repeat: true; running: window.motionActive; onTriggered: auroraWave.phase = Math.sin(Date.now()/6500) }
         }
     }
 
@@ -105,7 +109,7 @@ ApplicationWindow {
 
     header: ToolBar {
         height: 62
-        background: Rectangle { color: window.surface; border.color: window.panelBorder }
+        background: Rectangle { color: window.dark ? "#E6111D30" : "#F5FFFFFF"; border.color: window.panelBorder }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 16; anchors.rightMargin: 16
@@ -133,20 +137,13 @@ ApplicationWindow {
                 Accessible.name: "Working mode"
             }
             PremiumButton {
-                text: window.auroraEnabled ? "Aurora ON" : "Aurora OFF"
-                visible: !window.mobileLayout
-                onClicked: window.auroraEnabled = !window.auroraEnabled
-                Accessible.name: "Toggle aurora background"
-                ToolTip.visible: hovered; ToolTip.text: "Control the decorative Aurora layer"
-            }
-            PremiumButton {
                 text: window.dark ? "Light" : "Dark"
                 onClicked: window.dark = !window.dark
                 Accessible.name: "Switch theme"
             }
             PremiumButton {
                 text: window.reducedMotion ? "Motion off" : "Motion on"
-                visible: !window.compact
+                visible: !window.mobileLayout
                 onClicked: window.reducedMotion = !window.reducedMotion
                 Accessible.name: "Reduce motion"
             }
@@ -165,11 +162,11 @@ ApplicationWindow {
         Rectangle {
             id: sidebar
             visible: window.sidebarExpanded
-            Layout.preferredWidth: window.compact ? 180 : 220
+            Layout.preferredWidth: window.compact ? 190 : 250
             Layout.minimumWidth: 160
             Layout.fillHeight: true
             radius: 14
-            color: window.surface
+            color: window.dark ? "#D9111D30" : "#EFFFFFFF"
             border.color: window.panelBorder
             ScrollView {
                 id: sidebarScroll
@@ -200,7 +197,7 @@ ApplicationWindow {
                                     contentItem: RowLayout {
                                         spacing: 9
                                         Rectangle { Layout.preferredWidth: 3; Layout.preferredHeight: 19; radius: 2; color: window.activeModule === modelData ? window.accent : "transparent" }
-                                        Label { text: "◇"; color: window.activeModule === modelData ? window.accent : window.textMuted; font.pixelSize: 15 }
+                                        Rectangle { Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 7; color: window.raised; Label { anchors.centerIn: parent; text: modelData.substring(0,1); font.bold: true; color: window.moduleHue(modelData) } }
                                         Label { text: modelData; color: window.textMain; font.weight: window.activeModule === modelData ? Font.DemiBold : Font.Normal; Layout.fillWidth: true; elide: Text.ElideRight }
                                     }
                                     highlighted: window.activeModule === modelData
@@ -226,7 +223,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             radius: 16
-            color: window.surface
+            color: window.dark ? "#D9111D30" : "#EFFFFFFF"
             border.color: window.panelBorder
             ScrollView {
                 id: workspaceScroll
@@ -258,13 +255,16 @@ ApplicationWindow {
                             model: dashboardBridge.scientificKpis
                             delegate: SurfaceCard {
                                 required property var modelData
+                                required property int index
+                                property color cardHue: window.hues[index % window.hues.length]
+                                border.color: cardHue
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 116
                                 Layout.preferredHeight: 112
-                                gradient: Gradient { GradientStop { position: 0; color: window.raised } GradientStop { position: 1; color: window.surface } }
+                                gradient: Gradient { GradientStop { position: 0; color: Qt.tint(window.raised, Qt.rgba(cardHue.r,cardHue.g,cardHue.b,0.22)) } GradientStop { position: 1; color: window.surface } }
                                 ColumnLayout {
                                     anchors.fill: parent; anchors.margins: 12
-                                    Label { text: modelData.name; color: window.accent; font.pixelSize: 12; font.weight: Font.DemiBold }
+                                    Label { text: modelData.name; color: cardHue; font.pixelSize: 12; font.weight: Font.DemiBold }
                                     Label { text: modelData.value; color: window.textMain; font.bold: true; font.pixelSize: 26 }
                                     Label { text: modelData.detail; color: window.textMuted; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
                                 }
@@ -274,10 +274,10 @@ ApplicationWindow {
                     SurfaceCard {
                         visible: window.activeModule === "Overview"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 256
+                        Layout.preferredHeight: 278
                         ColumnLayout {
                             anchors.fill: parent; anchors.margins: 15; spacing: 10
-                            Label { text: "SCIENTIFIC GATES  ·  G01–G07"; color: window.accent; font.bold: true; font.pixelSize: 12 }
+                            Label { text: "SCIENTIFIC GATES  ·  G01–G07"; color: window.purple; font.bold: true; font.pixelSize: 12 }
                             Repeater {
                                 model: dashboardBridge.gates
                                 delegate: RowLayout {
@@ -293,7 +293,7 @@ ApplicationWindow {
                         visible: window.activeModule === "Overview"
                         Layout.fillWidth: true
                         spacing: 8
-                        Label { text: "RESEARCH VISUALIZATIONS"; color: window.accent; font.bold: true; font.pixelSize: 12 }
+                        Label { text: "RESEARCH VISUALIZATIONS"; color: window.positive; font.bold: true; font.pixelSize: 12 }
                         Label { text: "No verified run metrics · visualizations do not invent data."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                         RowLayout {
                             Layout.fillWidth: true
@@ -305,7 +305,7 @@ ApplicationWindow {
                             ScientificDonut {
                                 visible: !window.mobileLayout
                                 Layout.fillWidth: true; Layout.preferredHeight: 184
-                                ink: window.textMain; accent: window.accent; surface: window.surface; borderInk: window.panelBorder
+                                ink: window.textMain; accent: window.purple; surface: window.surface; borderInk: window.panelBorder
                             }
                         }
                         ScientificDataTable {
@@ -352,10 +352,10 @@ ApplicationWindow {
             visible: window.advisorEnabled && !window.compact
             Layout.preferredWidth: 218
             Layout.fillHeight: true
-            radius: 14; color: window.surface; border.color: window.panelBorder
+            radius: 14; color: window.dark ? "#E6111D30" : "#F5FFFFFF"; border.color: window.panelBorder
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 14
-                Label { text: "✧  SMART ADVISOR"; color: window.accent; font.bold: true; font.pixelSize: 12 }
+                Label { text: "✧  SMART ADVISOR"; color: window.purple; font.bold: true; font.pixelSize: 12 }
                 Label { text: "Scientific guidance is unavailable until a verified project and prerequisite gates are connected."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 54; radius: 10; color: window.raised; Label { anchors.centerIn: parent; text: "Awaiting verified project"; color: window.textMuted; font.pixelSize: 11 } }
                 Item { Layout.fillHeight: true }
@@ -365,7 +365,7 @@ ApplicationWindow {
     }
     footer: ToolBar {
         height: 44
-        background: Rectangle { color: window.surface; border.color: window.panelBorder }
+        background: Rectangle { color: window.dark ? "#E6111D30" : "#F5FFFFFF"; border.color: window.panelBorder }
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
             Label { text: "No project loaded  ·  Scientific results: NOT RUN"; Layout.fillWidth: true; elide: Text.ElideRight; color: window.textMuted; font.pixelSize: 11 }
@@ -374,7 +374,6 @@ ApplicationWindow {
         }
     }
     Shortcut { sequence: "Ctrl+1"; onActivated: window.dark = !window.dark }
-    Shortcut { sequence: "Ctrl+2"; onActivated: window.auroraEnabled = !window.auroraEnabled }
     Shortcut { sequence: "Ctrl+M"; onActivated: window.reducedMotion = !window.reducedMotion }
     Shortcut { sequence: "Escape"; onActivated: { if (window.visibility === Window.FullScreen) window.visibility = Window.Windowed } }
 }
