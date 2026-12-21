@@ -12,8 +12,9 @@ def diagnostic_task(token, progress):
 class JobBridge(QObject):
     changed = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, state=None):
         super().__init__(parent)
+        self._state = state
         self._manager = JobManager()
         self._key = ""
         self._snapshot = None
@@ -41,6 +42,12 @@ class JobBridge(QObject):
     def busy(self):
         return self.status in ("QUEUED", "RUNNING")
 
+    def _publish(self):
+        if self._state is not None:
+            self._state.update("job", self.status)
+            self._state.update("run_id", self.runId)
+            self._state.update("progress", str(self.progress))
+
     @Slot()
     def refresh(self):
         if not self._key:
@@ -48,6 +55,7 @@ class JobBridge(QObject):
         snap = self._manager.snapshot(self._key)
         if snap != self._snapshot:
             self._snapshot = snap
+            self._publish()
             self.changed.emit()
         if not self.busy:
             self._timer.stop()
@@ -58,6 +66,7 @@ class JobBridge(QObject):
             return False
         self._key = self._manager.submit(diagnostic_task)
         self._snapshot = self._manager.snapshot(self._key)
+        self._publish()
         self.changed.emit()
         self._timer.start()
         return True

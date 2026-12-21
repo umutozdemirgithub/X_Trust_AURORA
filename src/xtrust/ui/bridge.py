@@ -7,8 +7,9 @@ class ApplicationBridge(QObject):
     modeChanged = Signal()
     rejected = Signal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, state=None):
         super().__init__(parent)
+        self._state = state
         self._controller = NavigationController()
 
     @Property("QVariantList", constant=True)
@@ -39,6 +40,8 @@ class ApplicationBridge(QObject):
             self.rejected.emit("Unknown module")
             return False
         if changed:
+            if self._state is not None:
+                self._state.update('module', self.activeModule)
             self.moduleChanged.emit()
         return True
 
@@ -50,5 +53,7 @@ class ApplicationBridge(QObject):
             self.rejected.emit("Unknown mode")
             return False
         if changed:
+            if self._state is not None:
+                self._state.update('mode', self.mode)
             self.modeChanged.emit()
         return True

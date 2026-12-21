@@ -15,10 +15,12 @@ def main(argv=None) -> int:
     app.setApplicationName("X-TRUST AURORA")
     engine = QQmlApplicationEngine()
     from xtrust.ui.bridge import ApplicationBridge
-    bridge = ApplicationBridge()
+    from xtrust.application.app_state import ApplicationState
+    state = ApplicationState()
+    bridge = ApplicationBridge(parent=engine, state=state)
     engine.rootContext().setContextProperty("appBridge", bridge)
     from xtrust.ui.job_bridge import JobBridge
-    jobs = JobBridge()
+    jobs = JobBridge(parent=engine, state=state)
     engine.rootContext().setContextProperty("jobBridge", jobs)
     engine.load(QUrl.fromLocalFile(str(qml_entry())))
     try:
