@@ -14,6 +14,8 @@ class ResourceTelemetry(QObject):
 
     def __init__(self, parent=None, interval_ms=1500):
         super().__init__(parent)
+        self._cpu_history = []
+        self._ram_history = []
         self._cpu = "N/A"
         self._ram = "N/A"
         self._gpu = "N/A"
@@ -35,6 +37,14 @@ class ResourceTelemetry(QObject):
         self._timer.timeout.connect(self.refresh)
         self._timer.start()
         self.refresh()
+
+    @Property("QVariantList", notify=changed)
+    def cpuHistory(self):
+        return list(self._cpu_history)
+
+    @Property("QVariantList", notify=changed)
+    def ramHistory(self):
+        return list(self._ram_history)
 
     @Property(str, notify=changed)
     def cpu(self):
@@ -62,8 +72,12 @@ class ResourceTelemetry(QObject):
         reason = self._reason
         if self._psutil is not None:
             try:
-                cpu = f"{self._psutil.cpu_percent(None):.0f}% host"
-                ram = f"{self._psutil.virtual_memory().percent:.0f}% host"
+                cpu_value = self._psutil.cpu_percent(None)
+                ram_value = self._psutil.virtual_memory().percent
+                cpu = f"{cpu_value:.0f}% host"
+                ram = f"{ram_value:.0f}% host"
+                self._cpu_history = (self._cpu_history + [cpu_value])[-40:]
+                self._ram_history = (self._ram_history + [ram_value])[-40:]
             except (OSError, ValueError) as exc:
                 reason = type(exc).__name__
         try:
@@ -76,4 +90,4 @@ class ResourceTelemetry(QObject):
         values = (cpu, ram, gpu, disk, reason)
         if values != (self._cpu, self._ram, self._gpu, self._disk, self._reason):
             self._cpu, self._ram, self._gpu, self._disk, self._reason = values
-            self.changed.emit()
+        self.changed.emit()
