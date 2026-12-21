@@ -22,6 +22,9 @@ def main(argv=None) -> int:
     from xtrust.ui.job_bridge import JobBridge
     jobs = JobBridge(parent=engine, state=state)
     engine.rootContext().setContextProperty("jobBridge", jobs)
+    from xtrust.ui.state_monitor import StateMonitor
+    monitor = StateMonitor(state, parent=engine)
+    engine.rootContext().setContextProperty("stateMonitor", monitor)
     engine.load(QUrl.fromLocalFile(str(qml_entry())))
     try:
         if not engine.rootObjects():

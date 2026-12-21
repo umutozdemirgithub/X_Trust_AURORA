@@ -83,12 +83,36 @@ ApplicationWindow {
                         Label { text: "Diagnostic task only — no scientific training"; wrapMode: Text.Wrap; Layout.fillWidth: true }
                         Label { text: jobBridge.status }
                         Label { text: jobBridge.error; visible: text.length > 0; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                        ProgressBar { from: 0; to: 100; value: jobBridge.progress; Layout.fillWidth: true }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 10
+                                radius: 5
+                                color: window.dark ? "#344155" : "#d1d9e4"
+                                Rectangle {
+                                    width: parent.width * jobBridge.progress / 100
+                                    height: parent.height
+                                    radius: 5
+                                    color: window.dark ? "#38bdf8" : "#0369a1"
+                                }
+                            }
+                            Label { text: jobBridge.progress + "%" }
+                        }
                         Label { text: jobBridge.runId; elide: Text.ElideRight; Layout.fillWidth: true }
                         RowLayout {
                             Button { text: "Start diagnostic"; enabled: !jobBridge.busy; onClicked: jobBridge.start() }
                             Button { text: "Cancel"; enabled: jobBridge.busy; onClicked: jobBridge.cancel() }
                         }
+                    }
+                }
+                GroupBox {
+                    title: "Central state / recent events"
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        anchors.fill: parent
+                        Label { text: stateMonitor.summary; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                        Label { text: stateMonitor.history; Layout.fillWidth: true; wrapMode: Text.Wrap }
                     }
                 }
                 Item { Layout.fillHeight: true }

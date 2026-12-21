@@ -44,9 +44,7 @@ class JobBridge(QObject):
 
     def _publish(self):
         if self._state is not None:
-            self._state.update("job", self.status)
-            self._state.update("run_id", self.runId)
-            self._state.update("progress", str(self.progress))
+            self._state.update_job(self.status, self.runId, str(self.progress))
 
     @Slot()
     def refresh(self):

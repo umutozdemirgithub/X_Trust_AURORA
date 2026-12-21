@@ -33,3 +33,7 @@ class EventBus:
             if self._events and cursor < self._events[0].sequence - 1:
                 raise OverflowError("Event history expired; resynchronize")
             return tuple(event for event in self._events if event.sequence > cursor)
+
+    def recent(self):
+        with self._lock:
+            return tuple(self._events)

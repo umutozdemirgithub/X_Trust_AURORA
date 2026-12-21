@@ -19,6 +19,17 @@ class ApplicationState:
             self._values[key] = value
             return True
 
+    def update_job(self, status, run_id, progress):
+        if not all(isinstance(v, str) for v in (status, run_id, progress)):
+            raise ValueError("Invalid job projection")
+        with self._lock:
+            for key, value in (("job", status), ("run_id", run_id), ("progress", progress)):
+                self.update(key, value)
+
+    def monitor(self):
+        with self._lock:
+            return dict(self._values), self._bus.recent()
+
     def snapshot(self):
         with self._lock:
             return dict(self._values)
