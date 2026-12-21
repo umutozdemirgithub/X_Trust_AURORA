@@ -18,14 +18,14 @@ class Theme:
     glow: str
 
 DARK_MIDNIGHT = Theme(
-    background="#0A1020", surface="#121F35", elevated="#1A2B45",
+    background="#080F1E", surface="#111D30", elevated="#1B3049",
     text="#F2F6FD", muted="#B8C9DB", primary="#62DBF4",
-    secondary="#BB9EFF", border="#3F5671", focus="#78E7FF",
+    secondary="#BB9EFF", border="#30465E", focus="#78E7FF",
     success="#7EE6C3", warning="#FFD18B", danger="#FF9CAA", glow="#1B5E8B")
 LIGHT_CRYSTAL = Theme(
-    background="#F3F7FC", surface="#FFFFFF", elevated="#EAF1FA",
+    background="#EDF3FA", surface="#FFFFFF", elevated="#E5EEF9",
     text="#14263E", muted="#455D76", primary="#076E95",
-    secondary="#6948AA", border="#B3C5D8", focus="#006A95",
+    secondary="#6948AA", border="#C5D5E5", focus="#006A95",
     success="#147A5A", warning="#8A5700", danger="#AD2E47", glow="#D8EDFC")
 SPACING = (4, 8, 12, 16, 24, 32, 48)
 TYPOGRAPHY = {"caption": 12, "body": 14, "subtitle": 17, "heading": 25, "display": 32}

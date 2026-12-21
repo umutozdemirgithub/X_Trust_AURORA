@@ -28,11 +28,11 @@ Rectangle {
             Layout.fillWidth: true
             Label { text: plot.caption; color: plot.ink; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
             Button {
-                text: "−"; enabled: plot.verified && plot.zoom > 1; Accessible.name: "Zoom out"
+                text: "−"; implicitWidth: 34; implicitHeight: 30; enabled: plot.verified && plot.zoom > 1; Accessible.name: "Zoom out"
                 onClicked: plot.zoom = Math.max(1, plot.zoom / 1.2)
             }
             Button {
-                text: "+"; enabled: plot.verified && plot.zoom < 4; Accessible.name: "Zoom in"
+                text: "+"; implicitWidth: 34; implicitHeight: 30; enabled: plot.verified && plot.zoom < 4; Accessible.name: "Zoom in"
                 onClicked: plot.zoom = Math.min(4, plot.zoom * 1.2)
             }
         }

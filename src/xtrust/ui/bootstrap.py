@@ -16,6 +16,7 @@ def main(argv=None) -> int:
     from PySide6.QtQuickControls2 import QQuickStyle
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication(list(sys.argv if argv is None else argv))
+    app.setOrganizationName("X-TRUST")
     app.setApplicationName("X-TRUST AURORA")
     engine = QQmlApplicationEngine()
     from xtrust.ui.bridge import ApplicationBridge

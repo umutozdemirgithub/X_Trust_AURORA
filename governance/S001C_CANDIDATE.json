@@ -1,5 +1,5 @@
 {
-  "stage": "S001-C COMPLETE — AURORA Ultra HD Design",
+  "stage": "S001-C COMPLETE \u2014 AURORA Ultra HD Design",
   "status": "CANDIDATE_NOT_ACCEPTED",
   "base_branch": "s001c-aurora-design",
   "base_commit": "69f17c7888508e0c53407d502529f5b6f0f9ae83",
@@ -8,7 +8,7 @@
   "s001b_status": "CLOSED_CONDITIONAL",
   "preserve_s001b_regression_minimum": 139,
   "previous_s001b_physical": "14/14 USER_REPORTED_PASS",
-  "candidate_source_tests": "24/24 PASS on separate static suite, real Qt unavailable",
+  "candidate_source_tests": "146 PASS / 5 SKIP in non-Qt subset; full Windows pending",
   "candidate_qml_load": "NOT_RUN_IN_CANDIDATE_ENVIRONMENT",
   "candidate_windows_exe": "NOT_BUILT_IN_CANDIDATE_ENVIRONMENT",
   "candidate_physical_acceptance": "PENDING",
@@ -16,9 +16,26 @@
   "ui_physical_p95": "PENDING",
   "user_final_approval": false,
   "open_risks": {
-    "S001-C": ["DPI/resolution matrix", "UI physical click-to-paint p95 <=150ms", "Scientific chart/table provenance and PNG/SVG/PDF export qualification", "Visual design quality rating >=9.8 not measured"],
-    "S001-E/F": ["R02 OS-level isolation before scientific data access", "Cancellation latency", "Cold-cache startup", "Independent second-PC recovery", "Drive independent downloaded-byte verification", "EXE binary archive verification"],
-    "S002-S006": ["R04 scientific engine validations"]
+    "S001-C": [
+      "DPI/resolution matrix",
+      "UI physical click-to-paint p95 <=150ms",
+      "Scientific chart/table provenance and PNG/SVG/PDF export qualification",
+      "Visual design quality rating >=9.8 not measured"
+    ],
+    "S001-E/F": [
+      "R02 OS-level isolation before scientific data access",
+      "Cancellation latency",
+      "Cold-cache startup",
+      "Independent second-PC recovery",
+      "Drive independent downloaded-byte verification",
+      "EXE binary archive verification"
+    ],
+    "S002-S006": [
+      "R04 scientific engine validations"
+    ]
   },
-  "assertion": "A candidate is not a validated, released, or accepted product."
+  "assertion": "A candidate is not a validated, released, or accepted product.",
+  "hotfix": "HF02",
+  "hf01_windows_regression": "161/161 reported in evidence",
+  "hf02_windows_regression": "PENDING"
 }
