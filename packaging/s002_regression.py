@@ -19,4 +19,4 @@ suite = unittest.defaultTestLoader.discover(str(root/'tests'/'unit'), pattern='t
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 counts = dict(total=result.testsRun, failures=len(result.failures), errors=len(result.errors), skipped=len(result.skipped), expected_failures=len(result.expectedFailures), unexpected_successes=len(result.unexpectedSuccesses))
 Path(sys.argv[1]).write_text(json.dumps(counts, indent=2), encoding='utf-8')
-sys.exit(0 if result.wasSuccessful() and not result.skipped and not result.expectedFailures and result.testsRun == 191 else 1)
+sys.exit(0 if result.wasSuccessful() and not result.skipped and not result.expectedFailures and result.testsRun == 199 else 1)

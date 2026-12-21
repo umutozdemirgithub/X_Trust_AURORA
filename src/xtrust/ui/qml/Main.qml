@@ -410,6 +410,17 @@ ApplicationWindow {
                                     }
                                 }
                             }
+                            ColumnLayout {
+                                visible: window.activeModule === "Data Analysis" && syntheticDemo.checked
+                                Layout.fillWidth: true
+                                ProjectCombo { id: advancedMethod; Layout.fillWidth: true; model: ["Dunn", "Power", "Mutual information", "Trend"] }
+                                property var resultData: ({})
+                                id: advancedDemo
+                                onVisibleChanged: resultData = ({})
+                                PremiumButton { text: "Run synthetic advanced analysis"; onClicked: advancedDemo.resultData = scientificBridge.advancedPreview(advancedMethod.currentText) }
+                                Label { text: advancedDemo.resultData.result || ""; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { text: advancedDemo.resultData.note || ""; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            }
                             ScientificPlot {
                                 property var demoData: syntheticDemo.checked ? scientificBridge.preview(scientificView.currentText) : ({})
                                 points: demoData.points || []

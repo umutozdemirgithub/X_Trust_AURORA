@@ -21,3 +21,11 @@ class ScientificBridge(QObject):
     @Slot(result='QVariantMap')
     def overview(self):
         return overview_preview()
+
+    @Slot(str, result='QVariantMap')
+    def advancedPreview(self, method):
+        from xtrust.domain.consolidated_science import synthetic_preview
+        try:
+            return synthetic_preview(method)
+        except (ValueError, ImportError) as exc:
+            return {'result': 'Unavailable', 'note': str(exc)}

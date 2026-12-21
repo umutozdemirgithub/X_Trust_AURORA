@@ -2,12 +2,12 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss_fff'
-$evidence = Join-Path $env:TEMP "X_TRUST_HF06_$stamp"
+$evidence = Join-Path $env:TEMP "X_TRUST_HF07_$stamp"
 New-Item -ItemType Directory -Path $evidence | Out-Null
 $venv = Join-Path $evidence 'venv'
 $logs = Join-Path $evidence 'logs'
 New-Item -ItemType Directory -Path $logs | Out-Null
-$zip = Join-Path $env:USERPROFILE "Downloads\X_TRUST_S002_V22_HF06_EVIDENCE_$stamp.zip"
+$zip = Join-Path $env:USERPROFILE "Downloads\X_TRUST_S002_V22_HF07_EVIDENCE_$stamp.zip"
 $rc = 1
 $stage = 'preflight'
 Push-Location $root
