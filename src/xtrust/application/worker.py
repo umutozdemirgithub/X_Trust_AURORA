@@ -1,0 +1,50 @@
+"""Fixed-operation subprocess boundary; not an OS security sandbox."""
+import multiprocessing as mp
+import time
+
+def _diagnostic(sender):
+    try:
+        for step in range(1, 101):
+            time.sleep(0.05)
+            sender.send(step)
+    finally:
+        sender.close()
+
+def diagnostic_task(token, progress):
+    ctx = mp.get_context("spawn")
+    receiver, sender = ctx.Pipe(duplex=False)
+    process = ctx.Process(target=_diagnostic, args=(sender,), daemon=True)
+    started = False
+    last = 0
+    try:
+        process.start()
+        started = True
+        sender.close()
+        deadline = time.monotonic() + 20
+        while last < 100:
+            if token.wait(0.02):
+                return
+            if time.monotonic() > deadline:
+                raise TimeoutError("Diagnostic worker timeout")
+            if receiver.poll(0.05):
+                value = receiver.recv()
+                if type(value) is not int or value != last + 1:
+                    raise RuntimeError("Invalid worker progress")
+                last = value
+                progress(value)
+            elif not process.is_alive():
+                raise RuntimeError("Worker exited prematurely")
+        process.join(2)
+        if process.exitcode != 0:
+            raise RuntimeError("Worker did not exit cleanly")
+    finally:
+        sender.close()
+        receiver.close()
+        if started:
+            if process.is_alive():
+                process.terminate()
+                process.join(2)
+            if process.is_alive():
+                process.kill()
+                process.join()
+            process.close()

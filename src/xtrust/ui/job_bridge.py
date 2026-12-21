@@ -3,11 +3,7 @@ from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer
 from xtrust.application.jobs import JobManager
 from xtrust.domain.state import JobState
 
-def diagnostic_task(token, progress):
-    for step in range(1, 101):
-        if token.wait(0.05):
-            return
-        progress(step)
+from xtrust.application.worker import diagnostic_task
 
 class JobBridge(QObject):
     changed = Signal()

@@ -1,0 +1,2 @@
+# Diagnostic process boundary
+Only a fixed diagnostic operation is spawned. No arbitrary commands, dataset paths or scientific payloads are accepted. Spawn, timeout, cancellation and cleanup are implemented. This is not an OS sandbox: same-user filesystem access remains possible. R02 remains OPEN until a separately verified access-control boundary exists. Packaging pin is provisional; Windows clean install and build are NOT RUN.

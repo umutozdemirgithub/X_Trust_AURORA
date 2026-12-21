@@ -55,7 +55,7 @@ ApplicationWindow {
                                 text: modelData
                                 Layout.fillWidth: true
                                 checkable: true
-                                nextCheckState: function() { return true }
+                                nextCheckState: function() { return window.activeModule === modelData }
                                 checked: window.activeModule === modelData
                                 onClicked: appBridge.navigate(modelData)
                                 Accessible.name: modelData
