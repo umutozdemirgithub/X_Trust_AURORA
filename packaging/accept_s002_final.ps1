@@ -15,6 +15,13 @@ try {
     $tree=(& git rev-parse 'HEAD^{tree}').Trim()
     if ($LASTEXITCODE -ne 0) { throw 'Tree unavailable' }
     if (& git status --porcelain) { throw 'Checkout is not clean' }
+    $stage='host_acl_selftest'
+    . (Join-Path $PSScriptRoot 's002_private_acl.ps1')
+    Assert-XTrustPrivateEntry -Path (Split-Path -Parent $root) -ProtectedRoot
+    Assert-XTrustPrivateEntry -Path $root
+    $aclTest=@(& (Join-Path $PSScriptRoot 'test_s002_private_acl.ps1'))
+    $aclTest | Set-Content -LiteralPath (Join-Path $Evidence 'HOST_ACL_SELFTEST.txt') -Encoding UTF8
+    $aclTest | ForEach-Object { Write-Host $_ }
     $stage='dependencies'
     & py.exe -3.11 -m venv $venv
     if ($LASTEXITCODE -ne 0) { throw 'Python 3.11 unavailable' }
@@ -35,9 +42,9 @@ try {
     $code=$LASTEXITCODE
     $ErrorActionPreference=$old
     $counts=Get-Content -Raw -LiteralPath (Join-Path $Evidence 'S002_COUNTS.json') | ConvertFrom-Json
-    if ($code -ne 0 -or $counts.total -lt 358 -or $counts.skipped -ne 0 -or $counts.failures -ne 0 -or $counts.errors -ne 0) { throw 'Focused regression not clean; no qualification' }
+    if ($code -ne 0 -or $counts.total -lt 361 -or $counts.skipped -ne 0 -or $counts.failures -ne 0 -or $counts.errors -ne 0) { throw 'Focused regression not clean; no qualification' }
     $stage='native_regression_build_smoke'
-    & (Join-Path $PSScriptRoot 'qualify_windows.ps1') -Python $python -Evidence $Evidence -MinimumTests 625
+    & (Join-Path $PSScriptRoot 'qualify_windows.ps1') -Python $python -Evidence $Evidence -MinimumTests 628
     if ($LASTEXITCODE -ne 0) { throw 'Native qualification failed' }
     $stage='sandbox_preflight'
     & (Join-Path $PSScriptRoot 'probe_s002_sandbox.ps1') -Evidence (Join-Path $Evidence 'sandbox_preflight')

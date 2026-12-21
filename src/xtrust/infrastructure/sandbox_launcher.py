@@ -26,7 +26,9 @@ def _bounded_read(path: Path, limit: int) -> bytes:
                 or getattr(opened, 'st_file_attributes', 0) & 0x400
                 or not os.path.samestat(before, opened) or opened.st_size > limit):
             raise ValueError('Unsafe opened file')
-        payload = stream.read(limit + 1)
+        # Read only the verified handle size plus one byte for growth detection.
+        # A large caller budget must not allocate that amount for every small file.
+        payload = stream.read(opened.st_size + 1)
         after = os.fstat(stream.fileno())
         if (len(payload) > limit or len(payload) != opened.st_size
                 or after.st_size != opened.st_size or after.st_mtime_ns != opened.st_mtime_ns
