@@ -32,7 +32,7 @@ from xtrust.domain.workbench_catalog import SEALED_HUB_VIEWS, HUB
 STAGING_ACTIONS = frozenset({"import_object", "import_sqlite", "import_jsonl",
     "constraints", "compare", "reference_move", "downstream", "split",
     "split_group", "split_time", "privacy", "mask", "card", "search_attached",
-    "image_import", "image_verify"})
+    "image_import", "image_verify", "proxy_association"})
 
 SEALED_LOCAL_ROUTES = frozenset({
     *SEALED_HUB_VIEWS.items(),
