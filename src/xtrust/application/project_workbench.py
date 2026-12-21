@@ -100,10 +100,10 @@ class _ProjectWorkbenchCore:
         return {'vault':key,**verified}
 
     def _import_sealed_csv(self,path,sha256,roles,kinds,method,validation_public_pem,test_public_pem,
-                           delimiter=',',**split_options):
+                           delimiter=',',sheet='Sheet1',**split_options):
         """Internal one-way ingestion; no full snapshot, row IDs or private keys persisted."""
         from xtrust.infrastructure.sandbox_launcher import _bounded_read
-        from xtrust.domain.csv_contract import decode_csv
+        from .guided_import import decode_selected
         from xtrust.domain.schema import convert_schema
         from xtrust.domain.dataset import Dataset
         from xtrust.domain.dataset_contract import bind_contract
@@ -112,7 +112,7 @@ class _ProjectWorkbenchCore:
         if not valid_hash(sha256):raise ValueError('Expected source digest required')
         raw=_bounded_read(Path(path),4_000_000)
         if digest(raw)!=sha256:raise ValueError('CSV source digest mismatch')
-        initial=decode_csv(raw,delimiter=delimiter)
+        initial=decode_selected(raw,path,delimiter,sheet)
         typed=convert_schema(Dataset(initial.columns,initial.rows,tuple(Role(r) for r in roles)),tuple(Kind(k) for k in kinds))
         kinds=tuple(Kind(k) for k in kinds)
         c=bind_contract(typed,kinds)

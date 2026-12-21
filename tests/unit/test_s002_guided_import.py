@@ -53,3 +53,17 @@ def test_train_preview_excludes_holdout_and_sensitive():
     assert [int(row[0]) for row in result['rows']] == list(plan.train[:20])
     with pytest.raises(ValueError):
         train_preview(raw+b' ',sha)
+
+
+def test_xlsx_selection(tmp_path):
+    from openpyxl import Workbook
+    import pytest
+    p = tmp_path / 'data.xlsx'
+    book = Workbook(); ws = book.active; ws.title = 'Measurements'
+    ws.append(['x','y']); ws.append([1,True]); ws.append([2,None]); book.save(p)
+    info = inspect_csv(p, sheet='Measurements')
+    assert info['kinds'] == ['integer','boolean']
+    assert info['column_missing'] == [0,1]
+    with pytest.raises(ValueError): inspect_csv(p, sheet='unknown')
+    ws['A2'] = '=1+1'; book.save(p)
+    with pytest.raises(ValueError): inspect_csv(p, sheet='Measurements')

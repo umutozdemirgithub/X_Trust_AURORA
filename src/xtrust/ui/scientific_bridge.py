@@ -23,18 +23,18 @@ class ScientificBridge(QObject):
         self.workbench.trusted_local = enabled is True
         self.profileChanged.emit()
 
-    @Slot(QUrl, str, result='QVariantMap')
-    def inspectCsv(self, url, delimiter):
+    @Slot(QUrl, str, str, result='QVariantMap')
+    def inspectCsv(self, url, delimiter, sheet):
         if not self.trustedLocal or not url.isLocalFile():
             return {'status': 'BLOCKED'}
         try:
             from xtrust.application.guided_import import inspect_csv
-            return {'status': 'READY', **inspect_csv(url.toLocalFile(), delimiter)}
-        except (ValueError, OSError, UnicodeError):
-            return {'status': 'REJECTED', 'message': 'Invalid CSV or file exceeds supported limits.'}
+            return {'status': 'READY', **inspect_csv(url.toLocalFile(), delimiter, sheet)}
+        except (ValueError, OSError, UnicodeError, RuntimeError):
+            return {'status': 'REJECTED', 'message': 'Invalid dataset, worksheet or unavailable backend.'}
 
-    @Slot(QUrl, str, str, str, QUrl, QUrl, str, str, int, int, int, result='QVariantMap')
-    def guidedImport(self, url, sha, roles, kinds, validation, test, delimiter, method, validation_pct, test_pct, seed):
+    @Slot(QUrl, str, str, str, QUrl, QUrl, str, str, str, int, int, int, result='QVariantMap')
+    def guidedImport(self, url, sha, roles, kinds, validation, test, delimiter, sheet, method, validation_pct, test_pct, seed):
         if not self.trustedLocal or not all(u.isLocalFile() for u in (url, validation, test)):
             return {'status': 'BLOCKED'}
         if not self.project_bridge.loaded:
@@ -43,10 +43,10 @@ class ScientificBridge(QObject):
             import json
             from xtrust.application.guided_import import import_parameters
             args = import_parameters(url.toLocalFile(), sha, json.loads(roles), json.loads(kinds),
-                                     validation.toLocalFile(), test.toLocalFile(), delimiter, method=method, validation=validation_pct/100, test=test_pct/100, seed=seed)
+                                     validation.toLocalFile(), test.toLocalFile(), delimiter, method=method, validation=validation_pct/100, test=test_pct/100, seed=seed, sheet=sheet)
             return self.workbenchExecute('Local & File Upload', 'import_sealed_csv', json.dumps(args))
-        except (ValueError, OSError, UnicodeError):
-            return {'status': 'REJECTED', 'message': 'Check CSV configuration and public key files.'}
+        except (ValueError, OSError, UnicodeError, RuntimeError):
+            return {'status': 'REJECTED', 'message': 'Check dataset configuration and public key files.'}
 
     @Slot(str, result='QVariantMap')
     def trainPreview(self, vault):

@@ -115,7 +115,7 @@ def actions(tab):
             routes.append({'action':'sealed_cv_advice','required':['artifact'],'optional':[],'note':'Descriptive matched-fold comparisons; no champion or approval.'})
         if tab=='Local & File Upload':
             routes.append({'action':'import_sealed_csv','required':['path','sha256','roles','kinds','method','validation_public_pem','test_public_pem'],
-                           'optional':['delimiter','validation','test','seed'],'note':'Internal sealed ingestion: no plaintext full snapshot persisted; independent custodian public keys required.'})
+                           'optional':['delimiter','validation','test','seed','sheet'],'note':'Internal sealed ingestion: no plaintext full snapshot persisted; independent custodian public keys required.'})
         if tab=='Ingestion & Validation Queue':
             routes.append({'action':'queue_sealed','required':['vault'],'optional':['method','columns','options'],'note':'Compute on stored train capsule only.'})
             routes.extend([

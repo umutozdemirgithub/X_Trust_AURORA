@@ -6,15 +6,35 @@ from xtrust.domain.schema import suggest_schema
 from xtrust.domain.artifacts import digest
 
 
-def inspect_csv(path, delimiter=','):
+def decode_selected(raw, path, delimiter=',', sheet='Sheet1'):
+    from xtrust.domain.dataset import Dataset
+    suffix = Path(path).suffix.lower()
+    if suffix == '.csv':
+        return decode_csv(raw, delimiter=delimiter)
+    if suffix == '.xlsx':
+        from xtrust.infrastructure.xlsx_contract import decode_xlsx
+        data = decode_xlsx(raw, sheet=sheet)
+    elif suffix == '.parquet':
+        from xtrust.infrastructure.parquet_contract import decode_parquet
+        data = decode_parquet(raw)
+    else:
+        raise ValueError('Unsupported dataset format')
+    def text(v):
+        if v is None or v == '': return None
+        if type(v) is bool: return str(v).lower()
+        return str(v)
+    return Dataset(data.columns, tuple(tuple(text(v) for v in row) for row in data.rows), data.roles)
+
+
+def inspect_csv(path, delimiter=',', sheet='Sheet1'):
     raw = _bounded_read(Path(path), 4_000_000)
-    data = decode_csv(raw, delimiter=delimiter)
+    data = decode_selected(raw, path, delimiter, sheet)
     return {'columns': list(data.columns), 'kinds': [k.value for k in suggest_schema(data)],
             'column_missing': [sum(row[i] is None for row in data.rows) for i in range(len(data.columns))],
             'rows': len(data.rows), 'missing': sum(v is None for row in data.rows for v in row), 'sha256': digest(raw)}
 
 
-def import_parameters(path, sha256, roles, kinds, validation_key, test_key, delimiter=',', *, method='random', validation=.2, test=.2, seed=42):
+def import_parameters(path, sha256, roles, kinds, validation_key, test_key, delimiter=',', *, method='random', validation=.2, test=.2, seed=42, sheet='Sheet1'):
     if method not in ('random', 'stratified', 'group', 'temporal'):
         raise ValueError('Unsupported split method')
     if not (0 < validation < 1 and 0 < test < 1 and validation + test < 1):
@@ -22,7 +42,7 @@ def import_parameters(path, sha256, roles, kinds, validation_key, test_key, deli
     if roles.count('target') != 1 or 'feature' not in roles:
         raise ValueError('Select one target and at least one feature')
     return {'path': path, 'sha256': sha256, 'roles': roles, 'kinds': kinds,
-            'method': method, 'validation': validation, 'test': test, 'seed': seed, 'delimiter': delimiter,
+            'method': method, 'validation': validation, 'test': test, 'seed': seed, 'delimiter': delimiter, 'sheet': sheet,
             'validation_public_pem': _bounded_read(Path(validation_key), 16384).decode('ascii'),
             'test_public_pem': _bounded_read(Path(test_key), 16384).decode('ascii')}
 

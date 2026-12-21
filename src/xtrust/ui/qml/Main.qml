@@ -352,13 +352,13 @@ ApplicationWindow {
                                     Layout.fillWidth: true; Layout.preferredHeight: 56
                                     enabled: scientificBridge.trustedLocal && projectBridge.loaded
                                     onDropped: function(drop) {
-                                        if (drop.hasUrls && drop.urls.length === 1) { guided.csvUrl = drop.urls[0]; guided.info = scientificBridge.inspectCsv(guided.csvUrl, delimiter.currentText); guided.outcome = ({}) }
+                                        if (drop.hasUrls && drop.urls.length === 1) { guided.csvUrl = drop.urls[0]; guided.info = scientificBridge.inspectCsv(guided.csvUrl, delimiter.currentText, sheetName.text); guided.outcome = ({}) }
                                     }
                                     Rectangle { anchors.fill: parent; radius: 8; color: parent.containsDrag ? window.accent : "transparent"; border.color: window.accent
-                                        Label { anchors.centerIn: parent; text: "Drop one trusted CSV file here"; color: window.textMain }
+                                        Label { anchors.centerIn: parent; text: "Drop one trusted CSV, XLSX or Parquet file here"; color: window.textMain }
                                     }
                                 }
-                                FileDialog { id: csvDialog; nameFilters: ["CSV files (*.csv)"]; onAccepted: { guided.csvUrl = selectedFile; guided.info = scientificBridge.inspectCsv(selectedFile, delimiter.currentText); guided.outcome = ({}) } }
+                                FileDialog { id: csvDialog; nameFilters: ["Datasets (*.csv *.xlsx *.parquet)"]; onAccepted: { guided.csvUrl = selectedFile; guided.info = scientificBridge.inspectCsv(selectedFile, delimiter.currentText, sheetName.text); guided.outcome = ({}) } }
                                 FileDialog { id: validationDialog; nameFilters: ["Public PEM keys (*.pem)"]; onAccepted: guided.validationUrl = selectedFile }
                                 FileDialog { id: testDialog; nameFilters: ["Public PEM keys (*.pem)"]; onAccepted: guided.testUrl = selectedFile }
                                 RowLayout {
@@ -367,9 +367,10 @@ ApplicationWindow {
                                     Label { text: projectBridge.loaded ? "Project: " + projectBridge.name : ""; color: window.textMain }
                                 }
                                 RowLayout {
-                                    PremiumButton { text: "Browse CSV files"; enabled: scientificBridge.trustedLocal && projectBridge.loaded; onClicked: csvDialog.open() }
-                                    ProjectCombo { id: delimiter; model: [",", ";", "\t"]; onActivated: if (guided.csvUrl.toString()) guided.info = scientificBridge.inspectCsv(guided.csvUrl, currentText) }
-                                    Label { text: guided.info.status || "Select a trusted CSV"; color: window.textMuted }
+                                    PremiumButton { text: "Browse dataset"; enabled: scientificBridge.trustedLocal && projectBridge.loaded; onClicked: csvDialog.open() }
+                                    ProjectCombo { id: delimiter; model: [",", ";", "\t"]; onActivated: if (guided.csvUrl.toString()) guided.info = scientificBridge.inspectCsv(guided.csvUrl, currentText, sheetName.text) }
+                                    TextField { id: sheetName; text: "Sheet1"; placeholderText: "XLSX worksheet"; onEditingFinished: if (guided.csvUrl.toString()) guided.info = scientificBridge.inspectCsv(guided.csvUrl, delimiter.currentText, text) }
+                                    Label { text: guided.info.status || "Select a trusted dataset"; color: window.textMuted }
                                 }
                                 Label { text: guided.info.status === "READY" ? guided.info.rows + " rows · " + guided.info.columns.length + " columns · " + guided.info.missing + " missing cells — confirm roles and types" : (guided.info.message || ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Repeater {
@@ -410,7 +411,7 @@ ApplicationWindow {
                                     onClicked: {
                                         var roles = [], kinds = [], features = []
                                         for (var i=0; i<schemaRows.count; i++) { var item=schemaRows.itemAt(i); roles.push(item.roleValue); kinds.push(item.kindValue); if(item.roleValue === "feature") features.push(guided.info.columns[i]) }
-                                        guided.outcome = scientificBridge.guidedImport(guided.csvUrl, guided.info.sha256, JSON.stringify(roles), JSON.stringify(kinds), guided.validationUrl, guided.testUrl, delimiter.currentText, splitMethod.currentText, validationPct.value, testPct.value, splitSeed.value)
+                                        guided.outcome = scientificBridge.guidedImport(guided.csvUrl, guided.info.sha256, JSON.stringify(roles), JSON.stringify(kinds), guided.validationUrl, guided.testUrl, delimiter.currentText, sheetName.text, splitMethod.currentText, validationPct.value, testPct.value, splitSeed.value)
                                         if (guided.outcome.status === "COMPLETED") { window.activeVault = guided.outcome.result.vault; window.activeColumns = features }
                                     }
                                 }
