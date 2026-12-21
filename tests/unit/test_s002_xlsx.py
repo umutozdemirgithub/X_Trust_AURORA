@@ -26,3 +26,18 @@ class XLSXTests(unittest.TestCase):
         with self.assertRaises(ValueError): decode_xlsx(b'bad',sheet='Data')
     def test_missing(self):
         self.assertEqual(decode_xlsx(self.make([['a','b'],[1,None]]),sheet='Data').rows,((1,None),))
+    def test_formula_header(self):
+        with self.assertRaises(ValueError): decode_xlsx(self.make([['=1+1'],[2]]),sheet='Data')
+    def test_external_hyperlink(self):
+        b=Workbook(); w=b.active; w.title='Data'; w['A1']='x'; w['A2']='link'; w['A2'].hyperlink='https://example.com'; s=io.BytesIO(); b.save(s); b.close()
+        with self.assertRaises(ValueError): decode_xlsx(s.getvalue(),sheet='Data')
+    def test_hidden_far_coordinate(self):
+        import zipfile
+        source=self.make([['x'],[2]])
+        out=io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(source)) as a, zipfile.ZipFile(out,'w') as b:
+            for n in a.namelist():
+                raw=a.read(n)
+                if n=='xl/worksheets/sheet1.xml': raw=raw.replace(b'r="A2"',b'r="XFD2"')
+                b.writestr(n,raw)
+        with self.assertRaises(ValueError): decode_xlsx(out.getvalue(),sheet='Data')
