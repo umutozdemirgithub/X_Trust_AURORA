@@ -1,0 +1,21 @@
+{
+  "stage": "S001-A HF02",
+  "status": "CONDITIONALLY_ACCEPTED",
+  "approval_date": "2026-12-21",
+  "source_commit": "f4b5968d3e76141b355577137d3bddbf86a6762b",
+  "tree": "77c4a34284b8ac4777c34bc6bfabcf206119aafa",
+  "windows_tests": 88,
+  "linux_tests": 88,
+  "risks": {
+    "R01": "CLOSED",
+    "R02": "OPEN: S001-B07",
+    "R03": "CLOSED",
+    "R04": "LOCKED: scientific engines"
+  },
+  "pending": [
+    "second physical Windows PC restore",
+    "remaining evidence checksum verification"
+  ],
+  "source_backup_drive_id": "1MWfpukQclHD-cIi_VEsx0Fo4i-RwbWhN",
+  "source_backup_sha256": "638efb497022b59d44499bc4bda7cdcbbf686478fb7291f13d82c455cf8717dc"
+}
