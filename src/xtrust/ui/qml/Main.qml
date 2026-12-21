@@ -361,7 +361,7 @@ ApplicationWindow {
                                     ProjectCombo { id: delimiter; model: [",", ";", "\t"]; onActivated: if (guided.csvUrl.toString()) guided.info = scientificBridge.inspectCsv(guided.csvUrl, currentText) }
                                     Label { text: guided.info.status || "Select a trusted CSV"; color: window.textMuted }
                                 }
-                                Label { text: guided.info.status === "READY" ? guided.info.rows + " rows · " + guided.info.columns.length + " columns — confirm roles and types" : (guided.info.message || ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { text: guided.info.status === "READY" ? guided.info.rows + " rows · " + guided.info.columns.length + " columns · " + guided.info.missing + " missing cells — confirm roles and types" : (guided.info.message || ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Repeater {
                                     id: schemaRows
                                     model: guided.info.columns || []
@@ -382,14 +382,24 @@ ApplicationWindow {
                                     PremiumButton { text: "Test public key"; enabled: scientificBridge.trustedLocal; onClicked: testDialog.open() }
                                     Label { text: guided.testUrl.toString() ? "Selected" : "Required"; color: window.textMuted }
                                 }
-                                Label { text: "Random split: 60% train / 20% validation / 20% test. Use independent custodian public keys. No private keys here."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                RowLayout {
+                                    Label { text: "Split method"; color: window.textMain }
+                                    ProjectCombo { id: splitMethod; model: ["random", "stratified", "group", "temporal"] }
+                                    Label { text: "Validation %"; color: window.textMain }
+                                    SpinBox { id: validationPct; from: 1; to: 90; value: 20; editable: true }
+                                    Label { text: "Test %"; color: window.textMain }
+                                    SpinBox { id: testPct; from: 1; to: 90; value: 20; editable: true }
+                                    Label { text: "Seed"; color: window.textMain }
+                                    SpinBox { id: splitSeed; from: 0; to: 2147483647; value: 42; editable: true }
+                                }
+                                Label { text: "Train: " + (100-validationPct.value-testPct.value) + "%. Use independent custodian public keys. Temporal requires sorted numeric timestamps. No private keys here."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                 PremiumButton {
                                     text: "Import & seal dataset"
-                                    enabled: scientificBridge.trustedLocal && projectBridge.loaded && guided.info.status === "READY" && guided.validationUrl.toString() !== "" && guided.testUrl.toString() !== ""
+                                    enabled: scientificBridge.trustedLocal && projectBridge.loaded && guided.info.status === "READY" && guided.validationUrl.toString() !== "" && guided.testUrl.toString() !== "" && validationPct.value + testPct.value < 100
                                     onClicked: {
                                         var roles = [], kinds = [], features = []
                                         for (var i=0; i<schemaRows.count; i++) { var item=schemaRows.itemAt(i); roles.push(item.roleValue); kinds.push(item.kindValue); if(item.roleValue === "feature") features.push(guided.info.columns[i]) }
-                                        guided.outcome = scientificBridge.guidedImport(guided.csvUrl, guided.info.sha256, JSON.stringify(roles), JSON.stringify(kinds), guided.validationUrl, guided.testUrl, delimiter.currentText)
+                                        guided.outcome = scientificBridge.guidedImport(guided.csvUrl, guided.info.sha256, JSON.stringify(roles), JSON.stringify(kinds), guided.validationUrl, guided.testUrl, delimiter.currentText, splitMethod.currentText, validationPct.value, testPct.value, splitSeed.value)
                                         if (guided.outcome.status === "COMPLETED") { window.activeVault = guided.outcome.result.vault; window.activeColumns = features }
                                     }
                                 }
