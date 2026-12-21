@@ -50,6 +50,9 @@ class JobManager:
     def audit_snapshot(self):
         return self._audit.snapshot()
 
+    def export_audit(self, destination):
+        return self._audit.export_snapshot(destination)
+
     def snapshot(self, key):
         with self._lock:
             return self._jobs[key][0]
