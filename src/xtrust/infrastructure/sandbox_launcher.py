@@ -33,7 +33,11 @@ def verify_stage(root: Path) -> str:
     if len(raw) > 4096 or not 0 < len(payload) <= 65536:
         raise ValueError('Staging size exceeded')
     digest = hashlib.sha256(payload).hexdigest()
-    if json.loads(raw) != {'schema': 1, 'purpose': 'SYNTHETIC_ONLY', 'bytes': len(payload), 'sha256': digest}:
+    from xtrust.infrastructure.isolation_evidence import _unique
+    manifest_data = json.loads(raw, object_pairs_hook=_unique)
+    if (type(manifest_data) is not dict or type(manifest_data.get('schema')) is not int
+            or type(manifest_data.get('bytes')) is not int
+            or manifest_data != {'schema': 1, 'purpose': 'SYNTHETIC_ONLY', 'bytes': len(payload), 'sha256': digest}):
         raise ValueError('Staging integrity mismatch')
     return digest
 
@@ -43,3 +47,25 @@ def prepare_windows_config(root: Path) -> bytes:
     verify_stage(root)
     root = Path(root).absolute()
     return build_config(str(root / 'input'), str(root / 'output'))
+
+
+def collect_evidence(root: Path, expected_digest: str):
+    """Read only a bounded regular evidence file; never grant access.
+
+    Caller must independently establish sandbox termination and host ACLs.
+    Path checks do not eliminate concurrent replacement races.
+    """
+    from xtrust.infrastructure.isolation_evidence import decode_evidence
+    root = Path(root).absolute()
+    output = root / 'output'
+    for path in (output, root, *root.parents):
+        _plain(path, True)
+    if {p.name for p in output.iterdir()} != {'evidence.json'}:
+        raise ValueError('Unexpected evidence output')
+    path = output / 'evidence.json'
+    _plain(path, False)
+    if path.lstat().st_nlink != 1:
+        raise ValueError('Unexpected hard link')
+    with path.open('rb') as stream:
+        payload = stream.read(8193)
+    return decode_evidence(payload, expected_digest)
