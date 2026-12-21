@@ -1,6 +1,7 @@
 """Fixed-operation subprocess boundary; not an OS security sandbox."""
 import multiprocessing as mp
 import time
+from xtrust.application.resource_guard import ProcessResourceGuard
 from xtrust.application.execution_policy import ExecutionPolicy, Operation
 
 def _diagnostic(sender):
@@ -26,6 +27,7 @@ def diagnostic_task(token, progress):
         process.start()
         started = True
         sender.close()
+        guard = ProcessResourceGuard(process.pid)
         heartbeat = time.monotonic()
         deadline = heartbeat + policy.timeout_seconds
         while last < 100:
@@ -35,6 +37,7 @@ def diagnostic_task(token, progress):
                 raise TimeoutError("Diagnostic worker timeout")
             if time.monotonic() - heartbeat > policy.heartbeat_seconds:
                 raise TimeoutError("Diagnostic worker heartbeat timeout")
+            guard.check()
             if receiver.poll(0.05):
                 value = receiver.recv()
                 if type(value) is not int or value != last + 1:
