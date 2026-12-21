@@ -1,41 +1,47 @@
-# X-TRUST S002 v2.2 candidate: non-destructive, fail-closed Windows evaluation.
-# This script NEVER unlocks production data, changes the accepted repository, or claims physical PASS.
-param([switch]$FullWindowsQualification)
+# Focused qualification only. Never authorizes production access.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
-$evidence = Join-Path $env:USERPROFILE "X_TRUST_S002_V22_EVIDENCE_$stamp"
-New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+$stamp = Get-Date -Format 'yyyyMMdd_HHmmss_fff'
+$evidence = Join-Path $env:TEMP "X_TRUST_HF04_$stamp"
+New-Item -ItemType Directory -Path $evidence | Out-Null
+$venv = Join-Path $evidence 'venv'
+$logs = Join-Path $evidence 'logs'
+New-Item -ItemType Directory -Path $logs | Out-Null
+$zip = Join-Path $env:USERPROFILE "Downloads\X_TRUST_S002_V22_HF04_EVIDENCE_$stamp.zip"
+$rc = 1
+$stage = 'preflight'
 Push-Location $root
 try {
-    $python = (Get-Command py.exe -ErrorAction Stop).Source
-    & $python -3.11 --version
-    if ($LASTEXITCODE -ne 0) { throw 'Python 3.11 unavailable: BLOCKED' }
-    $env:PYTHONPATH = Join-Path $root 'src'
-    $env:PYTHONUTF8 = '1'
-    $env:PYTHONIOENCODING = 'utf-8'
-    $log = Join-Path $evidence 'S002_V22_TESTS.txt'
-    $testOutput = & $python -3.11 -m unittest discover -s tests\unit -p 'test_s002_*.py' -v 2>&1
-    $testExit = $LASTEXITCODE
-    $testOutput | Out-File -FilePath $log -Encoding utf8
-    if ($testExit -ne 0) { throw 'S002 focused regression failed' }
-    $output = Get-Content -LiteralPath $log -Raw
-    if ($output -notmatch 'Ran (\d+) tests') { throw 'Missing test total' }
-    Write-Host "S002 focused test count: $($Matches[1]) (check SKIP in receipt)" -ForegroundColor Cyan
-    if ($FullWindowsQualification) {
-        & (Join-Path $PSScriptRoot 'qualify_s002_windows.ps1') -Evidence $evidence -SkipDependencies
-        if ($LASTEXITCODE -ne 0) { throw 'Windows qualification failed' }
+    $commit = & git rev-parse HEAD
+    if ($LASTEXITCODE -ne 0) { throw 'Git HEAD unavailable' }
+    $tree = & git rev-parse 'HEAD^{tree}'
+    if ($LASTEXITCODE -ne 0) { throw 'Git tree unavailable' }
+    if (& git status --porcelain --untracked-files=no) { throw 'Tracked source modified' }
+    $stage = 'venv'
+    & py.exe -3.11 -m venv $venv
+    if ($LASTEXITCODE -ne 0) { throw 'venv failed' }
+    $python = Join-Path $venv 'Scripts\python.exe'
+    function Run-Logged([string]$arguments,[string]$name) {
+        $p = Start-Process -FilePath $python -ArgumentList $arguments -WorkingDirectory $root -RedirectStandardOutput (Join-Path $logs "$name.stdout.log") -RedirectStandardError (Join-Path $logs "$name.stderr.log") -Wait -PassThru -NoNewWindow
+        Get-Content (Join-Path $logs "$name.stdout.log") | ForEach-Object { Write-Host $_ }
+        Get-Content (Join-Path $logs "$name.stderr.log") | ForEach-Object { Write-Host $_ }
+        if ($p.ExitCode -ne 0) { throw "$name failed: $($p.ExitCode)" }
     }
-    $status = [ordered]@{
-        stage='S002 V2.2 PARTIAL CANDIDATE'
-        scientific_access='BLOCKED'
-        physical_acceptance='PENDING'
-        isolation='NOT QUALIFIED'
-        accepted='NO'
-        source_commit=(& git rev-parse HEAD)
-        source_tree=(& git rev-parse HEAD^{tree})
-        generated_utc=[DateTime]::UtcNow.ToString('o')
-    }
-    $status | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $evidence 'CANDIDATE_STATUS.json') -Encoding UTF8
-    Write-Host "Evidence: $evidence" -ForegroundColor Cyan
-} finally { Pop-Location }
+    $stage = 'dependencies'
+    Run-Logged ('-I -m pip install --disable-pip-version-check -r "' + (Join-Path $PSScriptRoot 'requirements-s002-hf03.lock') + '"') 'install'
+    Run-Logged '-I -m pip check' 'pip_check'
+    Run-Logged '-I -m pip freeze' 'freeze'
+    $stage = 'regression'
+    Run-Logged ('-I "' + (Join-Path $PSScriptRoot 's002_regression.py') + '" "' + (Join-Path $logs 'TEST_COUNTS.json') + '"') 'regression'
+    $rc = 0
+    $stage = 'finished'
+} catch {
+    $_.ToString() | Set-Content (Join-Path $logs 'ERROR.log')
+    Write-Host $_ -ForegroundColor Red
+} finally {
+    [ordered]@{stage=$stage; exit_code=$rc; source_commit=$commit; source_tree=$tree; production_access='BLOCKED'; physical_acceptance='PENDING'; final_acceptance=$false} | ConvertTo-Json | Set-Content (Join-Path $logs 'RESULT.json') -Encoding UTF8
+    Compress-Archive -Path "$logs\*" -DestinationPath $zip
+    Get-FileHash -LiteralPath $zip -Algorithm SHA256
+    Pop-Location
+}
+exit $rc
