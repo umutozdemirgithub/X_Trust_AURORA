@@ -11,15 +11,8 @@ ApplicationWindow {
     visible: true
     title: "X-TRUST AURORA"
     property bool dark: true
-    property string activeModule: "Overview"
-    property var groups: [
-        {name:"OVERVIEW", modules:["Overview"]},
-        {name:"DATA", modules:["Data Hub","Data Analysis","Preprocessing"]},
-        {name:"MODELLING", modules:["Model Selection","Hyperparameter Optimization","AutoML","Training Studio","Model Arena"]},
-        {name:"TRUST & RESEARCH", modules:["Explainable AI","Robustness Lab","Fairness Lab","Uncertainty Lab"]},
-        {name:"EXPERIMENTS", modules:["Experiments","Reports"]},
-        {name:"SYSTEM", modules:["Settings & Diagnostics"]}
-    ]
+    readonly property string activeModule: appBridge.activeModule
+    readonly property var groups: appBridge.groups
     palette.window: dark ? "#101827" : "#f2f5fa"
     palette.windowText: dark ? "#e7eef9" : "#17253a"
     palette.base: dark ? "#182337" : "#ffffff"
@@ -34,7 +27,7 @@ ApplicationWindow {
             anchors.fill: parent
             anchors.margins: 8
             Label { text: "X-TRUST AURORA"; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
-            ComboBox { id: mode; model: ["Automatic","Smart Guided","Expert"]; currentIndex: 1; Accessible.name: "Working mode" }
+            ComboBox { id: mode; model: appBridge.modes; currentIndex: appBridge.modeIndex; onActivated: appBridge.selectMode(currentText); Accessible.name: "Working mode" }
             Button { text: window.dark ? "Light" : "Dark"; onClicked: window.dark = !window.dark; Accessible.name: "Switch theme" }
         }
     }
@@ -63,7 +56,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 checkable: true
                                 checked: window.activeModule === modelData
-                                onClicked: window.activeModule = modelData
+                                onClicked: appBridge.navigate(modelData)
                                 Accessible.name: modelData
                             }
                         }
@@ -80,7 +73,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 anchors.margins: 20
                 Label { text: window.activeModule; font.pixelSize: 26; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                Label { text: mode.currentText; Layout.fillWidth: true }
+                Label { text: appBridge.mode; Layout.fillWidth: true }
                 Label { text: "Module workspace — scientific engine not connected."; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Item { Layout.fillHeight: true }
             }

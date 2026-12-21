@@ -14,6 +14,9 @@ def main(argv=None) -> int:
     app = QGuiApplication(list(sys.argv if argv is None else argv))
     app.setApplicationName("X-TRUST AURORA")
     engine = QQmlApplicationEngine()
+    from xtrust.ui.bridge import ApplicationBridge
+    bridge = ApplicationBridge()
+    engine.rootContext().setContextProperty("appBridge", bridge)
     engine.load(QUrl.fromLocalFile(str(qml_entry())))
     if not engine.rootObjects():
         return 2
