@@ -48,7 +48,10 @@ def diagnostic_task(token, progress):
                 raise TimeoutError("Diagnostic worker heartbeat timeout")
             guard.check()
             if receiver.poll(0.05):
-                value = receiver.recv()
+                try:
+                    value = receiver.recv()
+                except EOFError as exc:
+                    raise RuntimeError("Worker pipe closed prematurely") from exc
                 if type(value) is not int or value != last + 1:
                     raise RuntimeError("Invalid worker progress")
                 heartbeat = time.monotonic()
