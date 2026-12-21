@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "stage": "S000",
+  "status": "FROZEN",
+  "approval_date": "2026-12-21",
+  "user_approved": true,
+  "approved_candidate_commit": "c9149c0575a10397c3fcf86cf502865d4f352995",
+  "spec_version": "2.1 FINAL",
+  "spec_sha256": "89b54a8562a4445ba5ec9aa424686a7e3f3559eb1381e4a05c024c2b2cf5fb43",
+  "drive_file_id": "1atxay4jH21qLvtkeY-8sNnkgxSkrWRNb",
+  "drive_sha256_verified": true,
+  "scope": "Specification freeze only; no Windows or recovery acceptance implied",
+  "open_risks": [
+    "main unprotected",
+    "unsigned commits",
+    "cross-PC restore not run"
+  ]
+}
