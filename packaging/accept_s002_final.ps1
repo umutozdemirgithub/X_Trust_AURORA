@@ -42,9 +42,9 @@ try {
     $code=$LASTEXITCODE
     $ErrorActionPreference=$old
     $counts=Get-Content -Raw -LiteralPath (Join-Path $Evidence 'S002_COUNTS.json') | ConvertFrom-Json
-    if ($code -ne 0 -or $counts.total -lt 402 -or $counts.skipped -ne 0 -or $counts.failures -ne 0 -or $counts.errors -ne 0) { throw 'Focused regression not clean; no qualification' }
+    if ($code -ne 0 -or $counts.total -lt 418 -or $counts.skipped -ne 0 -or $counts.failures -ne 0 -or $counts.errors -ne 0) { throw 'Focused regression not clean; no qualification' }
     $stage='native_regression_build_smoke'
-    & (Join-Path $PSScriptRoot 'qualify_windows.ps1') -Python $python -Evidence $Evidence -MinimumTests 669
+    & (Join-Path $PSScriptRoot 'qualify_windows.ps1') -Python $python -Evidence $Evidence -MinimumTests 685
     if ($LASTEXITCODE -ne 0) { throw 'Native qualification failed' }
     $stage='sandbox_preflight'
     & (Join-Path $PSScriptRoot 'probe_s002_sandbox.ps1') -Evidence (Join-Path $Evidence 'sandbox_preflight')
@@ -56,7 +56,7 @@ try {
 } finally {
     [ordered]@{stage=$stage; exit_code=$rc; commit=$commit; tree=$tree; os=[Environment]::OSVersion.VersionString;
         automated_checks=($rc -eq 0); physical_acceptance='PENDING'; isolation='NOT QUALIFIED'; final_acceptance=$false;
-        production_access='BLOCKED'; g03_g07='LOCKED'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Evidence 'RESULT.json') -Encoding UTF8
+        production_access='DEFAULT_BLOCKED_TRUSTED_LOCAL_OPT_IN'; g03_g07='PROJECT_EVIDENCE_REQUIRED'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Evidence 'RESULT.json') -Encoding UTF8
     Pop-Location
 }
 exit $rc
