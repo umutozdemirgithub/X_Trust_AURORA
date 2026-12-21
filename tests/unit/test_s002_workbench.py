@@ -51,6 +51,16 @@ class WorkbenchTests(unittest.TestCase):
         self.assertEqual(health['blocked_routes'],len(routes)-1)
         self.assertEqual(health['operational_tabs'],0)
 
+    def test_health_inventory_matches_catalog_without_store(self):
+        result=ProjectWorkbench().execute(None,None,None,'Smart Advisor Health Checks','advisor_health','{}')
+        inventory=result['route_inventory']
+        self.assertEqual(len(inventory),72)
+        self.assertEqual(len({r['tab'] for r in inventory}),72)
+        routes=[r for tab in inventory for r in tab['routes']]
+        self.assertEqual(len(routes),result['diagnostic_routes']+result['blocked_routes'])
+        for tab in inventory:
+            self.assertEqual(tab['routes'],[{'action':r['action'],'execution_status':r['execution_status']} for r in tab_status(tab['tab'])['routes']])
+
     def test_public_health_rejects_extra_arguments(self):
         with self.assertRaises(ValueError):
             ProjectWorkbench().execute(None,None,None,'Smart Advisor Health Checks','advisor_health','{"dataset":"secret"}')

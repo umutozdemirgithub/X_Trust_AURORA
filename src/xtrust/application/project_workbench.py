@@ -548,7 +548,9 @@ class ProjectWorkbench:
             parse_request(tab, action, raw)
             ExecutionPolicy().authorize(Operation.DIAGNOSTIC)
             from xtrust.domain.data_intelligence import MODULES_V22
-            return {'tabs':sum(len(m.tabs) for m in MODULES_V22),
+            from xtrust.domain.workbench_catalog import tab_status
+            inventory=[{'tab':t, 'routes':[{'action':r['action'], 'execution_status':r['execution_status']} for r in tab_status(t)['routes']]} for m in MODULES_V22 for t in m.tabs]
+            return {'route_inventory':inventory, 'tabs':sum(len(m.tabs) for m in MODULES_V22),
                     'routed_tabs':sum(bool(actions(t)) for m in MODULES_V22 for t in m.tabs),
                     'datasets':None,'production_access':'BLOCKED','operational_tabs':0,
                     'diagnostic_routes':1,
