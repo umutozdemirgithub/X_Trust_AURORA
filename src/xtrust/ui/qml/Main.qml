@@ -75,6 +75,21 @@ ApplicationWindow {
                 Label { text: window.activeModule; font.pixelSize: 26; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 Label { text: appBridge.mode; Layout.fillWidth: true }
                 Label { text: "Module workspace — scientific engine not connected."; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                GroupBox {
+                    title: "Background job diagnostics"
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        anchors.fill: parent
+                        Label { text: "Diagnostic task only — no scientific training"; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                        Label { text: jobBridge.status }
+                        ProgressBar { from: 0; to: 100; value: jobBridge.progress; Layout.fillWidth: true }
+                        Label { text: jobBridge.runId; elide: Text.ElideRight; Layout.fillWidth: true }
+                        RowLayout {
+                            Button { text: "Start diagnostic"; enabled: !jobBridge.busy; onClicked: jobBridge.start() }
+                            Button { text: "Cancel"; enabled: jobBridge.busy; onClicked: jobBridge.cancel() }
+                        }
+                    }
+                }
                 Item { Layout.fillHeight: true }
             }
         }

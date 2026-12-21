@@ -17,7 +17,13 @@ def main(argv=None) -> int:
     from xtrust.ui.bridge import ApplicationBridge
     bridge = ApplicationBridge()
     engine.rootContext().setContextProperty("appBridge", bridge)
+    from xtrust.ui.job_bridge import JobBridge
+    jobs = JobBridge()
+    engine.rootContext().setContextProperty("jobBridge", jobs)
     engine.load(QUrl.fromLocalFile(str(qml_entry())))
-    if not engine.rootObjects():
-        return 2
-    return app.exec()
+    try:
+        if not engine.rootObjects():
+            return 2
+        return app.exec()
+    finally:
+        jobs.close()
