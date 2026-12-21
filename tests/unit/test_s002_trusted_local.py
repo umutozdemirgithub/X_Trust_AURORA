@@ -62,6 +62,9 @@ class TrustedLocalTests(unittest.TestCase):
                 report=run('Smart Advisor Health Checks','sealed_cv_registered_report',artifact=saved['artifact'])
                 self.assertEqual(report['payload']['g04_g07'],'LOCKED')
                 self.assertEqual(report['payload']['primary_metric'],'mae')
+                self.assertEqual(run('Smart Advisor Health Checks','sealed_cv_advice',artifact=saved['artifact']),report['payload']['advisor'])
+                with self.assertRaises(PermissionError):
+                    run('Smart Advisor Health Checks','sealed_cv_advice',artifact='0'*64)
                 review=run('Artifact & Run Binding','sealed_gate_review',vault=vault['vault'],registration=reg['registration'],artifact=saved['artifact'])['payload']
                 self.assertEqual([g['status'] for g in review['gates']], ['EVIDENCE_VERIFIED','EVIDENCE_VERIFIED','DRAFT_VERIFIED']+['LOCKED']*4)
                 self.assertEqual(review['approved_prefix'],0)

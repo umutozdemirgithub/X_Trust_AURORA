@@ -776,6 +776,8 @@ class ProjectWorkbench:
         if self._core is None or (self._core.projects,self._core.project,self._core.revision)!=(projects,project,revision):
             self.close()
             self._core=_ProjectWorkbenchCore(projects,project,revision)
+        if action == 'sealed_cv_advice':
+            return self._core._cv_registered_report(args['artifact'])['payload']['advisor']
         if action == "vault_audit":
             return self._core._sealed_capsule(args["vault"])[1]
         return self._core.execute(tab,action,raw)
