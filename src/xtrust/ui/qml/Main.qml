@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
 import QtCore
+import QtQuick.Dialogs
 
 ApplicationWindow {
     id: window
@@ -20,6 +21,9 @@ ApplicationWindow {
         property alias reducedMotion: window.reducedMotion
         property alias advisorEnabled: window.advisorEnabled
     }
+    property string activeVault: ""
+    property var activeColumns: []
+    Connections { target: projectBridge; function onChanged() { window.activeVault = ""; window.activeColumns = [] } }
     property string moduleQuery: ""
     property bool dark: true
     property bool reducedMotion: false
@@ -332,9 +336,65 @@ ApplicationWindow {
                             anchors.fill: parent; anchors.margins: 14
                             spacing: 10
                             Label { text: window.activeModule === "Data Hub" ? "DATASET REGISTRY" : "SCIENTIFIC ANALYSIS"; color: window.accent; font.bold: true; Layout.fillWidth: true }
-                            Label { text: "BLOCKED — verified OS isolation required"; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                            Label { text: "No dataset loaded. No scientific results available."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                            Label { text: "v2.2 ARCHITECTURE — PRODUCTION LOCKED"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            Label { text: scientificBridge.trustedLocal ? "TRUSTED LOCAL RESEARCH — no verified OS isolation" : "BLOCKED — verified OS isolation required"; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            CheckBox { text: "Enable trusted local research (trusted files only)"; checked: scientificBridge.trustedLocal; onToggled: scientificBridge.setTrustedLocal(checked) }
+                            Label { text: window.activeVault ? "Sealed dataset ready" : "No dataset loaded. No scientific results available."; color: window.textMuted; Layout.fillWidth: true }
+                            ColumnLayout {
+                                id: guided
+                                visible: window.activeModule === "Data Hub"
+                                Layout.fillWidth: true
+                                property var info: ({})
+                                property var outcome: ({})
+                                property url csvUrl
+                                property url validationUrl
+                                property url testUrl
+                                FileDialog { id: csvDialog; nameFilters: ["CSV files (*.csv)"]; onAccepted: { guided.csvUrl = selectedFile; guided.info = scientificBridge.inspectCsv(selectedFile, delimiter.currentText); guided.outcome = ({}) } }
+                                FileDialog { id: validationDialog; nameFilters: ["Public PEM keys (*.pem)"]; onAccepted: guided.validationUrl = selectedFile }
+                                FileDialog { id: testDialog; nameFilters: ["Public PEM keys (*.pem)"]; onAccepted: guided.testUrl = selectedFile }
+                                RowLayout {
+                                    TextField { id: newProject; placeholderText: "Research project name"; Layout.fillWidth: true; visible: !projectBridge.loaded }
+                                    PremiumButton { text: "Create project"; visible: !projectBridge.loaded; enabled: newProject.text.trim().length > 0; onClicked: projectBridge.create(newProject.text, appBridge.mode) }
+                                    Label { text: projectBridge.loaded ? "Project: " + projectBridge.name : ""; color: window.textMain }
+                                }
+                                RowLayout {
+                                    PremiumButton { text: "Browse CSV files"; enabled: scientificBridge.trustedLocal && projectBridge.loaded; onClicked: csvDialog.open() }
+                                    ProjectCombo { id: delimiter; model: [",", ";", "\t"]; onActivated: if (guided.csvUrl.toString()) guided.info = scientificBridge.inspectCsv(guided.csvUrl, currentText) }
+                                    Label { text: guided.info.status || "Select a trusted CSV"; color: window.textMuted }
+                                }
+                                Label { text: guided.info.status === "READY" ? guided.info.rows + " rows · " + guided.info.columns.length + " columns — confirm roles and types" : (guided.info.message || ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Repeater {
+                                    id: schemaRows
+                                    model: guided.info.columns || []
+                                    delegate: RowLayout {
+                                        required property int index
+                                        required property string modelData
+                                        property string roleValue: rolePicker.currentText
+                                        property string kindValue: kindPicker.currentText
+                                        Layout.fillWidth: true
+                                        Label { text: modelData; textFormat: Text.PlainText; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                        ProjectCombo { id: rolePicker; model: ["ignore", "feature", "target", "id", "group", "time", "sensitive"] }
+                                        ProjectCombo { id: kindPicker; model: ["text", "integer", "float", "boolean", "datetime", "category"]; currentIndex: Math.max(0, model.indexOf(guided.info.kinds[index])) }
+                                    }
+                                }
+                                RowLayout {
+                                    PremiumButton { text: "Validation public key"; enabled: scientificBridge.trustedLocal; onClicked: validationDialog.open() }
+                                    Label { text: guided.validationUrl.toString() ? "Selected" : "Required"; color: window.textMuted }
+                                    PremiumButton { text: "Test public key"; enabled: scientificBridge.trustedLocal; onClicked: testDialog.open() }
+                                    Label { text: guided.testUrl.toString() ? "Selected" : "Required"; color: window.textMuted }
+                                }
+                                Label { text: "Random split: 60% train / 20% validation / 20% test. Use independent custodian public keys. No private keys here."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                PremiumButton {
+                                    text: "Import & seal dataset"
+                                    enabled: scientificBridge.trustedLocal && projectBridge.loaded && guided.info.status === "READY" && guided.validationUrl.toString() !== "" && guided.testUrl.toString() !== ""
+                                    onClicked: {
+                                        var roles = [], kinds = [], features = []
+                                        for (var i=0; i<schemaRows.count; i++) { var item=schemaRows.itemAt(i); roles.push(item.roleValue); kinds.push(item.kindValue); if(item.roleValue === "feature") features.push(guided.info.columns[i]) }
+                                        guided.outcome = scientificBridge.guidedImport(guided.csvUrl, guided.info.sha256, JSON.stringify(roles), JSON.stringify(kinds), guided.validationUrl, guided.testUrl, delimiter.currentText)
+                                        if (guided.outcome.status === "COMPLETED") { window.activeVault = guided.outcome.result.vault; window.activeColumns = features }
+                                    }
+                                }
+                                Label { text: (guided.outcome.status || "") + " " + (guided.outcome.message || ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            }
                             ProjectCombo {
                                 id: v22ModulePicker
                                 objectName: "workbenchModulePicker"
@@ -382,7 +442,7 @@ ApplicationWindow {
                                     ColumnLayout {
                                         id: actionLayout
                                         anchors.fill: parent; anchors.margins: 10
-                                        property var info: scientificBridge.workbenchStatus(closureTab.currentText)
+                                        property var info: { var profile = scientificBridge.trustedLocal; return scientificBridge.workbenchStatus(closureTab.currentText) }
                                         property var selected: info.routes && actionPicker.currentIndex >= 0 && actionPicker.currentIndex < info.routes.length ? info.routes[actionPicker.currentIndex] : ({})
                                         property var outcome: ({})
                                         onInfoChanged: outcome = ({})
@@ -420,6 +480,11 @@ ApplicationWindow {
                                         }
                                         Label { text: actionLayout.selected.note || actionLayout.info.note || ""; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                         Label { visible: actionPicker.count > 0; text: "Required: " + (actionLayout.selected.required || []).join(", ") + "\nOptional: " + (actionLayout.selected.optional || []).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                        PremiumButton {
+                                            text: "Use current sealed dataset and feature columns"
+                                            visible: window.activeVault !== "" && (actionLayout.selected.required || []).indexOf("vault") >= 0
+                                            onClicked: { var args = {vault: window.activeVault}; if ((actionLayout.selected.required || []).indexOf("columns") >= 0) args.columns = window.activeColumns; actionParameters.text = JSON.stringify(args) }
+                                        }
                                         TextArea {
                                             id: actionParameters
                                             Layout.fillWidth: true
