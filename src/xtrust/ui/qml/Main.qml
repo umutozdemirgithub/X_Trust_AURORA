@@ -138,6 +138,20 @@ ApplicationWindow {
             border.width: control.activeFocus ? 2 : 1
         }
     }
+    component ProjectCombo: ComboBox {
+        id: pc
+        background: Rectangle { radius: 8; color: window.raised; border.color: pc.activeFocus ? window.accent : window.panelBorder }
+        contentItem: Text { text: pc.displayText; color: window.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10; rightPadding: 25; elide: Text.ElideRight }
+        indicator: Text { x: pc.width - 22; y: (pc.height-height)/2; text: "⌄"; color: window.accent }
+        delegate: ItemDelegate {
+            required property int index
+            required property var modelData
+            width: pc.width; height: 34
+            contentItem: Text { text: modelData[pc.textRole]; color: window.textMain; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+            background: Rectangle { color: parent.hovered || pc.highlightedIndex === index ? window.raised : window.surface; radius: 5 }
+        }
+        popup: Popup { y: pc.height + 3; width: pc.width; implicitHeight: Math.min(240, contentItem.implicitHeight + 8); padding: 4; contentItem: ListView { clip: true; implicitHeight: contentHeight; model: pc.popup.visible ? pc.delegateModel : null; currentIndex: pc.highlightedIndex } background: Rectangle { color: window.surface; border.color: window.accent; radius: 8 } }
+    }
     component SurfaceCard: Rectangle {
         property string heading: ""
         property string detail: ""
@@ -194,7 +208,7 @@ ApplicationWindow {
                     background: Rectangle { color: parent.hovered || mode.highlightedIndex === index ? window.palette.highlight : window.surface; radius: 5 }
                 }
                 popup: Popup { y: mode.height + 3; width: mode.width; implicitHeight: contentItem.implicitHeight + 8; padding: 4; contentItem: ListView { clip: true; implicitHeight: contentHeight; model: mode.popup.visible ? mode.delegateModel : null; currentIndex: mode.highlightedIndex } background: Rectangle { color: window.surface; border.color: window.accent; radius: 8 } }
-                onActivated: appBridge.selectMode(currentText)
+                onActivated: { appBridge.selectMode(currentText); projectBridge.autosaveMode(currentText) }
                 Accessible.name: "Working mode"
             }
             PremiumButton {
@@ -323,12 +337,12 @@ ApplicationWindow {
                             }
                             RowLayout {
                                 Layout.fillWidth: true
-                                ComboBox { id: projectList; Layout.fillWidth: true; model: projectBridge.projects; textRole: "name"; valueRole: "project" }
+                                ProjectCombo { id: projectList; Layout.fillWidth: true; model: projectBridge.projects; textRole: "name"; valueRole: "project" }
                                 PremiumButton { text: "Open"; enabled: projectList.currentIndex >= 0; onClicked: { projectBridge.open(projectList.currentValue); projectName.text = projectBridge.name; if (projectBridge.loaded) appBridge.selectMode(projectBridge.mode) } }
                             }
                             RowLayout {
                                 visible: projectBridge.loaded; Layout.fillWidth: true
-                                ComboBox { id: revisionList; Layout.fillWidth: true; model: projectBridge.history; textRole: "revision"; valueRole: "revision" }
+                                ProjectCombo { id: revisionList; Layout.fillWidth: true; model: projectBridge.history; textRole: "label"; valueRole: "revision" }
                                 PremiumButton { text: "Restore revision"; enabled: revisionList.currentIndex >= 0; onClicked: { projectBridge.restore(revisionList.currentValue); projectName.text = projectBridge.name; if (projectBridge.loaded) appBridge.selectMode(projectBridge.mode) } }
                             }
                             Label { text: projectBridge.status; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
@@ -476,7 +490,7 @@ ApplicationWindow {
                 Label { text: "Scientific guidance is unavailable until a verified project and prerequisite gates are connected."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 68; radius: 10; border.color: window.purple; gradient: Gradient { GradientStop { position: 0; color: Qt.tint(window.raised, "#337D69D9") } GradientStop { position: 1; color: window.surface } } Column { anchors.centerIn: parent; spacing: 5; Label { text: "✦  AURORA CO-PILOT"; color: window.purple; font.bold: true; font.pixelSize: 12 } Label { text: "Awaiting verified project"; color: window.textMuted; font.pixelSize: 11 } } }
                 Label { text: "PREREQUISITES"; color: window.purple; font.bold: true; font.pixelSize: 10 }
-                Repeater { model: [projectBridge.loaded ? "Project metadata loaded; data contract required" : "Project not loaded", "Scientific engine not connected", "No verified recommendations"]; delegate: Rectangle { required property string modelData; Layout.fillWidth: true; Layout.preferredHeight: 44; radius: 8; color: window.raised; Label { anchors.fill: parent; anchors.margins: 8; text: modelData; wrapMode: Text.Wrap; color: window.textMuted; font.pixelSize: 11 } } }
+                Repeater { model: [projectBridge.loaded ? "Project metadata loaded; data contract required" : "Project not loaded", "Scientific engine not connected", projectBridge.recommendation]; delegate: Rectangle { required property string modelData; Layout.fillWidth: true; Layout.preferredHeight: 44; radius: 8; color: window.raised; Label { anchors.fill: parent; anchors.margins: 8; text: modelData; wrapMode: Text.Wrap; color: window.textMuted; font.pixelSize: 11 } } }
                 Item { Layout.fillHeight: true }
                 PremiumButton { text: "Hide advisor"; onClicked: window.advisorEnabled = false; Layout.fillWidth: true }
             }

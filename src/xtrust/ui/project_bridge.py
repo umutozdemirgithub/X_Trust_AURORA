@@ -9,6 +9,10 @@ class ProjectBridge(QObject):
         self.message='No project loaded'
         self.items=[]
         self.revisions=[]
+        try:
+            self.current=self.service.recover() or {}
+            if self.current: self.message="Recovered last saved project"
+        except Exception as exc: self.message=str(exc)
         self._refresh()
     def _refresh(self):
         try:
@@ -19,7 +23,7 @@ class ProjectBridge(QObject):
         self.changed.emit()
     def _run(self, action):
         try:
-            self.current=action(); self.message='Project metadata saved locally'
+            item=action(); self.service.remember(item['project']); self.current=item; self.message='Project metadata saved locally'
         except Exception as exc:
             self.message=str(exc)
         self._refresh()
@@ -45,4 +49,16 @@ class ProjectBridge(QObject):
     def restore(self,key): self._run(lambda:self.service.restore(self.current['project'],key,self.current['revision']))
     @Slot()
     def closeProject(self):
-        self.current={}; self.message='No project loaded'; self._refresh()
+        try:
+            self.service.remember(None); self.current={}; self.message='No project loaded'
+        except Exception as exc: self.message=str(exc)
+        self._refresh()
+
+    @Property(str,notify=changed)
+    def recommendation(self):
+        return 'Open Data Hub and establish G01 data contract' if self.current else 'Create or open a project first'
+
+    @Slot(str)
+    def autosaveMode(self, mode):
+        if self.current and mode != self.mode:
+            self.save(self.name, mode)

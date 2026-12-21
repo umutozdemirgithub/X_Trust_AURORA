@@ -27,7 +27,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Dependency consistency failed' }
     ps_version=$PSVersionTable.PSVersion.ToString()
     python=(& $py --version 2>&1 | Out-String).Trim()
     source_root=$root
-    stage='S001-D PRELIMINARY CANDIDATE'
+    stage='S001-D HF02 CANDIDATE'
     physical_acceptance='PENDING'
 } | ConvertTo-Json | Set-Content (Join-Path $Evidence 'BUILD_ENVIRONMENT.json') -Encoding UTF8
 
@@ -104,7 +104,7 @@ $risks=@'
 '@
 $risks | Set-Content (Join-Path $Evidence 'OPEN_RISKS.md') -Encoding UTF8
 [ordered]@{status='CANDIDATE';physical='PENDING';risk_closure='NONE';user_approval_required=$true;stage='S001-D';measured_proxy=$true} | ConvertTo-Json | Set-Content (Join-Path $Evidence 'QUALIFICATION_SUMMARY.json') -Encoding UTF8
-$zip=Join-Path (Split-Path $Evidence -Parent) 'X_TRUST_S001D_PRELIMINARY_EVIDENCE.zip'
+$zip=Join-Path (Split-Path $Evidence -Parent) 'X_TRUST_S001D_HF02_EVIDENCE.zip'
 if (Test-Path -LiteralPath $zip) { throw 'Evidence ZIP exists; refuses overwrite' }
 Compress-Archive -Path (Join-Path $Evidence '*') -DestinationPath $zip -CompressionLevel Optimal
 Get-FileHash -LiteralPath $zip -Algorithm SHA256 | ConvertTo-Json | Set-Content ($zip + '.sha256.json') -Encoding UTF8

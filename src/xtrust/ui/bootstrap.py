@@ -45,6 +45,8 @@ def main(argv=None) -> int:
     project_dir.mkdir(parents=True, exist_ok=True)
     project_bridge = ProjectBridge(Projects(project_dir / "projects.sqlite3"), parent=engine)
     engine.rootContext().setContextProperty("projectBridge", project_bridge)
+    if project_bridge.loaded:
+        bridge.selectMode(project_bridge.mode)
     engine.load(QUrl.fromLocalFile(str(qml_entry())))
     try:
         if not engine.rootObjects():

@@ -15,7 +15,7 @@ $log | ForEach-Object { Write-Host $_ }
 $joined = $log -join "`n"
 if ($joined -notmatch '(?m)^Ran (\d+) tests?\b') { throw 'Regression count missing' }
 $testCount = [int]$Matches[1]
-if ($code -ne 0 -or $testCount -lt 188 -or $joined -notmatch '(?m)^OK\s*$') { throw "Regression failed (count=$testCount, exit=$code)" }
+if ($code -ne 0 -or $testCount -lt 192 -or $joined -notmatch '(?m)^OK\s*$') { throw "Regression failed (count=$testCount, exit=$code)" }
 
 & (Join-Path $PSScriptRoot 'build_windows.ps1') -Python $Python
 $exe=Join-Path $root 'dist\X_TRUST_AURORA\X_TRUST_AURORA.exe'
@@ -35,3 +35,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Bundle failed' }
 git bundle verify (Join-Path $Evidence 'SOURCE.bundle')
 if ($LASTEXITCODE -ne 0) { throw 'Bundle verification failed' }
 Write-Host 'Automated candidate checks complete; physical and security acceptance remain pending.'
+
+$provenancePath=Join-Path $Evidence 'CODE_PROVENANCE.json'
+if (Test-Path -LiteralPath $provenancePath) {
+    $prov=Get-Content -Raw -LiteralPath $provenancePath | ConvertFrom-Json
+    $prov | Add-Member -NotePropertyName input_bundle_sha256 -NotePropertyValue $prov.bundle_sha256 -Force
+    $prov.bundle_sha256=(Get-FileHash -LiteralPath (Join-Path $Evidence 'SOURCE.bundle') -Algorithm SHA256).Hash.ToLowerInvariant()
+    $prov | ConvertTo-Json | Set-Content -LiteralPath $provenancePath -Encoding UTF8
+}
