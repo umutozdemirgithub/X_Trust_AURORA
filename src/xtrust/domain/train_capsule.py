@@ -17,10 +17,12 @@ def create_capsule(data,kinds,plan):
     validate_typed_schema(data,kinds)
     contract=bind_contract(data,kinds)
     rows=require_train_only(data,plan,contract,plan.train)
-    groups=[{digest(canonical_json(data.rows[i])) for i in part} for part in (plan.train,plan.validation,plan.test)]
+    allowed=tuple(i for i,r in enumerate(data.roles) if r in (Role.FEATURE,Role.TARGET,Role.TIME))
+    # IDs and private metadata must not hide duplicate scientific observations.
+    groups=[{digest(canonical_json(tuple(data.rows[i][j] for j in allowed))) for i in part}
+            for part in (plan.train,plan.validation,plan.test)]
     if groups[0]&groups[1] or groups[0]&groups[2] or groups[1]&groups[2]:
         raise PermissionError('Duplicate observations cross split boundaries')
-    allowed=tuple(i for i,r in enumerate(data.roles) if r in (Role.FEATURE,Role.TARGET,Role.TIME))
     projected=Dataset(tuple(data.columns[i] for i in allowed),tuple(tuple(r[i] for i in allowed) for r in rows),tuple(data.roles[i] for i in allowed))
     payload={'format':'xtrust.train.capsule.v1','dataset_hash':data.version_hash,
              'contract_hash':contract.contract_hash,'split_hash':plan.split_hash,
