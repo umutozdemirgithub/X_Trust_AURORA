@@ -45,3 +45,15 @@ class SecurityTests(unittest.TestCase):
     def test_heartbeat_order(self):
         with self.assertRaises(ValueError):
             ExecutionPolicy(timeout_seconds=1,heartbeat_seconds=2)
+
+    def test_file_directory_collision(self):
+        for names in [('A', 'a/b'), ('a/b', 'A')]:
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                inspect_zip(self.archive([(n,b'x') for n in names]))
+
+    def test_explicit_directory(self):
+        self.assertEqual(inspect_zip(self.archive([('a/',b''),('a/b',b'x')])), (2,1))
+
+    def test_directory_payload(self):
+        with self.assertRaises(ValueError):
+            inspect_zip(self.archive([('a/',b'x')]))

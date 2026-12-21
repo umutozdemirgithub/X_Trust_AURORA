@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 def inspect_zip(path, *, max_entries=2048, max_bytes=256*1024*1024, max_ratio=200):
     if min(max_entries, max_bytes, max_ratio) <= 0:
         raise ValueError('Invalid archive limits')
-    seen = set()
+    seen = {}
     total = 0
     with zipfile.ZipFile(path) as archive:
         entries = archive.infolist()
@@ -25,10 +25,19 @@ def inspect_zip(path, *, max_entries=2048, max_bytes=256*1024*1024, max_ratio=20
             key = '/'.join(parts).casefold()
             if key in seen:
                 raise ValueError('Duplicate archive path')
-            seen.add(key)
+            is_dir = entry.is_dir()
+            # Reject file/directory prefix conflicts in either entry order.
+            prefixes = ['/'.join(parts[:i]).casefold() for i in range(1, len(parts))]
+            if any(prefix in seen and not seen[prefix] for prefix in prefixes):
+                raise ValueError('Archive file used as directory')
+            if not is_dir and any(existing.startswith(key + '/') for existing in seen):
+                raise ValueError('Archive file shadows directory')
+            seen[key] = is_dir
             kind = stat.S_IFMT(entry.external_attr >> 16)
             if kind not in (0, stat.S_IFREG, stat.S_IFDIR) or entry.flag_bits & 1:
                 raise ValueError('Unsupported archive entry')
+            if (is_dir and (entry.file_size or kind == stat.S_IFREG)) or (not is_dir and kind == stat.S_IFDIR):
+                raise ValueError('Inconsistent archive entry type')
             total += entry.file_size
             if total > max_bytes or entry.file_size > max_ratio * max(1, entry.compress_size):
                 raise ValueError('Archive expansion limit exceeded')
