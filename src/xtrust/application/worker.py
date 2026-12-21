@@ -21,20 +21,25 @@ def diagnostic_task(token, progress):
     process = ctx.Process(target=_diagnostic, args=(sender,), daemon=True)
     started = False
     last = 0
+    heartbeat = time.monotonic()
     try:
         process.start()
         started = True
         sender.close()
-        deadline = time.monotonic() + policy.timeout_seconds
+        heartbeat = time.monotonic()
+        deadline = heartbeat + policy.timeout_seconds
         while last < 100:
             if token.wait(0.02):
                 return
             if time.monotonic() > deadline:
                 raise TimeoutError("Diagnostic worker timeout")
+            if time.monotonic() - heartbeat > policy.heartbeat_seconds:
+                raise TimeoutError("Diagnostic worker heartbeat timeout")
             if receiver.poll(0.05):
                 value = receiver.recv()
                 if type(value) is not int or value != last + 1:
                     raise RuntimeError("Invalid worker progress")
+                heartbeat = time.monotonic()
                 last = value
                 progress(value)
             elif not process.is_alive():
@@ -51,5 +56,7 @@ def diagnostic_task(token, progress):
                 process.join(2)
             if process.is_alive():
                 process.kill()
-                process.join()
+                process.join(2)
+            if process.is_alive():
+                raise RuntimeError("Worker cleanup failed")
             process.close()
