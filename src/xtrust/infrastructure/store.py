@@ -19,28 +19,42 @@ class Store:
         db.execute("PRAGMA foreign_keys=ON")
         return db
     def put(self, payload: bytes, parents=()):
-        parents = sorted(set(parents))
-        key = digest(canonical_json({"payload":digest(payload),"parents":parents}))
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            old = db.execute("SELECT payload FROM artifacts WHERE id=?", (key,)).fetchone()
-            if old is not None:
-                actual = [r[0] for r in db.execute("SELECT parent FROM edges WHERE child=? ORDER BY parent",(key,))]
-                if old[0] != payload or actual != parents:
-                    raise ValueError("Artifact integrity conflict")
-                return key
-            db.execute("INSERT INTO artifacts VALUES (?,?)",(key,payload))
-            db.executemany("INSERT INTO edges VALUES (?,?)", [(key,p) for p in parents])
+            return self.put_in_transaction(db, payload, parents)
+
+    def put_in_transaction(self, db, payload: bytes, parents=()):
+        """Join the caller's transaction; never commit independently."""
+        if not db.in_transaction:
+            raise ValueError("Active transaction required")
+        parents = sorted(set(parents))
+        key = digest(canonical_json({"payload":digest(payload),"parents":parents}))
+        old = db.execute("SELECT payload FROM artifacts WHERE id=?", (key,)).fetchone()
+        if old is not None:
+            if self.read_in_transaction(db, key) != payload or self.parents(db, key) != parents:
+                raise ValueError("Artifact integrity conflict")
+            return key
+        db.execute("INSERT INTO artifacts VALUES (?,?)",(key,payload))
+        db.executemany("INSERT INTO edges VALUES (?,?)", [(key,p) for p in parents])
         return key
+
+    @staticmethod
+    def parents(db, key):
+        return [r[0] for r in db.execute("SELECT parent FROM edges WHERE child=? ORDER BY parent",(key,))]
+
+    def read_in_transaction(self, db, key):
+        row = db.execute("SELECT payload FROM artifacts WHERE id=?",(key,)).fetchone()
+        if row is None:
+            raise KeyError(key)
+        if digest(canonical_json({"payload":digest(row[0]),"parents":self.parents(db, key)})) != key:
+            raise ValueError("Artifact integrity conflict")
+        return row[0]
+
     def read(self, key):
         with closing(self.connect()) as db, db:
-            row = db.execute("SELECT payload FROM artifacts WHERE id=?",(key,)).fetchone()
-            if row is None:
-                raise KeyError(key)
-            parents = [r[0] for r in db.execute("SELECT parent FROM edges WHERE child=? ORDER BY parent",(key,))]
-            if digest(canonical_json({"payload":digest(row[0]),"parents":parents})) != key:
-                raise ValueError("Artifact integrity conflict")
-            return row[0]
+            db.execute("BEGIN")
+            return self.read_in_transaction(db, key)
+
     def reserve_test(self, dataset, test_identity, protocol):
         for value in (dataset,test_identity,protocol):
             if not isinstance(value,str) or len(value)!=64 or any(c not in "0123456789abcdef" for c in value):

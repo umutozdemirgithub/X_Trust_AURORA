@@ -140,6 +140,8 @@ ApplicationWindow {
     }
     component ProjectCombo: ComboBox {
         id: pc
+        implicitHeight: 36
+        implicitWidth: 180
         background: Rectangle { radius: 8; color: window.raised; border.color: pc.activeFocus ? window.accent : window.panelBorder }
         contentItem: Text { text: pc.displayText; color: window.textMain; verticalAlignment: Text.AlignVCenter; leftPadding: 10; rightPadding: 25; elide: Text.ElideRight }
         indicator: Text { x: pc.width - 22; y: (pc.height-height)/2; text: "⌄"; color: window.accent }
@@ -208,7 +210,7 @@ ApplicationWindow {
                     background: Rectangle { color: parent.hovered || mode.highlightedIndex === index ? window.palette.highlight : window.surface; radius: 5 }
                 }
                 popup: Popup { y: mode.height + 3; width: mode.width; implicitHeight: contentItem.implicitHeight + 8; padding: 4; contentItem: ListView { clip: true; implicitHeight: contentHeight; model: mode.popup.visible ? mode.delegateModel : null; currentIndex: mode.highlightedIndex } background: Rectangle { color: window.surface; border.color: window.accent; radius: 8 } }
-                onActivated: { appBridge.selectMode(currentText); projectBridge.autosaveMode(currentText) }
+                onActivated: { if (projectBridge.autosaveMode(currentText)) { appBridge.selectMode(currentText); if (projectBridge.loaded) projectName.text = projectBridge.editName } currentIndex = Qt.binding(function() { return appBridge.modeIndex }) }
                 Accessible.name: "Working mode"
             }
             PremiumButton {
@@ -324,27 +326,48 @@ ApplicationWindow {
                     SurfaceCard {
                         visible: window.activeModule === "Overview"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: projectBridge.loaded ? 188 : 145
+                        Layout.preferredHeight: projectControls.implicitHeight + 24
                         ColumnLayout {
+                            id: projectControls
                             anchors.fill: parent; anchors.margins: 12
-                            Label { text: "PROJECT CENTER"; color: window.accent; font.bold: true }
+                            spacing: 7
                             RowLayout {
                                 Layout.fillWidth: true
-                                TextField { id: projectName; Layout.fillWidth: true; placeholderText: "Project name"; color: window.textMain; text: projectBridge.name }
-                                PremiumButton { text: "Create"; onClicked: projectBridge.create(projectName.text, appBridge.mode) }
-                                PremiumButton { text: "Save"; enabled: projectBridge.loaded; onClicked: projectBridge.save(projectName.text, appBridge.mode) }
-                                PremiumButton { text: "Close"; enabled: projectBridge.loaded; onClicked: projectBridge.closeProject() }
+                                Label { text: "PROJECT CENTER"; color: window.accent; font.bold: true; Layout.fillWidth: true }
+                                Label { text: projectBridge.loaded ? "● LOCAL" : "○ CLOSED"; color: projectBridge.loaded ? window.positive : window.textMuted; font.pixelSize: 10 }
+                            }
+                            TextField {
+                                id: projectName
+                                objectName: "projectName"
+                                Layout.fillWidth: true
+                                placeholderText: "Project name"
+                                maximumLength: 120
+                                color: window.textMain
+                                text: projectBridge.editName
+                                readOnly: projectBridge.draftBlocked
+                                onTextEdited: projectBridge.edit(text)
+                                Accessible.name: "Project name"
+                                background: Rectangle { radius: 8; color: window.raised; border.color: projectName.activeFocus ? window.accent : window.panelBorder }
+                            }
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: width < 420 ? 2 : 4
+                                PremiumButton { objectName: "projectCreate"; text: "Create"; Layout.fillWidth: true; enabled: !projectBridge.draftBlocked; onClicked: { if (projectBridge.create(projectName.text, appBridge.mode)) projectName.text = projectBridge.editName } }
+                                PremiumButton { objectName: "projectSave"; text: "Save"; Layout.fillWidth: true; enabled: projectBridge.loaded && !projectBridge.draftBlocked; onClicked: { if (projectBridge.save(projectName.text, appBridge.mode)) projectName.text = projectBridge.editName } }
+                                PremiumButton { objectName: "projectDiscard"; text: "Discard draft"; Layout.fillWidth: true; enabled: projectBridge.loaded && projectBridge.hasDraft; onClicked: { if (projectBridge.discardDraft()) projectName.text = projectBridge.editName } }
+                                PremiumButton { text: "Close"; Layout.fillWidth: true; enabled: projectBridge.loaded; onClicked: { projectBridge.closeProject(); projectName.text = projectBridge.editName } }
                             }
                             RowLayout {
                                 Layout.fillWidth: true
-                                ProjectCombo { id: projectList; Layout.fillWidth: true; model: projectBridge.projects; textRole: "name"; valueRole: "project" }
-                                PremiumButton { text: "Open"; enabled: projectList.currentIndex >= 0; onClicked: { projectBridge.open(projectList.currentValue); projectName.text = projectBridge.name; if (projectBridge.loaded) appBridge.selectMode(projectBridge.mode) } }
+                                ProjectCombo { id: projectList; Layout.fillWidth: true; model: projectBridge.projects; textRole: "label"; valueRole: "project"; Accessible.name: "Saved projects" }
+                                PremiumButton { text: "Open"; enabled: projectList.currentIndex >= 0; onClicked: { if (projectBridge.open(projectList.currentValue)) { projectName.text = projectBridge.editName; appBridge.selectMode(projectBridge.mode) } } }
                             }
                             RowLayout {
                                 visible: projectBridge.loaded; Layout.fillWidth: true
-                                ProjectCombo { id: revisionList; Layout.fillWidth: true; model: projectBridge.history; textRole: "label"; valueRole: "revision" }
-                                PremiumButton { text: "Restore revision"; enabled: revisionList.currentIndex >= 0; onClicked: { projectBridge.restore(revisionList.currentValue); projectName.text = projectBridge.name; if (projectBridge.loaded) appBridge.selectMode(projectBridge.mode) } }
+                                ProjectCombo { id: revisionList; Layout.fillWidth: true; model: projectBridge.history; textRole: "label"; valueRole: "revision"; Accessible.name: "Project revision history" }
+                                PremiumButton { text: "Restore"; enabled: revisionList.currentIndex >= 0 && !projectBridge.hasDraft; onClicked: { if (projectBridge.restore(revisionList.currentValue)) { projectName.text = projectBridge.editName; appBridge.selectMode(projectBridge.mode) } } }
                             }
+                            Label { visible: projectBridge.loaded; text: "Revision " + projectBridge.revision.slice(0,12) + "  ·  " + projectBridge.history.length + " saved revisions"; color: window.purple; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             Label { text: projectBridge.status; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                         }
                     }

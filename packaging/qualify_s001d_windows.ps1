@@ -27,7 +27,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Dependency consistency failed' }
     ps_version=$PSVersionTable.PSVersion.ToString()
     python=(& $py --version 2>&1 | Out-String).Trim()
     source_root=$root
-    stage='S001-D HF02 CANDIDATE'
+    stage='S001-D HF02 R02 CANDIDATE'
     physical_acceptance='PENDING'
 } | ConvertTo-Json | Set-Content (Join-Path $Evidence 'BUILD_ENVIRONMENT.json') -Encoding UTF8
 
@@ -61,9 +61,9 @@ $screenReceipt=Get-Content -Raw -LiteralPath (Join-Path $Evidence 'SMOKE.json') 
 if ($LASTEXITCODE -ne 0) { throw 'Physical performance session incomplete' }
 
 $checklist = @'
-# S001-C COMBINED PHYSICAL ACCEPTANCE · USER INPUT REQUIRED
+# S001-D HF02 R02 COMBINED PHYSICAL ACCEPTANCE · USER INPUT REQUIRED
 
-Candidate commit: record current GitHub commit and EXE SHA256 before approval.
+Candidate commit: use COMMIT.txt and EXE_HASH.json; remote publication remains separate.
 Record PASS / FAIL / BLOCKED separately for every item. Do not mark PASS by default.
 
 | ID | Physical scenario | Result | Notes / screenshot |
@@ -92,19 +92,28 @@ $checklist += @'
 | D03 | Restore earlier revision as new revision | PENDING | |
 | D04 | Mode restored; gates remain NOT RUN | PENDING | |
 | D05 | Invalid empty name rejected | PENDING | |
+| D06 | Type unsaved name, close EXE, reopen: draft recovered, saved revision unchanged | PENDING | |
+| D07 | With pending draft, switch modes: draft preserved and mode recovered | PENDING | |
+| D08 | Save draft then reopen: committed name restored, draft cleared | PENDING | |
+| D09 | Discard draft; restore old revision; new revision appears | PENDING | |
+| D10 | Close/open another project: drafts isolated by project | PENDING | |
+| D11 | Project selectors, status and name field readable in both themes; narrow layout | PENDING | |
+| D12 | Click G01 after project open: Data Hub opens; all gates NOT RUN | PENDING | |
+| D13 | Advisor explains Automatic/Smart Guided/Expert without fabricated evidence | PENDING | |
 '@
 $checklist | Set-Content (Join-Path $Evidence 'ACCEPTANCE_CHECKLIST.md') -Encoding UTF8
 $risks=@'
 # OPEN RISKS — never auto-close
 - S001-C: full DPI/display matrix and verified physical click-to-paint p95 <=150 ms pending.
 - S001-C: authentic graph/table export SVG/PDF and source-provenance integration pending.
+- S001-D: single-editor draft policy; simultaneous draft edits on same base are not isolated. Full project/scientific DAG association and scientific execution not implemented.
 - S001-C: final visual design quality >=9.8 not independently rated.
 - S001-E/F: R02 OS isolation before scientific data access; cancellation latency; cold-cache startup; clean second-PC restore; independent Drive byte verification; binary archive verification.
 - S002-S006: R04 scientific engine qualification.
 '@
 $risks | Set-Content (Join-Path $Evidence 'OPEN_RISKS.md') -Encoding UTF8
 [ordered]@{status='CANDIDATE';physical='PENDING';risk_closure='NONE';user_approval_required=$true;stage='S001-D';measured_proxy=$true} | ConvertTo-Json | Set-Content (Join-Path $Evidence 'QUALIFICATION_SUMMARY.json') -Encoding UTF8
-$zip=Join-Path (Split-Path $Evidence -Parent) 'X_TRUST_S001D_HF02_EVIDENCE.zip'
+$zip=Join-Path (Split-Path $Evidence -Parent) 'X_TRUST_S001D_HF02_R02_EVIDENCE.zip'
 if (Test-Path -LiteralPath $zip) { throw 'Evidence ZIP exists; refuses overwrite' }
 Compress-Archive -Path (Join-Path $Evidence '*') -DestinationPath $zip -CompressionLevel Optimal
 Get-FileHash -LiteralPath $zip -Algorithm SHA256 | ConvertTo-Json | Set-Content ($zip + '.sha256.json') -Encoding UTF8
