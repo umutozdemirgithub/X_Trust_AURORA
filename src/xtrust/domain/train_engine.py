@@ -80,6 +80,12 @@ def _analyze_rows(data,kinds,rows,*,method,columns,options,dataset_hash,contract
         result=quality.robust_summary(x)
         counts, edges=np.histogram(x,bins=min(32,max(5,int(len(x)**.5))))
         result["histogram"]={"edges":edges.tolist(),"counts":counts.tolist()}
+        q1, median, q3 = np.quantile(x, [.25,.5,.75])
+        iqr = q3-q1
+        inside = [v for v in x if q1-1.5*iqr <= v <= q3+1.5*iqr]
+        result["boxplot"] = dict(q1=float(q1), median=float(median), q3=float(q3),
+                                 low=float(min(inside)), high=float(max(inside)),
+                                 outlier_count=len(x)-len(inside))
         return result
     def q():
         return Dataset(tuple(columns),tuple(selected),tuple(data.roles[i] for i in indices)).quality()

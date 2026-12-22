@@ -17,3 +17,15 @@ def test_histogram_uses_only_train_and_exports():
     assert v['style']=='bar' and sum(p['y'] for p in v['points'])==len(plan.train)
     assert render(r,'png').startswith(b'\x89PNG')
     assert render(r,'svg').startswith(b'<?xml')
+
+def test_boxplot_train_only():
+    data=Dataset(('x','y','time'),tuple((i,i*2,i) for i in range(120)),(Role.FEATURE,Role.TARGET,Role.TIME))
+    kinds=(Kind.INTEGER,)*3
+    plan=generate_split(data,kinds,method='temporal')
+    raw,sha=create_capsule(data,kinds,plan)
+    r=analyze_capsule(raw,sha,method='summary',columns=['x'])
+    b=verified_view(r)['boxplot']
+    assert b['low']==0 and b['high']==max(plan.train)
+    assert b['low']<=b['q1']<=b['median']<=b['q3']<=b['high']
+    assert b['outlier_count']==0
+    assert render(r,'png').startswith(b'\x89PNG')

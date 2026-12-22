@@ -17,7 +17,7 @@ def presentation(receipt):
                 if len(rows)>=200: break
                 flatten(v, f'{path}[{i}]')
         else: rows.append({'label':path or 'Result','value':str(value) if value is not None else 'Unavailable'})
-    flatten({k:v for k,v in result.items() if k!='histogram'} if method=='summary' and isinstance(result,dict) else result)
+    flatten({k:v for k,v in result.items() if k not in ('histogram','boxplot')} if method=='summary' and isinstance(result,dict) else result)
     pairs=[]; xlabel=''; ylabel=''; style='line'
     if method=='summary' and 'histogram' in result:
         h=result['histogram']; edges=h['edges']; counts=h['counts']
@@ -69,6 +69,14 @@ def presentation(receipt):
         advice.append('Class imbalance detected; consider stratified validation and balanced metrics.')
     if p['complete_cases']<p['train_rows']: advice.append('Incomplete observations excluded from complete-case calculations; review missingness.')
     view=dict(histogram_edges=result['histogram']['edges'] if method=='summary' and 'histogram' in result else [],rows=rows,points=points,matrix=matrix,labels=labels,xlabel=xlabel,ylabel=ylabel,style=style,advice=advice,method=method,sha256=receipt['sha256'],train_rows=p['train_rows'],complete_cases=p['complete_cases'])
+    box = result.get('boxplot', {}) if method == 'summary' else {}
+    if box:
+        keys = ('low','q1','median','q3','high')
+        vals = [box[k] for k in keys]
+        if any(type(v) not in (int,float) or not math.isfinite(v) for v in vals) or vals != sorted(vals) or type(box['outlier_count']) is not int or not 0 <= box['outlier_count'] <= p['complete_cases']:
+            raise ValueError('Invalid box plot')
+        view['rows'].extend({'label': 'Box plot: '+k, 'value': str(box[k])} for k in (*keys,'outlier_count'))
+    view['boxplot'] = box
     from xtrust.application.scientific_advisor import details
     view['advisor_details']=details(method,view)
     return view

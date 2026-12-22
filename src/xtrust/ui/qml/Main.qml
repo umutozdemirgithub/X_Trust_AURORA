@@ -1089,6 +1089,20 @@ ApplicationWindow {
                                                 ink: window.textMain; accent: window.accent
                                                 surface: window.surface; borderInk: window.panelBorder
                                             }
+                                            Rectangle {
+                                                id: verifiedBoxPlot
+                                                visible: !!(actionLayout.scientificView.boxplot || {}).q1 || (actionLayout.scientificView.boxplot || {}).q1 === 0
+                                                Layout.fillWidth: true
+                                                Layout.preferredHeight: visible ? 125 : 0
+                                                color: window.surface; border.color: window.panelBorder; radius: 8
+                                                property var b: actionLayout.scientificView.boxplot || ({})
+                                                function pos(v) { return 24 + (width-48) * (b.high === b.low ? 0.5 : (v-b.low)/(b.high-b.low)) }
+                                                Label { anchors.top: parent.top; anchors.left: parent.left; anchors.margins: 8; color: window.textMain; text: "Tukey box plot · " + (verifiedBoxPlot.b.outlier_count || 0) + " outliers (count only)" }
+                                                Rectangle { x: verifiedBoxPlot.pos(verifiedBoxPlot.b.low || 0); y: 62; width: Math.max(1,verifiedBoxPlot.pos(verifiedBoxPlot.b.high || 0)-x); height: 2; color: window.textMain }
+                                                Rectangle { x: verifiedBoxPlot.pos(verifiedBoxPlot.b.q1 || 0); y: 43; width: Math.max(1,verifiedBoxPlot.pos(verifiedBoxPlot.b.q3 || 0)-x); height: 40; color: window.accent; opacity: 0.65 }
+                                                Rectangle { x: verifiedBoxPlot.pos(verifiedBoxPlot.b.median || 0); y: 40; width: 2; height: 46; color: window.textMain }
+                                                Label { anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.margins: 8; color: window.textMain; text: "Low: " + verifiedBoxPlot.b.low + "    Q1: " + verifiedBoxPlot.b.q1 + "    Median: " + verifiedBoxPlot.b.median + "    Q3: " + verifiedBoxPlot.b.q3 + "    High: " + verifiedBoxPlot.b.high }
+                                            }
                                             GridLayout {
                                                 visible: (actionLayout.scientificView.matrix || []).length > 0
                                                 Layout.fillWidth: true

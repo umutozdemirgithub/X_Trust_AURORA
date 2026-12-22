@@ -42,7 +42,7 @@ def table_text(receipt, *, visible_limit=200):
 def _plot(view):
     from matplotlib.figure import Figure
     fig = Figure(figsize=(9.1, 5.3), dpi=150, facecolor='white')
-    ax = fig.add_subplot(111)
+    ax = fig.add_subplot(211 if view.get("boxplot") else 111)
     if view['matrix']:
         image = ax.imshow(view['matrix'], cmap='coolwarm', vmin=-1, vmax=1)
         labels = view['labels']
@@ -65,6 +65,11 @@ def _plot(view):
         ax.axis('off')
         ax.text(.5, .5, 'No verified plot available for this method', ha='center', va='center', transform=ax.transAxes)
     ax.set_title(view['method'].replace('_', ' ').title() + ' — Train-only analysis')
+    if view.get('boxplot'):
+        b=view['boxplot']; bx=fig.add_subplot(212)
+        bx.bxp([dict(med=b['median'],q1=b['q1'],q3=b['q3'],whislo=b['low'],whishi=b['high'],fliers=[])], vert=False, showfliers=False)
+        bx.set_yticks([]); bx.set_xlabel(view['xlabel'])
+        bx.set_title(f"Tukey box plot — {b['outlier_count']} outliers (count only)")
     fig.text(.02, .02, 'Receipt SHA-256: ' + view['sha256'], fontsize=7)
     fig.tight_layout(rect=(0, .05, 1, 1))
     return fig
