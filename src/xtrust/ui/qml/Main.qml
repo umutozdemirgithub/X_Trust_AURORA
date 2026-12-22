@@ -457,7 +457,7 @@ ApplicationWindow {
                                 property url custodyFolder
                                 property var validationInfo: scientificBridge.trustedLocal && validationUrl.toString() ? scientificBridge.publicKeyInfo(validationUrl) : ({})
                                 property var testInfo: scientificBridge.trustedLocal && testUrl.toString() ? scientificBridge.publicKeyInfo(testUrl) : ({})
-                                property bool keysReady: validationInfo.status === "READY" && testInfo.status === "READY" && validationInfo.fingerprint !== testInfo.fingerprint
+                                property bool keysReady: (custodyMode !== "local" || keyConsent.checked) && validationInfo.status === "READY" && testInfo.status === "READY" && validationInfo.fingerprint !== testInfo.fingerprint
                                 property int roleVersion: 0
                                 property string custodyMode: "local"
                                 property bool splitExpanded: true
@@ -606,8 +606,8 @@ ApplicationWindow {
                                 Label { visible:guided.step===2; Layout.fillWidth:true; wrapMode:Text.Wrap; color:window.textMuted; text:"Option A: generate two encrypted local keys. Option B: select public PEMs supplied by separate custodians. Only the public keys are used to seal data." }
                                 RowLayout {
                                     visible: guided.step === 2; Layout.fillWidth: true
-                                    PremiumButton { Layout.fillWidth: true; text: "A · Encrypted local keys"; highlighted: guided.custodyMode === "local"; onClicked: { if (guided.custodyMode !== "local") { guided.validationUrl=""; guided.testUrl=""; guided.custodyMode="local"; keyConsent.checked=false } } }
-                                    PremiumButton { Layout.fillWidth: true; text: "B · Independent custodian PEMs"; highlighted: guided.custodyMode === "external"; onClicked: { if (guided.custodyMode !== "external") { guided.validationUrl=""; guided.testUrl=""; guided.custodyMode="external"; keyConsent.checked=false } } }
+                                    PremiumButton { Layout.fillWidth: true; text: "A · Encrypted local keys"; highlighted: guided.custodyMode === "local"; onClicked: { if (guided.custodyMode !== "local") { guided.validationUrl=""; guided.testUrl=""; guided.custodyMode="local"; guided.keyStatus=""; guided.custodyFolder=""; keyConsent.checked=false } } }
+                                    PremiumButton { Layout.fillWidth: true; text: "B · Independent custodian PEMs"; highlighted: guided.custodyMode === "external"; onClicked: { if (guided.custodyMode !== "external") { guided.validationUrl=""; guided.testUrl=""; guided.custodyMode="external"; guided.keyStatus=""; guided.custodyFolder=""; keyConsent.checked=false } } }
                                 }
                                 CheckBox { visible: guided.step === 2 && guided.custodyMode === "local"; id: keyConsent; text: "I accept local research custody; use private local storage."; enabled: scientificBridge.trustedLocal }
                                 PremiumButton { visible: guided.step === 2 && guided.custodyMode === "local"; text: "Create encrypted local keys"; enabled: scientificBridge.trustedLocal && keyConsent.checked; onClicked: keyFolder.open() }
@@ -621,7 +621,7 @@ ApplicationWindow {
                                         Label { Layout.fillWidth:true; wrapMode:Text.WrapAnywhere; textFormat:Text.PlainText; color:modelData.info.status==="READY"?window.positive:window.textMuted; text:modelData.info.status==="READY" ? modelData.info.bits+"-bit RSA · "+modelData.info.path+"\nSHA-256: "+modelData.info.fingerprint : (modelData.info.message || "Not selected") }
                                     }
                                 }
-                                PremiumButton { visible:guided.step===2 && guided.keysReady; text:"Verify private/public key pair"; onClicked:custodyPrivateDialog.open() }
+                                PremiumButton { visible:guided.step===2 && guided.keysReady; text:"Verify private/public key pair"; enabled: guided.custodyMode === "local"; onClicked:custodyPrivateDialog.open() }
                                 Label { visible:guided.step===2 && !guided.keysReady; Layout.fillWidth:true; wrapMode:Text.Wrap; color:window.textMuted; text:"Two valid, different public keys are required." }
                                 PremiumButton { visible: guided.step === 2; text: guided.splitExpanded ? "Hide split settings" : "Show split settings"; onClicked: guided.splitExpanded = !guided.splitExpanded }
                                 GridLayout {
@@ -633,9 +633,10 @@ ApplicationWindow {
                                     Label { text: "Test %"; color: window.textMain }
                                     SpinBox { id: testPct; from: 1; to: 90; value: 15; editable: false }
                                     Label { text: "Seed"; color: window.textMain }
-                                    SpinBox { id: splitSeed; from: 0; to: 2147483647; value: 42; editable: true }
+                                    SpinBox { id: splitSeed; from: 0; to: 2147483647; value: 42; editable: true; enabled: splitMethod.currentText !== "temporal" }
                                 }
-                                Label { visible: guided.step === 2; text: "Train: " + (100-validationPct.value-testPct.value) + "% · " + (guided.custodyMode === "local" ? "Local custody" : "Independent custodian public keys") + " · Temporal requires sorted numeric timestamps · No private keys used for sealing."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                Label { visible: guided.step === 2; text: "Train: " + Math.max(0,100-validationPct.value-testPct.value) + "% · " + (guided.custodyMode === "local" ? "Local custody" : "Independent custodian public keys") + " · Temporal requires sorted numeric timestamps · No private keys used for sealing."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                Label { visible: guided.step === 2 && validationPct.value + testPct.value >= 100; text: "Validation and test must leave a positive training fraction."; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                 RowLayout {
                                     visible: guided.step === 2 && validationPct.value + testPct.value < 100
                                     Layout.fillWidth: true; spacing: 2
