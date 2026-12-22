@@ -257,13 +257,14 @@ class ScientificBridge(QObject):
             return False
 
     @Slot(QUrl, 'QVariantMap', str, result=bool)
-    def exportVerified(self, url, receipt, fmt):
+    @Slot(QUrl, 'QVariantMap', str, int, result=bool)
+    def exportVerified(self, url, receipt, fmt, dpi=300):
         """Only verified, train-only receipts; never overwrite existing files."""
         if not self.trustedLocal or not url.isLocalFile():
             return False
         try:
             from xtrust.application.verified_exports import save_new
-            save_new(url.toLocalFile(), receipt, fmt)
+            save_new(url.toLocalFile(), receipt, fmt, dpi=dpi)
             return True
         except (ValueError, TypeError, KeyError, OSError, OverflowError, ImportError, RuntimeError):
             return False

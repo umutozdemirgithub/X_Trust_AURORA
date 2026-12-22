@@ -1056,11 +1056,12 @@ ApplicationWindow {
                                         FileDialog { id: analysisExport; fileMode: FileDialog.SaveFile; nameFilters: ["Scientific receipt (*.json)"]; onAccepted: exportNotice.text = scientificBridge.exportAnalysis(selectedFile, actionLayout.outcome.result) ? "Export saved" : "Export rejected (choose a new file)" }
                                         FileDialog {
                                             id: exportPNGDialog
+                                            property int exportDpi: 300
                                             title: "Export verified scientific PNG"
                                             fileMode: FileDialog.SaveFile
                                             nameFilters: ["PNG (*.png)"]
                                             defaultSuffix: "png"
-                                            onAccepted: exportNotice.text = scientificBridge.exportVerified(selectedFile, actionLayout.outcome.result, "png")
+                                            onAccepted: exportNotice.text = scientificBridge.exportVerified(selectedFile, actionLayout.outcome.result, "png", exportDpi)
                                                 ? "Verified PNG saved" : "Export rejected (choose a new .png file)"
                                         }
                                         FileDialog {
@@ -1118,7 +1119,8 @@ ApplicationWindow {
                                                 spacing: 8
                                                 PremiumButton { text: "Copy table"; onClicked: exportNotice.text = scientificBridge.copyVerifiedTable(actionLayout.outcome.result) ? "Verified table copied" : "Copy rejected" }
                                                 PremiumButton { text: "CSV"; onClicked: exportCSVDialog.open() }
-                                                PremiumButton { text: "PNG"; enabled: resultStudio.hasChart; onClicked: exportPNGDialog.open() }
+                                                PremiumButton { text: "PNG 300 DPI"; enabled: resultStudio.hasChart; onClicked: { exportPNGDialog.exportDpi = 300; exportPNGDialog.open() } }
+                                                PremiumButton { text: "PNG 600 DPI"; enabled: resultStudio.hasChart; onClicked: { exportPNGDialog.exportDpi = 600; exportPNGDialog.open() } }
                                                 PremiumButton { text: "SVG"; enabled: resultStudio.hasChart; onClicked: exportSVGDialog.open() }
                                                 PremiumButton { text: "PDF"; onClicked: exportPDFDialog.open() }
                                             }

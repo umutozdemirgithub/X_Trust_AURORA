@@ -87,7 +87,9 @@ def _plot(view):
     return fig
 
 
-def render(receipt, fmt):
+def render(receipt, fmt, *, dpi=300):
+    if type(dpi) is not int or dpi not in (150, 300, 600):
+        raise ValueError('Unsupported export resolution')
     if fmt not in ALLOWED - {'csv'}:
         raise ValueError('Unsupported scientific rendering format')
     view = verified_view(receipt)
@@ -141,21 +143,21 @@ def render(receipt, fmt):
             for offset in range(0, len(entries), 51):
                 report_page('Verified Metric Appendix', entries[offset:offset+51])
     else:
-        fig.savefig(output, format=fmt, metadata={'Description': 'Verified TRAIN_CAPSULE_INTERNAL receipt ' + view['sha256']})
+        fig.savefig(output, format=fmt, dpi=dpi, metadata={'Description': 'Verified TRAIN_CAPSULE_INTERNAL receipt ' + view['sha256']})
     data = output.getvalue()
     if not 0 < len(data) <= MAX_EXPORT_BYTES:
         raise ValueError('Export exceeds bounded artifact budget')
     return data
 
 
-def save_new(path, receipt, fmt):
+def save_new(path, receipt, fmt, *, dpi=300):
     """Create-only write: prevents destructive overwrites or accidental data disclosure."""
     if fmt not in ALLOWED or not isinstance(path, (str, Path)):
         raise ValueError('Invalid export request')
     destination = Path(path)
     if destination.suffix.lower() != '.' + fmt or destination.name in ('', '.', '..'):
         raise ValueError('Export filename must match format')
-    content = (table_text(receipt).encode('utf-8-sig') if fmt == 'csv' else render(receipt, fmt))
+    content = (table_text(receipt).encode('utf-8-sig') if fmt == 'csv' else render(receipt, fmt, dpi=dpi))
     if len(content) > MAX_EXPORT_BYTES: raise ValueError('Export budget exceeded')
     with destination.open('xb') as out:
         out.write(content)

@@ -57,3 +57,15 @@ def test_method_specific_plot(method,result):
     v=verified_view(r)
     assert v['points'] and v['method']==method
     assert render(r,'png').startswith(b'\x89PNG')
+
+@pytest.mark.parametrize('dpi',[300,600])
+def test_publication_png_resolution(dpi):
+    from PIL import Image
+    with Image.open(io.BytesIO(render(sample(), 'png', dpi=dpi))) as image:
+        assert abs(image.info['dpi'][0]-dpi)<1
+        assert image.width == round(9.1*dpi)
+
+@pytest.mark.parametrize('dpi',[0, 1200, True, '600'])
+def test_invalid_resolution_rejected(dpi):
+    with pytest.raises(ValueError):
+        render(sample(), 'png', dpi=dpi)
