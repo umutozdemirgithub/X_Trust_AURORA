@@ -67,7 +67,7 @@ Rectangle {
         }
         RowLayout {
             Layout.fillWidth: true
-            Button { text: "Reset"; enabled: plot.verified; onClicked: plot.zoom = 1 }
+            Button { text: "Reset"; enabled: plot.verified; onClicked: { plot.zoom = 1; plot.panX = 0; plot.panY = 0 } }
             Button { text: "PNG"; enabled: plot.verified && plot.exportAllowed; onClicked: exportDialog.open() }
             Button {
                 text: "Full screen"; enabled: plot.verified && plot.allowFullscreen
