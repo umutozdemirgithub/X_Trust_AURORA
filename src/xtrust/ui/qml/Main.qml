@@ -1426,6 +1426,7 @@ ApplicationWindow {
                                 Repeater { model:prep.audit.blockers||[]; delegate:Label { required property string modelData; text:"Blocked: "+modelData; textFormat:Text.PlainText; color:window.purple; Layout.fillWidth:true; wrapMode:Text.Wrap } }
                                 Repeater { model:prep.audit.warnings||[]; delegate:Label { required property string modelData; text:"Review: "+modelData; textFormat:Text.PlainText; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap } }
                                 Label { text:"2 · Inner validation protocol"; color:window.accent; font.bold:true; font.pixelSize:16 }
+                                Label { text:"Choose a protocol, validate its folds, then explicitly register candidates. No outer holdout is unlocked by these steps."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 GridLayout {
                                     columns:width<600?2:4; Layout.fillWidth:true; enabled:!prep.cvJob
                                     Label { text:"Problem"; color:window.textMuted }
@@ -1434,8 +1435,8 @@ ApplicationWindow {
                                     ProjectCombo { id:cvMethod; objectName:"preprocessMethod"; Layout.fillWidth:true; model:(prep.audit.cv_methods||[]).filter(function(m){return m!=="stratified" || problem.currentText==="classification"}); onActivated:prep.invalidate() }
                                     Label { text:"Folds"; color:window.textMuted }
                                     SpinBox { id:cvFolds; from:2; to:10; value:5; onValueModified:prep.invalidate() }
-                                    Label { text:"Random seed"; color:window.textMuted }
-                                    SpinBox { id:cvSeed; from:0; to:2147483647; value:42; editable:true; onValueModified:prep.invalidate() }
+                                    Label { text:"Random seed"; color:window.textMuted; visible:cvMethod.currentText!=="walk_forward" }
+                                    SpinBox { id:cvSeed; visible:cvMethod.currentText!=="walk_forward"; from:0; to:2147483647; value:42; editable:true; onValueModified:prep.invalidate() }
                                     Label { visible:cvMethod.currentText==="walk_forward"; text:"Temporal gap"; color:window.textMuted }
                                     SpinBox { id:cvGap; visible:cvMethod.currentText==="walk_forward"; from:0; to:1000; value:0; onValueModified:prep.invalidate() }
                                     Label { text:"Primary metric"; color:window.textMuted }
@@ -1462,10 +1463,10 @@ ApplicationWindow {
                                 }
                                 Label { visible:prep.draft.status==="READY"; text:"3 · Freeze model candidates before inner CV"; color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 Label { visible:prep.draft.status==="READY"; text:"Registered candidates: "+prep.models.join(", ")+"  ·  Primary metric: "+primaryMetric.currentText; color:window.textMain; Layout.fillWidth:true; wrapMode:Text.Wrap }
-                                CheckBox { id:preregConfirm; objectName:"preregConfirm"; visible:prep.draft.status==="READY"; text:"Confirm candidate set and primary metric (not gate approval)." }
+                                CheckBox { id:preregConfirm; objectName:"preregConfirm"; visible:prep.draft.status==="READY"; enabled:!prep.cvJob && prep.registration.status!=="COMPLETED"; text:"Confirm candidate set and primary metric (not gate approval)." }
                                 PremiumButton {
                                     objectName:"preprocessRegister"; visible:prep.draft.status==="READY"; Layout.fillWidth:true
-                                    text:"Preregister inner CV candidates"; enabled:preregConfirm.checked && prep.registration.status!=="COMPLETED"
+                                    text:"Preregister inner CV candidates"; enabled:preregConfirm.checked && prep.registration.status!=="COMPLETED" && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running
                                     onClicked:prep.registration=scientificBridge.workbenchExecute("Artifact & Run Binding","sealed_cv_register",JSON.stringify({protocol:prep.draft.protocol,models:prep.models,primary_metric:primaryMetric.currentText}))
                                 }
                                 Label { visible:!!prep.registration.status; color:prep.registration.status==="COMPLETED"?window.positive:window.purple; text:prep.registration.status==="COMPLETED"?"Registration saved · G03 not approved · test remains blocked":(prep.registration.message||prep.registration.status||""); Layout.fillWidth:true; wrapMode:Text.Wrap }
