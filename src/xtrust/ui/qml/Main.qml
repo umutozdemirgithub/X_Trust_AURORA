@@ -593,8 +593,8 @@ ApplicationWindow {
                                         Label { visible: !actionLayout.guidedAnalysisMode && mode.currentText !== "Expert" && window.activeModule === "Data Analysis"; text: window.activeVault === "" ? "First import and seal a dataset in Data Hub." : "This method is not available in the current research access profile. Choose another analysis."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                         function runGuided() {
                                                     var cols = [], opts = {}
-                                                    for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c.checked) cols.push(c.modelData) }
-                                                    for (var j=0; j<analysisOptions.count; j++) { var o=analysisOptions.itemAt(j); opts[o.modelData.name]=o.entered }
+                                                    for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) cols.push(c.modelData) }
+                                                    for (var j=0; j<analysisOptions.count; j++) { var o=analysisOptions.itemAt(j); if (!o || !o.validInput) { actionLayout.outcome = {status: "REJECTED", message: "Enter valid numeric values in the analysis settings."}; return }; opts[o.modelData.name]=o.entered }
                                                     if (!cols.length) { actionLayout.outcome = {status: "REJECTED", message: "Select at least one column below."}; return }
                                                     actionLayout.outcome = scientificBridge.guidedAnalysis(closureTab.currentText, actionPicker.currentText, window.activeVault, cols, opts)
                                                     if (actionLayout.outcome.status === "COMPLETED" && actionLayout.outcome.result.job) { actionLayout.analysisJob=actionLayout.outcome.result.job; analysisPoll.start() }
@@ -624,8 +624,8 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             Label { text: "Choose columns for this analysis (training data only). Select the target last when required."; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                             RowLayout {
-                                                PremiumButton { text: "Select All"; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=true } }
-                                                PremiumButton { text: "Clear All"; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=false } }
+                                                PremiumButton { text: "Select All"; enabled: !analysisPoll.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=true } }
+                                                PremiumButton { text: "Clear All"; enabled: !analysisPoll.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=false } }
                                                 TextField { id: columnSearch; placeholderText: "Find column"; Layout.fillWidth: true }
                                             }
                                             ScrollView {
@@ -641,7 +641,7 @@ ApplicationWindow {
                                                 Repeater {
                                                     id: analysisColumns
                                                     model: window.activeAnalysisColumns
-                                                    delegate: CheckBox { required property string modelData; text: modelData; checked: false; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
+                                                    delegate: CheckBox { required property string modelData; text: modelData; checked: window.activeColumns.indexOf(modelData) >= 0; enabled: !analysisPoll.running; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
                                                 }
                                             }
                                             }
@@ -651,8 +651,14 @@ ApplicationWindow {
                                                 delegate: RowLayout {
                                                     required property var modelData
                                                     property alias entered: optionValue.text
-                                                    Label { text: modelData.name; color: window.textMain }
-                                                    TextField { id: optionValue; text: modelData.default; Layout.fillWidth: true }
+                                                    property bool validInput: optionValue.text.trim().length > 0 && optionValue.acceptableInput
+                                                    Label { text: modelData.label || modelData.name; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                                    TextField {
+                                                        id: optionValue; text: modelData.default; Layout.fillWidth: true
+                                                        enabled: !analysisPoll.running
+                                                        placeholderText: modelData.kind === "int" ? "Whole number" : "Numeric value"
+                                                        validator: RegularExpressionValidator { regularExpression: modelData.kind === "int" ? /[+-]?[0-9]+/ : /[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/ }
+                                                    }
                                                 }
                                             }
 

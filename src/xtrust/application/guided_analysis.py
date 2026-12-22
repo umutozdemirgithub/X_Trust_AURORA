@@ -13,11 +13,20 @@ OPTIONS = {
     'welch': [('fs','float','1'),('segment','int','32')], 'fuzzy_duplicates': [('threshold','float','0.8')],
 }
 
+LABELS = {
+    'lower': 'Lower bound', 'upper': 'Upper bound', 'period': 'Season length (samples)',
+    'resamples': 'Bootstrap repetitions', 'seed': 'Random seed', 'confidence': 'Confidence level (0–1)',
+    'points': 'Density grid points', 'neighbors': 'Nearest neighbors', 'bins': 'Histogram bins',
+    'components': 'Principal components', 'perplexity': 't-SNE perplexity', 'k': 'Number of clusters',
+    'lags': 'Maximum lag (samples)', 'fs': 'Sampling frequency (Hz)', 'segment': 'Segment length (samples)',
+    'threshold': 'Similarity threshold (0–1)',
+}
+
 def fields(action):
     method = action.removeprefix('sealed_')
     if not action.startswith('sealed_') or method not in ALL_METHODS:
         return []
-    return [dict(name=n, kind=k, default=v) for n,k,v in OPTIONS.get(method, [])]
+    return [dict(name=n, kind=k, default=v, label=LABELS[n]) for n,k,v in OPTIONS.get(method, [])]
 
 def parameters(action, vault, columns, values):
     if not action.startswith('sealed_') or action[7:] not in ALL_METHODS:
