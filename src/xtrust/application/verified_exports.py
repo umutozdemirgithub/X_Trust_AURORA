@@ -55,7 +55,7 @@ def _plot(view):
         if view['style'] == 'scatter':
             ax.scatter(x, y, s=17)
         elif view['style'] == 'bar':
-            ax.bar(x, y, width=.7)
+            ax.bar(x, y, width=[b-a for a,b in zip(view['histogram_edges'],view['histogram_edges'][1:])] if view.get('histogram_edges') else .7)
         else:
             ax.plot(x, y, linewidth=1.6)
         ax.set_xlabel(view['xlabel'])

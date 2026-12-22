@@ -17,9 +17,14 @@ def presentation(receipt):
                 if len(rows)>=200: break
                 flatten(v, f'{path}[{i}]')
         else: rows.append({'label':path or 'Result','value':str(value) if value is not None else 'Unavailable'})
-    flatten(result)
+    flatten({k:v for k,v in result.items() if k!='histogram'} if method=='summary' and isinstance(result,dict) else result)
     pairs=[]; xlabel=''; ylabel=''; style='line'
-    if method=='kde': pairs=result['points']; xlabel='Value'; ylabel='Density'
+    if method=='summary' and 'histogram' in result:
+        h=result['histogram']; edges=h['edges']; counts=h['counts']
+        if len(edges)!=len(counts)+1 or any(b<=a for a,b in zip(edges,edges[1:])) or any(type(c) is not int or c<0 for c in counts) or sum(counts)!=p['complete_cases']:
+            raise ValueError('Invalid histogram')
+        pairs=[((a+b)/2,c) for a,b,c in zip(edges,edges[1:],counts)]; xlabel='Training feature value'; ylabel='Frequency'; style='bar'
+    elif method=='kde': pairs=result['points']; xlabel='Value'; ylabel='Density'
     elif method=='normal_qq': pairs=result; xlabel='Theoretical quantile'; ylabel='Observed quantile'; style='scatter'
     elif method=='acf': pairs=list(enumerate(result)); xlabel='Lag'; ylabel='Autocorrelation'; style='scatter'
     elif method=='welch': pairs=list(zip(result['frequency'],result['values'])); xlabel='Frequency (Hz)'; ylabel=result['unit']
@@ -63,7 +68,7 @@ def presentation(receipt):
     if method=='class_balance' and result['ratio']>2:
         advice.append('Class imbalance detected; consider stratified validation and balanced metrics.')
     if p['complete_cases']<p['train_rows']: advice.append('Incomplete observations excluded from complete-case calculations; review missingness.')
-    view=dict(rows=rows,points=points,matrix=matrix,labels=labels,xlabel=xlabel,ylabel=ylabel,style=style,advice=advice,method=method,sha256=receipt['sha256'],train_rows=p['train_rows'],complete_cases=p['complete_cases'])
+    view=dict(histogram_edges=result['histogram']['edges'] if method=='summary' and 'histogram' in result else [],rows=rows,points=points,matrix=matrix,labels=labels,xlabel=xlabel,ylabel=ylabel,style=style,advice=advice,method=method,sha256=receipt['sha256'],train_rows=p['train_rows'],complete_cases=p['complete_cases'])
     from xtrust.application.scientific_advisor import details
     view['advisor_details']=details(method,view)
     return view

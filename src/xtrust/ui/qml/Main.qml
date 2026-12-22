@@ -828,7 +828,15 @@ ApplicationWindow {
                                                 var r = scientificBridge.analysisStatus(actionLayout.analysisJob)
                                                 if (r.status !== "COMPLETED") { actionLayout.outcome = r; stop(); return }
                                                 actionLayout.outcome = {status: r.result.state, result: r.result.result, message: r.result.error || ""}
-                                                if (["COMPLETED", "FAILED", "CANCELLED"].indexOf(r.result.state) >= 0) stop()
+                                                if (["COMPLETED", "FAILED", "CANCELLED"].indexOf(r.result.state) >= 0) {
+                                                    stop()
+                                                    if (r.result.state === "COMPLETED") Qt.callLater(function() {
+                                                        if (window.activeModule !== "Data Analysis" || !resultStudio.visible) return
+                                                        var f=workspaceScroll.contentItem
+                                                        var pos=resultStudio.mapToItem(f.contentItem,0,0)
+                                                        f.contentY=Math.max(0,Math.min(pos.y, f.contentHeight-f.height))
+                                                    })
+                                                }
                                             }
                                         }
                                         property var batchRun: ({running:false, rows:[]})
@@ -1044,8 +1052,10 @@ ApplicationWindow {
                                                 ? "Verified CSV saved" : "Export rejected (choose a new .csv file)"
                                         }
                                         ColumnLayout {
+                                            id: resultStudio
                                             visible: !!actionLayout.scientificView.method
                                             Layout.fillWidth: true
+                                            Label { text: "SCIENTIFIC RESULTS STUDIO"; font.pixelSize: 20; font.bold: true; color: window.accent }
                                             Label { text: "TRAIN ONLY · " + (actionLayout.scientificView.method || ""); color: window.accent; font.bold: true }
                                             Label { text: "Complete cases: " + (actionLayout.scientificView.complete_cases || 0) + " / " + (actionLayout.scientificView.train_rows || 0); color: window.textMain }
                                             Flow {
@@ -1053,8 +1063,8 @@ ApplicationWindow {
                                                 spacing: 8
                                                 PremiumButton { text: "Copy table"; onClicked: exportNotice.text = scientificBridge.copyVerifiedTable(actionLayout.outcome.result) ? "Verified table copied" : "Copy rejected" }
                                                 PremiumButton { text: "CSV"; onClicked: exportCSVDialog.open() }
-                                                PremiumButton { text: "PNG"; onClicked: exportPNGDialog.open() }
-                                                PremiumButton { text: "SVG"; onClicked: exportSVGDialog.open() }
+                                                PremiumButton { text: "PNG"; enabled: scientificPlot.visible || (actionLayout.scientificView.matrix || []).length > 0; onClicked: exportPNGDialog.open() }
+                                                PremiumButton { text: "SVG"; enabled: scientificPlot.visible || (actionLayout.scientificView.matrix || []).length > 0; onClicked: exportSVGDialog.open() }
                                                 PremiumButton { text: "PDF"; onClicked: exportPDFDialog.open() }
                                             }
                                             PremiumButton { text: "Export verified scientific receipt (JSON)"; onClicked: analysisExport.open() }
@@ -1070,6 +1080,9 @@ ApplicationWindow {
                                                 provenance: actionLayout.scientificView.sha256 || ""
                                                 numericX: true
                                                 scatter: actionLayout.scientificView.style === "scatter"
+                                                bars: actionLayout.scientificView.style === "bar"
+                                                xLabel: actionLayout.scientificView.xlabel || ""
+                                                yLabel: actionLayout.scientificView.ylabel || ""
                                                 caption: actionLayout.scientificView.method || "Verified science"
                                                 sourceLabel: "Train-only receipt"
                                                 exportAllowed: false
@@ -1098,6 +1111,7 @@ ApplicationWindow {
                                                     }
                                                 }
                                             }
+                                            Label { visible: !scientificPlot.visible && !(actionLayout.scientificView.matrix || []).length; text: "No chart available for this result. See verified numerical results below."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                             Label { text: "Numerical results"; color: window.accent; font.bold: true; visible: (actionLayout.scientificView.rows || []).length > 0 }
                                             Repeater { model: actionLayout.scientificView.rows || []; delegate: RowLayout { required property var modelData; Layout.fillWidth: true; Label { text: modelData.label; textFormat: Text.PlainText; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap } Label { text: modelData.value; textFormat: Text.PlainText; color: window.textMain; Layout.maximumWidth: 280; wrapMode: Text.Wrap } } }
                                             Label { text: "Scientific interpretation limits"; color: window.accent; font.bold: true }

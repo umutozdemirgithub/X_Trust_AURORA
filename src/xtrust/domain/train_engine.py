@@ -74,6 +74,13 @@ def _analyze_rows(data,kinds,rows,*,method,columns,options,dataset_hash,contract
     def series():
         if len(columns)!=1: raise ValueError('Single column required')
         return [r[0] for r in numeric()]
+    def summary():
+        import numpy as np
+        x=series()
+        result=quality.robust_summary(x)
+        counts, edges=np.histogram(x,bins=min(32,max(5,int(len(x)**.5))))
+        result["histogram"]={"edges":edges.tolist(),"counts":counts.tolist()}
+        return result
     def q():
         return Dataset(tuple(columns),tuple(selected),tuple(data.roles[i] for i in indices)).quality()
     def profile():
@@ -121,7 +128,7 @@ def _analyze_rows(data,kinds,rows,*,method,columns,options,dataset_hash,contract
         'duplicates':lambda:{'exact_duplicates':q()['duplicate_rows']},
         'fuzzy_duplicates':fuzzy,'label_conflicts':lambda:label_conflicts(clean),
         'embedding_shift':lambda:embedding_shift(numeric()),
-        'summary':lambda:quality.robust_summary(series()),'mean_interval':lambda:mean_interval(series(),**options),'kde':lambda:gaussian_kde(series(),**options),'normal_qq':lambda:qq_normal(series()),'anderson_normal':anderson_normal,'bootstrap_mean':lambda:bootstrap_mean(series(),**options),
+        'summary':summary,'mean_interval':lambda:mean_interval(series(),**options),'kde':lambda:gaussian_kde(series(),**options),'normal_qq':lambda:qq_normal(series()),'anderson_normal':anderson_normal,'bootstrap_mean':lambda:bootstrap_mean(series(),**options),
         'format_audit':format_check,'range_audit':lambda:range_audit(series(),**options),'separability':separation,'train_window_drift':drift,
         'shape':lambda:expanded.shape(series()),'shapiro':lambda:quality.normality(series()),
         'zero_mass':lambda:zero_mass(series()),'iqr_outliers':lambda:{'count':describe(series())['iqr_outliers']},

@@ -1,0 +1,19 @@
+from xtrust.domain.dataset import Dataset,Role
+from xtrust.domain.schema import Kind
+from xtrust.domain.split_generation import generate_split
+from xtrust.domain.train_capsule import create_capsule,analyze_capsule
+from xtrust.application.verified_exports import verified_view,render
+
+def test_histogram_uses_only_train_and_exports():
+    data=Dataset(('x','y','time'),tuple((i,i*2,i) for i in range(120)),(Role.FEATURE,Role.TARGET,Role.TIME))
+    kinds=(Kind.INTEGER,)*3
+    plan=generate_split(data,kinds,method='temporal')
+    raw,sha=create_capsule(data,kinds,plan)
+    r=analyze_capsule(raw,sha,method='summary',columns=['x'])
+    h=r['payload']['result']['histogram']
+    assert sum(h['counts'])==len(plan.train)
+    assert h['edges'][0]==0 and h['edges'][-1]==max(plan.train)
+    v=verified_view(r)
+    assert v['style']=='bar' and sum(p['y'] for p in v['points'])==len(plan.train)
+    assert render(r,'png').startswith(b'\x89PNG')
+    assert render(r,'svg').startswith(b'<?xml')

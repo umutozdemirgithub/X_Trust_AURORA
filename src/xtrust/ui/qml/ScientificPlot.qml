@@ -8,6 +8,9 @@ Rectangle {
     property var points: []
     property bool numericX: false
     property bool scatter: false
+    property bool bars: false
+    property string xLabel: ""
+    property string yLabel: ""
     property bool exportAllowed: true
     property string sourceLabel: "Verified source"
     property string provenance: ""
@@ -76,6 +79,7 @@ Rectangle {
             }
             Label { id: exportStatus; color: plot.ink; font.pixelSize: 10; Layout.fillWidth: true }
         }
+        Label { text: plot.yLabel; visible: text.length > 0; color: plot.ink }
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -104,6 +108,7 @@ Rectangle {
                         if (!isFinite(x)) return
                         xmin = Math.min(xmin, x); xmax = Math.max(xmax, x)
                     }
+                    if (plot.bars) min = Math.min(0,min)
                     if (max === min) { max = min + 1; min = min - 1 }
                     var baseline = min + (max - min) / 2
                     var range = (max - min) / plot.zoom
@@ -118,10 +123,11 @@ Rectangle {
                         var xv = plot.numericX ? Number(plot.points[j].x) : j
                         var px = 14 + (xmax === xmin ? 0.5 : (xv-xmin)/(xmax-xmin)) * (width-24) + plot.panX
                         var py = 7 + (1 - (val-min)/(max-min)) * (height-23) + plot.panY
-                        if (plot.scatter) { ctx.moveTo(px+2,py); ctx.arc(px,py,2,0,2*Math.PI) }
+                        if (plot.bars) { var bw=(width-24)/Math.max(1,plot.points.length)*0.85; var zero=7+(1-(0-min)/(max-min))*(height-23)+plot.panY; ctx.fillStyle=plot.accent; ctx.fillRect(px-bw/2,Math.min(py,zero),bw,Math.abs(zero-py)) }
+                        else if (plot.scatter) { ctx.moveTo(px+2,py); ctx.arc(px,py,2,0,2*Math.PI) }
                         else if (j === 0) ctx.moveTo(px,py); else ctx.lineTo(px,py)
                     }
-                    if (plot.scatter) ctx.fill(); else ctx.stroke()
+                    if (!plot.bars) { if (plot.scatter) ctx.fill(); else ctx.stroke() }
                     if (plot.hoverIndex >= 0 && plot.hoverIndex < plot.points.length) {
                         var h = plot.points[plot.hoverIndex]
                         var hx = plot.numericX ? Number(h.x) : plot.hoverIndex
@@ -136,6 +142,7 @@ Rectangle {
                     function onProvenanceChanged() { canvas.requestPaint() }
                     function onZoomChanged() { canvas.requestPaint() }
                     function onNumericXChanged() { canvas.requestPaint() }
+                    function onBarsChanged() { canvas.requestPaint() }
                     function onScatterChanged() { canvas.requestPaint() }
                     function onPanXChanged() { canvas.requestPaint() }
                     function onPanYChanged() { canvas.requestPaint() }
@@ -184,7 +191,7 @@ Rectangle {
         }
         Label {
             visible: plot.verified
-            text: plot.sourceLabel + ": " + plot.provenance.slice(0, 16) + "…"
+            text: (plot.xLabel ? plot.xLabel + " · " : "") + plot.sourceLabel + ": " + plot.provenance.slice(0, 16) + "…"
             color: plot.ink
             font.pixelSize: 10
             Accessible.name: "Scientific plot provenance"
@@ -215,6 +222,9 @@ Rectangle {
                     item.points = plot.points
                     item.numericX = plot.numericX
                     item.scatter = plot.scatter
+                    item.bars = plot.bars
+                    item.xLabel = plot.xLabel
+                    item.yLabel = plot.yLabel
                     item.exportAllowed = false
                     item.sourceLabel = plot.sourceLabel
                     item.provenance = plot.provenance
