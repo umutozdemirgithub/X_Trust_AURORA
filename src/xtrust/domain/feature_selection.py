@@ -24,3 +24,25 @@ def advanced_selector(method):
     if method.startswith('rfe_'):
         return RFE(model, n_features_to_select=0.5, step=0.25)
     raise ValueError('Unknown selection method')
+
+
+def fitted_selection_audit(transformer):
+    """Inspect a fitted preprocessing pipeline without fitting or reading rows.
+
+    Positions refer to the transformed feature space, not raw columns.
+    """
+    import numpy as np
+    from sklearn.utils.validation import check_is_fitted
+    if not isinstance(transformer, Pipeline) or 'selection' not in transformer.named_steps:
+        raise ValueError('No fitted feature selection stage')
+    selector = transformer.named_steps['selection']
+    if isinstance(selector, Pipeline):
+        selector = selector.named_steps['filter']
+    check_is_fitted(selector)
+    mask = np.asarray(selector.get_support(), dtype=bool)
+    if mask.ndim != 1 or not mask.size or not mask.any():
+        raise ValueError('Feature selection produced no usable features')
+    return {'scope': 'FITTED_TRAINING_SELECTOR', 'coordinate_space': 'TRANSFORMED_FEATURES',
+            'input_count': int(mask.size), 'selected_count': int(mask.sum()),
+            'selected_positions': np.flatnonzero(mask).tolist(),
+            'excluded_positions': np.flatnonzero(~mask).tolist()}
