@@ -1415,13 +1415,17 @@ ApplicationWindow {
                                 }
                                 Label { text:"1 · Train-only pipeline audit"; color:window.accent; font.bold:true; font.pixelSize:16 }
                                 Label { text:"Target: "+(prep.audit.target?prep.audit.target.name+" ("+prep.audit.target.kind+")":"—")+"   ·   Outer split: "+(prep.audit.split_method||"—"); color:window.textMain; Layout.fillWidth:true; wrapMode:Text.Wrap; textFormat:Text.PlainText }
-                                Label { text:"Choose fold-local imputation and scaling. Categorical encoding remains one-hot (unknown categories ignored). Changes require a new CV draft."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
+                                Label { text:"Choose fold-local imputation, clipping, transformation and scaling. Categorical encoding remains one-hot (unknown categories ignored). Changes require a new CV draft."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 GridLayout {
                                     columns: width<600?2:4; Layout.fillWidth:true; enabled:!prep.cvJob
                                     Label { text:"Numeric imputation"; color:window.textMuted }
                                     ProjectCombo { id:numImpute; model:["median","mean","most_frequent"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Scaling"; color:window.textMuted }
                                     ProjectCombo { id:numScale; model:["standard","robust","minmax","none"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
+                                    Label { text:"Outlier treatment"; color:window.textMuted }
+                                    ProjectCombo { id:numClip; model:["none","quantile_clip"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
+                                    Label { text:"Numeric transformation"; color:window.textMuted }
+                                    ProjectCombo { id:numTransform; model:["none","signed_log1p"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Categorical imputation"; color:window.textMuted }
                                     ProjectCombo { id:catImpute; model:["most_frequent","constant"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                 }
@@ -1460,7 +1464,7 @@ ApplicationWindow {
                                 PremiumButton {
                                     objectName:"preprocessDraft"; text:"Validate and save CV draft"; highlighted:true; Layout.fillWidth:true
                                     enabled:!prep.cvJob && !!window.activeVault && (prep.audit.blockers||[]).length===0 && cvMethod.currentText!=="" && !analysisPoll.running && !actionLayout.batchRun.running
-                                    onClicked: { prep.invalidate(); prep.draft=scientificBridge.preprocessingDraft(window.activeVault,problem.currentText,cvMethod.currentText,cvFolds.value,primaryMetric.model,cvSeed.value,cvMethod.currentText==="walk_forward"?cvGap.value:0,{numeric_imputation:numImpute.currentText,scaling:numScale.currentText,categorical_imputation:catImpute.currentText}) }
+                                    onClicked: { prep.invalidate(); prep.draft=scientificBridge.preprocessingDraft(window.activeVault,problem.currentText,cvMethod.currentText,cvFolds.value,primaryMetric.model,cvSeed.value,cvMethod.currentText==="walk_forward"?cvGap.value:0,{numeric_imputation:numImpute.currentText,scaling:numScale.currentText,categorical_imputation:catImpute.currentText,outliers:numClip.currentText,transformation:numTransform.currentText}) }
                                 }
                                 Label { visible:!!prep.draft.status; text:prep.draft.status==="READY"?"Validated fold plan · no fit or approval":(prep.draft.message||prep.draft.status||""); Layout.fillWidth:true; wrapMode:Text.Wrap; color:prep.draft.status==="READY"?window.positive:window.purple }
                                 Repeater {

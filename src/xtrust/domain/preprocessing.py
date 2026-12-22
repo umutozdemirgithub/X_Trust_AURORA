@@ -12,18 +12,20 @@ PIPELINE_ID = 'fold_local_median_scale_mode_onehot_v1'
 
 
 def normalize_policy(policy):
-    defaults = {'numeric_imputation':'median','scaling':'standard','categorical_imputation':'most_frequent'}
+    defaults = {'numeric_imputation':'median','scaling':'standard','categorical_imputation':'most_frequent','outliers':'none','transformation':'none'}
     if policy is None: return defaults
     if type(policy) is not dict or set(policy)-set(defaults): raise ValueError('Unsupported preprocessing policy')
     result = {**defaults, **policy}
-    allowed = {'numeric_imputation':('median','mean','most_frequent'), 'scaling':('standard','robust','minmax','none'), 'categorical_imputation':('most_frequent','constant')}
+    allowed = {'numeric_imputation':('median','mean','most_frequent'), 'scaling':('standard','robust','minmax','none'), 'categorical_imputation':('most_frequent','constant'),'outliers':('none','quantile_clip'),'transformation':('none','signed_log1p')}
     if any(type(v) is not str or v not in allowed[k] for k,v in result.items()): raise ValueError('Unsupported preprocessing strategy')
     return result
 
 
 def pipeline_id(protocol):
     policy = normalize_policy(protocol.get('preprocessing'))
-    return PIPELINE_ID if policy == normalize_policy(None) else 'fold_local_custom_v1:'+digest(canonical_json(policy))
+    if policy == normalize_policy(None): return PIPELINE_ID
+    identity = {k:v for k,v in policy.items() if k not in ('outliers','transformation') or v != 'none'}
+    return 'fold_local_custom_v1:'+digest(canonical_json(identity))
 
 
 def build_transformer(numeric, categorical, policy=None):
@@ -34,17 +36,17 @@ def build_transformer(numeric, categorical, policy=None):
     from sklearn.impute import SimpleImputer
     from sklearn.pipeline import Pipeline
     policy = normalize_policy(policy)
-    if not isinstance(policy, dict) or set(policy)-{'numeric_imputation','scaling','categorical_imputation'}:
-        raise ValueError('Unsupported preprocessing policy')
-    impute=policy.get('numeric_imputation','median')
-    scale=policy.get('scaling','standard')
-    cat=policy.get('categorical_imputation','most_frequent')
+    impute=policy['numeric_imputation']
+    scale=policy['scaling']
+    cat=policy['categorical_imputation']
     scalers={'standard':StandardScaler,'robust':RobustScaler,'minmax':MinMaxScaler,'none':None}
-    if impute not in ('median','mean','most_frequent') or scale not in scalers or cat not in ('most_frequent','constant'):
-        raise ValueError('Unsupported preprocessing strategy')
+    from sklearn.preprocessing import FunctionTransformer
+    from .preprocessing_transforms import QuantileClipper, signed_log1p
     transforms = []
     if numeric:
         steps=[('impute',SimpleImputer(strategy=impute))]
+        if policy['outliers']=='quantile_clip': steps.append(('clip',QuantileClipper()))
+        if policy['transformation']=='signed_log1p': steps.append(('transform',FunctionTransformer(signed_log1p)))
         if scalers[scale] is not None: steps.append(('scale',scalers[scale]()))
         transforms.append(('numeric',Pipeline(steps),numeric))
     if categorical:
