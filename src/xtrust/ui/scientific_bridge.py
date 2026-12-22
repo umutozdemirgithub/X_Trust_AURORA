@@ -71,6 +71,14 @@ class ScientificBridge(QObject):
         except (ValueError, PermissionError, KeyError, OSError, RuntimeError):
             return {'status': 'REJECTED'}
 
+    @Slot(str, str, 'QVariantList', result='QVariantList')
+    def batchPlan(self, tab, vault, columns):
+        from xtrust.application.analysis_batch import plan_batch
+        try:
+            return plan_batch(self.workbenchStatus(tab)['routes'], vault, columns)
+        except (ValueError, TypeError):
+            return []
+
     @Slot(str, result='QVariantList')
     def analysisFields(self, action):
         from xtrust.application.guided_analysis import fields

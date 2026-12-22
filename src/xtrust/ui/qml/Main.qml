@@ -545,13 +545,14 @@ ApplicationWindow {
                                             for (var i=0;i<routes.length;i++) if (routes[i].action.indexOf("sealed_") === 0 && routes[i].execution_status === "TRUSTED_LOCAL_AVAILABLE") { actionPicker.currentIndex=i; return }
                                         }
                                         Component.onCompleted: Qt.callLater(chooseSafeRoute)
-                                        onInfoChanged: { outcome = ({}); Qt.callLater(chooseSafeRoute) }
+                                        onInfoChanged: { outcome = ({}); batchRows = []; batchChecked = false; Qt.callLater(chooseSafeRoute) }
                                         onSelectedChanged: { outcome = ({}); analysisJob = "" }
                                         Connections {
                                             target: projectBridge
                                             function onChanged() {
                                                 actionLayout.outcome = ({})
                                                 actionLayout.analysisJob = ""
+                                                actionLayout.batchRows = []; actionLayout.batchChecked = false
                                                 actionParameters.text = "{}"
                                             }
                                         }
@@ -619,6 +620,32 @@ ApplicationWindow {
                                             enabled: !analysisPoll.running && actionLayout.selected.execution_status === "TRUSTED_LOCAL_AVAILABLE"
                                             onClicked: actionLayout.runGuided()
                                         }
+                                        PremiumButton {
+                                            text: "Check available analyses"
+                                            visible: actionLayout.guidedAnalysisMode
+                                            enabled: !analysisPoll.running
+                                            onClicked: {
+                                                var cols = []
+                                                for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) cols.push(c.modelData) }
+                                                actionLayout.batchRows = cols.length ? scientificBridge.batchPlan(closureTab.currentText, window.activeVault, cols) : []
+                                                actionLayout.batchChecked = true
+                                            }
+                                        }
+                                        property var batchRows: []
+                                        property bool batchChecked: false
+                                        Label {
+                                            visible: actionLayout.batchChecked && actionLayout.guidedAnalysisMode
+                                            text: actionLayout.batchRows.length ? "Methods on this page — settings check only, not scientific compatibility" : "Select columns to check available methods."
+                                            color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true
+                                        }
+                                        Repeater {
+                                            model: actionLayout.guidedAnalysisMode ? actionLayout.batchRows : []
+                                            delegate: Label {
+                                                required property var modelData
+                                                text: modelData.action.replace(/^sealed_/, "").replace(/_/g, " ") + " — " + (modelData.status === "READY" ? "Settings ready" : modelData.status === "BLOCKED" ? "Access unavailable" : "Settings required")
+                                                color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true
+                                            }
+                                        }
                                         ColumnLayout {
                                             visible: actionLayout.guidedAnalysisMode
                                             Layout.fillWidth: true
@@ -641,7 +668,7 @@ ApplicationWindow {
                                                 Repeater {
                                                     id: analysisColumns
                                                     model: window.activeAnalysisColumns
-                                                    delegate: CheckBox { required property string modelData; text: modelData; checked: window.activeColumns.indexOf(modelData) >= 0; enabled: !analysisPoll.running; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
+                                                    delegate: CheckBox { required property string modelData; text: modelData; checked: window.activeColumns.indexOf(modelData) >= 0; onToggled: { actionLayout.batchRows = []; actionLayout.batchChecked = false }; enabled: !analysisPoll.running; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
                                                 }
                                             }
                                             }
