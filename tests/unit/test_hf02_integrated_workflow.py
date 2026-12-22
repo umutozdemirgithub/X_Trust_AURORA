@@ -237,6 +237,12 @@ def qml_probe(routes_only=False):
             guided.setProperty('validationUrl',generated['validation'])
             guided.setProperty('testUrl',generated['test'])
             QTest.qWait(100)
+            consent=get('localCustodyConsent')
+            assert not consent.property('checked')
+            assert not get('sealDataset').property('enabled'), 'Local custody requires explicit consent'
+            consent.setProperty('checked',True)
+            QTest.qWait(100)
+            assert guided.property('keysReady'), 'Consented local keys must be ready'
             click('sealDataset')
             assert root.property('activeVault'),variant(guided.property('outcome'))
             bridge.navigate('Data Analysis')
