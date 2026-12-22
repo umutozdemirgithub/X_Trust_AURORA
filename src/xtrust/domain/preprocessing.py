@@ -14,8 +14,8 @@ PIPELINE_ID = 'fold_local_median_scale_mode_onehot_v1'
 def normalize_policy(policy):
     defaults = {'numeric_imputation':'median','scaling':'standard','categorical_imputation':'most_frequent','outliers':'none','transformation':'none'}
     if policy is None: return defaults
-    if type(policy) is not dict or set(policy)-set(defaults)-{'columns','engineering','selection'}: raise ValueError('Unsupported preprocessing policy')
-    result = {**defaults, **{k:v for k,v in policy.items() if k not in ("columns","engineering","selection")}}
+    if type(policy) is not dict or set(policy)-set(defaults)-{'columns','engineering','selection','numeric_order'}: raise ValueError('Unsupported preprocessing policy')
+    result = {**defaults, **{k:v for k,v in policy.items() if k not in ("columns","engineering","selection","numeric_order")}}
     allowed = {'numeric_imputation':('median','mean','most_frequent'), 'scaling':('standard','robust','minmax','none'), 'categorical_imputation':('most_frequent','constant'),'outliers':('none','quantile_clip'),'transformation':('none','signed_log1p')}
     if any(type(v) is not str or v not in allowed[k] for k,v in result.items()): raise ValueError('Unsupported preprocessing strategy')
     overrides = policy.get('columns', {})
@@ -31,6 +31,10 @@ def normalize_policy(policy):
         value = policy.get(key,'none')
         if type(value) is not str or value not in choices: raise ValueError('Unsupported '+key)
         if value != 'none': result[key] = value
+    order = policy.get('numeric_order', 'clip_transform_scale')
+    if order not in ('clip_transform_scale', 'transform_clip_scale'):
+        raise ValueError('Unsupported numeric operation order')
+    if order != 'clip_transform_scale': result['numeric_order'] = order
     if clean: result['columns'] = clean
     return result
 
@@ -111,8 +115,11 @@ def build_transformer(numeric, categorical, policy=None, feature_names=None):
     transforms = []
     if numeric:
         steps=[('impute',SimpleImputer(strategy=impute))]
-        if policy['outliers']=='quantile_clip': steps.append(('clip',QuantileClipper()))
-        if policy['transformation']=='signed_log1p': steps.append(('transform',FunctionTransformer(signed_log1p, feature_names_out="one-to-one")))
+        optional = []
+        if policy['outliers']=='quantile_clip': optional.append(('clip',QuantileClipper()))
+        if policy['transformation']=='signed_log1p': optional.append(('transform',FunctionTransformer(signed_log1p, feature_names_out="one-to-one")))
+        if policy.get('numeric_order') == 'transform_clip_scale': optional.reverse()
+        steps.extend(optional)
         if scalers[scale] is not None: steps.append(('scale',scalers[scale]()))
         transforms.append(('numeric',Pipeline(steps),numeric))
     if categorical:
