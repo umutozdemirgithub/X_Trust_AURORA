@@ -16,3 +16,17 @@ def test_audit(method):
 def test_unfitted_rejected():
     with pytest.raises(ValueError):
         fitted_selection_audit(build_transformer([0],[],{}))
+
+@pytest.mark.parametrize('engineering',['none','quadratic','interaction'])
+def test_named_audit(engineering):
+    x=np.array([[i, i%3, 'a' if i%2 else 'b'] for i in range(1,40)],dtype=object)
+    names=['radiation','humidity','category']
+    t=build_transformer([0,1],[2],{'engineering':engineering,'selection':'variance_zero','outliers':'quantile_clip','transformation':'signed_log1p'},names).fit(x)
+    a=fitted_selection_audit(t,names)
+    assert len(a['selected_names'])==t.transform(x).shape[1]
+    assert any('radiation' in n for n in a['selected_names'])
+    assert any('category' in n for n in a['selected_names'])
+    assert len(set(a['selected_names']+a['excluded_names']))==a['input_count']
+    t.transform(np.array([[999,999,'unseen']],dtype=object))
+    assert fitted_selection_audit(t,names)==a
+    with pytest.raises(ValueError): fitted_selection_audit(t,['duplicate','duplicate','category'])

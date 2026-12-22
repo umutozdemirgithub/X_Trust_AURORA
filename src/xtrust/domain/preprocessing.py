@@ -112,7 +112,7 @@ def build_transformer(numeric, categorical, policy=None, feature_names=None):
     if numeric:
         steps=[('impute',SimpleImputer(strategy=impute))]
         if policy['outliers']=='quantile_clip': steps.append(('clip',QuantileClipper()))
-        if policy['transformation']=='signed_log1p': steps.append(('transform',FunctionTransformer(signed_log1p)))
+        if policy['transformation']=='signed_log1p': steps.append(('transform',FunctionTransformer(signed_log1p, feature_names_out="one-to-one")))
         if scalers[scale] is not None: steps.append(('scale',scalers[scale]()))
         transforms.append(('numeric',Pipeline(steps),numeric))
     if categorical:

@@ -26,7 +26,7 @@ def advanced_selector(method):
     raise ValueError('Unknown selection method')
 
 
-def fitted_selection_audit(transformer):
+def fitted_selection_audit(transformer, feature_names=None):
     """Inspect a fitted preprocessing pipeline without fitting or reading rows.
 
     Positions refer to the transformed feature space, not raw columns.
@@ -42,7 +42,18 @@ def fitted_selection_audit(transformer):
     mask = np.asarray(selector.get_support(), dtype=bool)
     if mask.ndim != 1 or not mask.size or not mask.any():
         raise ValueError('Feature selection produced no usable features')
-    return {'scope': 'FITTED_TRAINING_SELECTOR', 'coordinate_space': 'TRANSFORMED_FEATURES',
+    result = {'scope': 'FITTED_TRAINING_SELECTOR', 'coordinate_space': 'TRANSFORMED_FEATURES',
             'input_count': int(mask.size), 'selected_count': int(mask.sum()),
             'selected_positions': np.flatnonzero(mask).tolist(),
             'excluded_positions': np.flatnonzero(~mask).tolist()}
+
+    if feature_names is not None:
+        names = list(feature_names)
+        if any(not isinstance(n, str) or not n for n in names) or len(set(names)) != len(names):
+            raise ValueError('Invalid input feature names')
+        transformed = transformer.named_steps['columns'].get_feature_names_out(names).tolist()
+        if len(transformed) != mask.size or len(set(transformed)) != len(transformed):
+            raise ValueError('Ambiguous transformed feature identity')
+        result['selected_names'] = [transformed[i] for i in result['selected_positions']]
+        result['excluded_names'] = [transformed[i] for i in result['excluded_positions']]
+    return result
