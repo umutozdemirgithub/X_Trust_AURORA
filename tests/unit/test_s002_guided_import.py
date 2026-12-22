@@ -50,6 +50,9 @@ def test_train_preview_excludes_holdout_and_sensitive():
     assert result['columns'] == ['x','y','time']
     assert len(result['rows']) == 20
     assert result['total_rows'] == len(plan.train)
+    assert result['features'] == 1
+    assert result['missing'] == 0
+    assert result['total_columns'] == 3
     assert [int(row[0]) for row in result['rows']] == list(plan.train[:20])
     with pytest.raises(ValueError):
         train_preview(raw+b' ',sha)

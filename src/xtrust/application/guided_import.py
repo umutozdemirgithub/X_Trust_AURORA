@@ -57,7 +57,9 @@ def train_preview(raw, expected):
     return {'columns': list(data.columns[:width]),
             'rows': [[display(v) for v in row[:width]] for row in data.rows[:20]],
             'total_rows': len(data.rows), 'total_columns': len(data.columns),
-            'scope': 'TRAIN_ONLY'}
+            'scope': 'TRAIN_ONLY',
+            'missing': sum(v is None for row in data.rows for v in row),
+            'features': sum(getattr(r, 'value', r) == 'feature' for r in data.roles)}
 
 
 def create_local_custodian_keys(directory):

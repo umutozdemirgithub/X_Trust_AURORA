@@ -438,7 +438,7 @@ ApplicationWindow {
                                 id: trainPreviewPanel
                                 visible: window.activeModule === "Data Hub" && window.activeVault !== "" && scientificBridge.trustedLocal
                                 Layout.fillWidth: true
-                                property var preview: visible ? scientificBridge.trainPreview(window.activeVault) : ({})
+                                property var preview: window.activeVault !== "" && scientificBridge.trustedLocal ? scientificBridge.trainPreview(window.activeVault) : ({})
                                 Label { text: "TRAIN ONLY — Dataset preview"; color: window.accent }
                                 Label { text: trainPreviewPanel.preview.status === "READY" ? "Showing up to 20 rows and 12 columns of " + trainPreviewPanel.preview.total_rows + " training rows" : "Preview unavailable"; color: window.textMuted }
                                 ScrollView {
@@ -464,6 +464,7 @@ ApplicationWindow {
                             }
                             ProjectCombo {
                                 id: v22ModulePicker
+                                visible: window.activeModule === "Data Analysis" || mode.currentText === "Expert"
                                 objectName: "workbenchModulePicker"
                                 Layout.fillWidth: true
                                 model: appBridge.dataIntelligenceCatalog.filter(function(m) { return m.workspace === (window.activeModule === "Data Hub" ? "Data Hub" : "Scientific Data Analysis") }).map(function(m) { return m.module })
@@ -471,6 +472,7 @@ ApplicationWindow {
                             }
                             GridLayout {
                                 Layout.fillWidth: true
+                                visible: window.activeModule === "Data Analysis" || mode.currentText === "Expert"
                                 columns: width < 540 ? 1 : 2
                                 Repeater {
                                     model: closurePanel.groups.length ? closurePanel.groups[0].tabs : []
@@ -494,12 +496,13 @@ ApplicationWindow {
                             }
                             ColumnLayout {
                                 id: closurePanel
+                                visible: window.activeModule === "Data Analysis" || mode.currentText === "Expert"
                                 Layout.fillWidth: true
                                 property var groups: appBridge.dataIntelligenceCatalog.filter(function(m) { return m.workspace === (window.activeModule === "Data Hub" ? "Data Hub" : "Scientific Data Analysis") && m.module === v22ModulePicker.currentText })
                                 property var advice: scientificBridge.closureAdvice(v22ModulePicker.currentText, closureTab.currentText, closureMode.currentText)
-                                Label { text: "SMART ADVISOR — READ ONLY"; color: window.accent; font.bold: true }
+                                Label { visible: mode.currentText === "Expert"; text: "SMART ADVISOR — READ ONLY"; color: window.accent; font.bold: true }
                                 ProjectCombo { id: closureTab; objectName: "workbenchTabPicker"; Layout.fillWidth: true; model: closurePanel.groups.length ? closurePanel.groups[0].tabs : []; Accessible.name: "Analysis subtab" }
-                                ProjectCombo { id: closureMode; Layout.fillWidth: true; model: ["Automatic", "Smart Guided", "Expert"]; Accessible.name: "Advisor mode" }
+                                ProjectCombo { visible: mode.currentText === "Expert"; id: closureMode; Layout.fillWidth: true; model: ["Automatic", "Smart Guided", "Expert"]; Accessible.name: "Advisor mode" }
                                 Label { text: "Status: " + (closurePanel.advice.status || "NOT_QUALIFIED"); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { visible: mode.currentText === "Expert"; text: "Project methods: " + (closurePanel.advice.project_methods || []).join(", "); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { visible: mode.currentText === "Expert"; text: "Internal components (unqualified): " + scientificBridge.componentMethods(closureTab.currentText).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
@@ -513,10 +516,11 @@ ApplicationWindow {
                                         property var selected: info.routes && actionPicker.currentIndex >= 0 && actionPicker.currentIndex < info.routes.length ? info.routes[actionPicker.currentIndex] : ({})
                                         property var outcome: ({})
                                         function chooseSafeRoute() {
-                                            if (mode.currentText === "Expert") return
+                                            if (mode.currentText === "Expert" || analysisPoll.running) return
                                             var routes = info.routes || []
                                             for (var i=0;i<routes.length;i++) if (routes[i].action.indexOf("sealed_") === 0 && routes[i].execution_status === "TRUSTED_LOCAL_AVAILABLE") { actionPicker.currentIndex=i; return }
                                         }
+                                        Component.onCompleted: Qt.callLater(chooseSafeRoute)
                                         onInfoChanged: { outcome = ({}); Qt.callLater(chooseSafeRoute) }
                                         onSelectedChanged: { outcome = ({}); analysisJob = "" }
                                         Connections {
@@ -541,18 +545,18 @@ ApplicationWindow {
                                             })
                                             return rows
                                         }
-                                        Label { text: "PROJECT WORKBENCH · " + (actionLayout.info.status || "NOT_ROUTED"); color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                        Label { text: mode.currentText === "Expert" ? "PROJECT WORKBENCH · " + (actionLayout.info.status || "NOT_ROUTED") : "Configure and run analysis"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                         ProjectCombo {
                                             id: actionPicker
                                             objectName: "workbenchAction"
                                             onModelChanged: Qt.callLater(actionLayout.chooseSafeRoute)
                                             Layout.fillWidth: true
                                             model: (actionLayout.info.routes || []).map(function(r) { return r.action })
-                                            visible: count > 0
+                                            visible: mode.currentText === "Expert" && count > 0
                                             Accessible.name: "Project operation"
                                             onActivated: actionParameters.text = "{}"
                                         }
-                                        Label { text: actionLayout.selected.note || actionLayout.info.note || ""; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                        Label { visible: mode.currentText === "Expert"; text: actionLayout.selected.note || actionLayout.info.note || ""; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                         Label { visible: mode.currentText === "Expert" && actionPicker.count > 0; text: "Required: " + (actionLayout.selected.required || []).join(", ") + "\nOptional: " + (actionLayout.selected.optional || []).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                         PremiumButton {
                                             text: "Use current sealed dataset and feature columns"
@@ -560,6 +564,7 @@ ApplicationWindow {
                                             onClicked: { var args = {vault: window.activeVault}; if ((actionLayout.selected.required || []).indexOf("columns") >= 0) args.columns = window.activeColumns; actionParameters.text = JSON.stringify(args) }
                                         }
                                         property bool guidedAnalysisMode: window.activeModule !== "Data Hub" && window.activeVault !== "" && actionPicker.currentText.indexOf("sealed_") === 0 && (actionLayout.selected.required || []).indexOf("columns") >= 0
+                                        Label { visible: !actionLayout.guidedAnalysisMode && mode.currentText !== "Expert" && window.activeModule === "Data Analysis"; text: window.activeVault === "" ? "First import and seal a dataset in Data Hub." : "This method is not available in the current research access profile. Choose another analysis."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                         property string analysisJob: ""
                                         onAnalysisJobChanged: if (analysisJob === "") analysisPoll.stop()
                                         Timer {
@@ -574,7 +579,7 @@ ApplicationWindow {
                                         ColumnLayout {
                                             visible: actionLayout.guidedAnalysisMode
                                             Layout.fillWidth: true
-                                            Label { text: "Train columns (select in dataset order; target last when required)"; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                            Label { text: "Choose columns for this analysis (training data only). Select the target last when required."; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                             RowLayout {
                                                 PremiumButton { text: "Select All"; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=true } }
                                                 PremiumButton { text: "Clear All"; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=false } }
@@ -603,7 +608,7 @@ ApplicationWindow {
                                                 objectName: "guidedRunAnalysis"
                                                 Layout.fillWidth: true
                                                 text: analysisPoll.running ? "Analysis running…" : "Run Analysis (training data only)"
-                                                enabled: !analysisPoll.running && actionLayout.info.execution_enabled === true
+                                                enabled: !analysisPoll.running && actionLayout.selected.execution_status === "TRUSTED_LOCAL_AVAILABLE"
                                                 onClicked: {
                                                     var cols = [], opts = {}
                                                     for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c.checked) cols.push(c.modelData) }
@@ -778,7 +783,7 @@ ApplicationWindow {
                                 PremiumButton { text: "Run selected synthetic demonstration"; visible: mode.currentText === "Expert"; enabled: closureDemoMethod.currentText.length > 0; onClicked: closurePanel.selectedDemo = scientificBridge.advancedPreview(closureDemoMethod.currentText) }
                                 Label { text: closurePanel.selectedDemo.result || ""; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { text: closurePanel.selectedDemo.note || ""; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                Label { text: "No automatic execution. Production access blocked."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { visible: mode.currentText === "Expert"; text: "No automatic execution. Production access blocked."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             }
                             GridLayout {
                                 Layout.fillWidth: true
@@ -792,7 +797,7 @@ ApplicationWindow {
                                         ColumnLayout {
                                             anchors.fill: parent; anchors.margins: 8
                                             Label { text: modelData; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                                            Label { text: "—"; color: window.textMain; font.pixelSize: 20 }
+                                            Label { text: { var p = trainPreviewPanel.preview; var d = guided.info; var train = window.activeVault !== ""; var n = train ? p.total_rows : d.rows; var c = train ? p.total_columns : (d.columns || []).length; var m = train ? p.missing : d.missing; if (train ? p.status !== "READY" : d.status !== "READY") return "—"; if(modelData === "Samples") return String(n); if(modelData === "Features") return train ? String(p.features) : "Confirm roles"; if(modelData === "Missing values") return String(m); return n*c ? (100*(1-m/(n*c))).toFixed(1)+"%" : "—" }; color: window.textMain; font.pixelSize: 20 }
                                         }
                                     }
                                 }
@@ -806,14 +811,14 @@ ApplicationWindow {
                             ProjectCombo {
                                 id: scientificView
                                 objectName: "s002AnalysisView"
-                                visible: window.activeModule === "Data Analysis"
+                                visible: syntheticDemo.visible && syntheticDemo.checked
                                 Layout.fillWidth: true
                                 model: ["Histogram", "KDE", "ECDF", "Normal Q-Q", "Correlation"]
                                 Accessible.name: "Scientific analysis view"
                             }
                             CheckBox {
                                 id: syntheticDemo
-                                visible: window.activeModule === "Data Analysis" || window.activeModule === "Data Hub"
+                                visible: mode.currentText === "Expert" && window.activeModule === "Data Analysis"
                                 text: "Synthetic demonstration (not project data)"
                                 onVisibleChanged: if (!visible) checked = false
                             }
@@ -852,7 +857,7 @@ ApplicationWindow {
                                 scatter: scientificView.currentText === "Normal Q-Q" || scientificView.currentText === "Correlation"
                                 exportAllowed: false
                                 sourceLabel: "Synthetic demonstration — not project data"
-                                visible: window.activeModule === "Data Analysis"
+                                visible: syntheticDemo.visible && syntheticDemo.checked
                                 Layout.fillWidth: true; Layout.preferredHeight: 280
                                 caption: scientificView.currentText
                                 ink: window.textMain; accent: window.accent; surface: window.surface; borderInk: window.panelBorder
