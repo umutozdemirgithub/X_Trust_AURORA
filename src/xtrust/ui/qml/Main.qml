@@ -580,7 +580,7 @@ ApplicationWindow {
                                             displayText: mode.currentText === "Expert" ? currentText : currentText.replace(/^sealed_/, "").replace(/_/g, " ")
                                             visible: count > 0 && (mode.currentText === "Expert" || window.activeModule === "Data Analysis")
                                             Accessible.name: "Project operation"
-                                            enabled: !analysisPoll.running
+                                            enabled: !analysisPoll.running && !actionLayout.batchRun.running
                                             onActivated: actionParameters.text = "{}"
                                         }
                                         Label { visible: mode.currentText === "Expert"; text: actionLayout.selected.note || actionLayout.info.note || ""; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
@@ -617,18 +617,43 @@ ApplicationWindow {
                                             visible: actionLayout.guidedAnalysisMode
                                             Layout.fillWidth: true
                                             text: analysisPoll.running ? "Analysis running…" : "Run Analysis (training data only)"
-                                            enabled: !analysisPoll.running && actionLayout.selected.execution_status === "TRUSTED_LOCAL_AVAILABLE"
+                                            enabled: !analysisPoll.running && !actionLayout.batchRun.running && actionLayout.selected.execution_status === "TRUSTED_LOCAL_AVAILABLE"
                                             onClicked: actionLayout.runGuided()
                                         }
                                         PremiumButton {
                                             text: "Check available analyses"
                                             visible: actionLayout.guidedAnalysisMode
-                                            enabled: !analysisPoll.running
+                                            enabled: !analysisPoll.running && !actionLayout.batchRun.running
                                             onClicked: {
                                                 var cols = []
                                                 for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) cols.push(c.modelData) }
                                                 actionLayout.batchRows = cols.length ? scientificBridge.batchPlan(closureTab.currentText, window.activeVault, cols) : []
                                                 actionLayout.batchChecked = true
+                                            }
+                                        }
+                                        property var batchRun: ({running:false, rows:[]})
+                                        Timer {
+                                            interval: 600; repeat: true; running: actionLayout.batchRun.running === true
+                                            onTriggered: actionLayout.batchRun = scientificBridge.pollBatch()
+                                        }
+                                        PremiumButton {
+                                            text: actionLayout.batchRun.running ? "Batch running…" : "Run methods with ready settings"
+                                            visible: actionLayout.guidedAnalysisMode && actionLayout.batchChecked
+                                            enabled: !analysisPoll.running && !actionLayout.batchRun.running && actionLayout.batchRows.some(function(r){return r.status === "READY"})
+                                            onClicked: {
+                                                var cols = []
+                                                for (var i=0;i<analysisColumns.count;i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) cols.push(c.modelData) }
+                                                actionLayout.batchRun = scientificBridge.startBatch(closureTab.currentText, window.activeVault, cols)
+                                            }
+                                        }
+                                        Repeater {
+                                            model: actionLayout.batchRun.rows || []
+                                            delegate: PremiumButton {
+                                                required property var modelData
+                                                Layout.fillWidth: true
+                                                text: modelData.action.replace(/^sealed_/, "").replace(/_/g, " ") + " — " + modelData.status
+                                                enabled: modelData.status === "COMPLETED" && !!modelData.result && !actionLayout.batchRun.running
+                                                onClicked: actionLayout.outcome = {status:"COMPLETED", result:modelData.result}
                                             }
                                         }
                                         property var batchRows: []
@@ -651,8 +676,8 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             Label { text: "Choose columns for this analysis (training data only). Select the target last when required."; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                             RowLayout {
-                                                PremiumButton { text: "Select All"; enabled: !analysisPoll.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=true } }
-                                                PremiumButton { text: "Clear All"; enabled: !analysisPoll.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=false } }
+                                                PremiumButton { text: "Select All"; enabled: !analysisPoll.running && !actionLayout.batchRun.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=true } }
+                                                PremiumButton { text: "Clear All"; enabled: !analysisPoll.running && !actionLayout.batchRun.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=false } }
                                                 TextField { id: columnSearch; placeholderText: "Find column"; Layout.fillWidth: true }
                                             }
                                             ScrollView {
@@ -668,7 +693,7 @@ ApplicationWindow {
                                                 Repeater {
                                                     id: analysisColumns
                                                     model: window.activeAnalysisColumns
-                                                    delegate: CheckBox { required property string modelData; text: modelData; checked: window.activeColumns.indexOf(modelData) >= 0; onToggled: { actionLayout.batchRows = []; actionLayout.batchChecked = false }; enabled: !analysisPoll.running; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
+                                                    delegate: CheckBox { required property string modelData; text: modelData; checked: window.activeColumns.indexOf(modelData) >= 0; onToggled: { actionLayout.batchRows = []; actionLayout.batchChecked = false }; enabled: !analysisPoll.running && !actionLayout.batchRun.running; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
                                                 }
                                             }
                                             }
@@ -682,7 +707,7 @@ ApplicationWindow {
                                                     Label { text: modelData.label || modelData.name; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                                     TextField {
                                                         id: optionValue; text: modelData.default; Layout.fillWidth: true
-                                                        enabled: !analysisPoll.running
+                                                        enabled: !analysisPoll.running && !actionLayout.batchRun.running
                                                         placeholderText: modelData.kind === "int" ? "Whole number" : "Numeric value"
                                                         validator: RegularExpressionValidator { regularExpression: modelData.kind === "int" ? /[+-]?[0-9]+/ : /[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/ }
                                                     }

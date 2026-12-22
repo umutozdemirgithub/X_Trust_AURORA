@@ -79,6 +79,24 @@ class ScientificBridge(QObject):
         except (ValueError, TypeError):
             return []
 
+    @Slot(str, str, 'QVariantList', result='QVariantMap')
+    def startBatch(self, tab, vault, columns):
+        import json
+        from xtrust.application.batch_runner import BatchRunner
+        if getattr(self, '_batch', None) and self._batch.running:
+            return self._batch.snapshot()
+        self._batch_context = (self.project_bridge.current.get('project'), self.project_bridge.current.get('revision'))
+        self._batch = BatchRunner(lambda t, a, p: self.workbenchExecute(t, a, json.dumps(p)), self.analysisStatus)
+        return self._batch.start(tab, self.batchPlan(tab, vault, columns))
+
+    @Slot(result='QVariantMap')
+    def pollBatch(self):
+        current = self.project_bridge.current
+        if not self.trustedLocal or (current.get('project'), current.get('revision')) != self._batch_context:
+            self._batch = None
+            return {'running': False, 'rows': []}
+        return self._batch.tick() if self._batch else {'running': False, 'rows': []}
+
     @Slot(str, result='QVariantList')
     def analysisFields(self, action):
         from xtrust.application.guided_analysis import fields
