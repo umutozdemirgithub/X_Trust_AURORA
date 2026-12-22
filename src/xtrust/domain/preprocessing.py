@@ -11,6 +11,21 @@ from .train_capsule import decode_capsule
 PIPELINE_ID = 'fold_local_median_scale_mode_onehot_v1'
 
 
+def normalize_policy(policy):
+    defaults = {'numeric_imputation':'median','scaling':'standard','categorical_imputation':'most_frequent'}
+    if policy is None: return defaults
+    if type(policy) is not dict or set(policy)-set(defaults): raise ValueError('Unsupported preprocessing policy')
+    result = {**defaults, **policy}
+    allowed = {'numeric_imputation':('median','mean','most_frequent'), 'scaling':('standard','robust','minmax','none'), 'categorical_imputation':('most_frequent','constant')}
+    if any(type(v) is not str or v not in allowed[k] for k,v in result.items()): raise ValueError('Unsupported preprocessing strategy')
+    return result
+
+
+def pipeline_id(protocol):
+    policy = normalize_policy(protocol.get('preprocessing'))
+    return PIPELINE_ID if policy == normalize_policy(None) else 'fold_local_custom_v1:'+digest(canonical_json(policy))
+
+
 def build_transformer(numeric, categorical, policy=None):
     """Construct an unfitted transformer. Custom policies are opt-in; callers
     must bind them to their protocol before using them for scientific scoring."""
@@ -18,7 +33,7 @@ def build_transformer(numeric, categorical, policy=None):
     from sklearn.preprocessing import OneHotEncoder, StandardScaler, RobustScaler, MinMaxScaler
     from sklearn.impute import SimpleImputer
     from sklearn.pipeline import Pipeline
-    policy = {} if policy is None else policy
+    policy = normalize_policy(policy)
     if not isinstance(policy, dict) or set(policy)-{'numeric_imputation','scaling','categorical_imputation'}:
         raise ValueError('Unsupported preprocessing policy')
     impute=policy.get('numeric_imputation','median')
@@ -84,4 +99,4 @@ def preview_protocol(raw, sha, receipt, models):
     _, _, p, _ = verify_request(raw, sha, {'protocol':receipt, 'models':models})
     return {'scope':'INNER_CV_PLAN_ONLY','folds':[{'fold':i+1,'fit_rows':len(f['train']),
             'validation_rows':len(f['validation'])} for i,f in enumerate(p['folds'])],
-            'pipeline':PIPELINE_ID,'g03':'DRAFT_NOT_APPROVED','holdout_access':'BLOCKED'}
+            'pipeline':pipeline_id(p),'g03':'DRAFT_NOT_APPROVED','holdout_access':'BLOCKED'}

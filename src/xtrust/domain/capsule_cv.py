@@ -8,6 +8,7 @@ import math
 import statistics
 from .artifacts import canonical_json, digest
 from .cv_preregistration import draft_protocol
+from .preprocessing import pipeline_id
 from .train_capsule import decode_capsule
 from .schema import Kind
 
@@ -26,7 +27,7 @@ def verify_request(raw, sha, options):
         raise ValueError('Invalid protocol payload')
     expected = draft_protocol(raw, sha, problem=p['problem'], method=p['method'],
                               folds=len(p['folds']), metrics=p['metrics'],
-                              seed=p['seed'], gap=p['gap'])
+                              seed=p['seed'], gap=p['gap'], preprocessing=p.get('preprocessing'))
     if canonical_json(expected) != canonical_json(protocol):
         raise PermissionError('Protocol differs from reconstructed draft')
     if type(models) is not list or not models or len(models) > 3 or any(type(m) is not str for m in models) or len(set(models)) != len(models) or not set(models) <= set(MODELS[p['problem']]):
@@ -97,7 +98,7 @@ def evaluate(raw, sha, options):
                 else:
                     cls = RandomForestRegressor if regression else RandomForestClassifier
                     estimator = cls(n_estimators=32,max_depth=8,random_state=seed,n_jobs=1)
-                pipe = Pipeline([('preprocess',build_transformer(numeric, categorical)), ('model',estimator)])
+                pipe = Pipeline([('preprocess',build_transformer(numeric, categorical,p.get("preprocessing"))), ('model',estimator)])
                 pipe.fit(x[a],y[a])
                 pred = pipe.predict(x[b])
                 metric = {}
@@ -117,7 +118,7 @@ def evaluate(raw, sha, options):
             scores.append({'model':model,'fold_scores':fold_scores,'summary':summarize(fold_scores,p['metrics'])})
     payload = {'format':'xtrust.cv.internal.v1','capsule_sha256':sha,'protocol_sha256':options['protocol']['sha256'],
                'scope':'INNER_CV_INTERNAL_ONLY','g03':'DRAFT_NOT_APPROVED','holdout_access':'BLOCKED',
-               'champion':None,'pipeline':'fold_local_median_scale_mode_onehot_v1',
+               'champion':None,'pipeline':pipeline_id(p),
                'scores':scores}
     return {'payload':payload,'sha256':digest(canonical_json(payload))}
 
@@ -134,7 +135,7 @@ def validate_receipt(result, raw, sha, options):
     body=result['payload']
     expected={'format':'xtrust.cv.internal.v1','capsule_sha256':sha,'protocol_sha256':options['protocol']['sha256'],
               'scope':'INNER_CV_INTERNAL_ONLY','g03':'DRAFT_NOT_APPROVED','holdout_access':'BLOCKED',
-              'champion':None,'pipeline':'fold_local_median_scale_mode_onehot_v1'}
+              'champion':None,'pipeline':pipeline_id(p)}
     if set(body)!=set(expected)|{'scores'} or any(body[k]!=v for k,v in expected.items()) or digest(canonical_json(body))!=result['sha256']:
         raise ValueError('CV receipt binding')
     if type(body['scores']) is not list or len(body['scores'])!=len(models):

@@ -373,25 +373,27 @@ class _ProjectWorkbenchCore:
 
     def _cv_register(self,protocol,models,primary_metric):
         from xtrust.domain.capsule_cv import verify_request
+        from xtrust.domain.preprocessing import pipeline_id
         raw,sha,options=self._cv_request(protocol,models)
         _,_,plan,_=verify_request(raw,sha,options)
         if primary_metric not in plan['metrics'] or 'dummy' not in models or len(models)<2:
             raise ValueError('Primary metric and dummy comparator required')
         proof={'protocol_sha256':options['protocol']['sha256'],'capsule_sha256':sha,
                'models':models,'primary_metric':primary_metric,'g03':'DRAFT_NOT_APPROVED',
-               'pipeline':'fold_local_median_scale_mode_onehot_v1','production_access':'BLOCKED'}
+               'pipeline':pipeline_id(plan),'production_access':'BLOCKED'}
         key=self._save_cv('sealed_cv_registration',protocol,proof)
         return {'registration':key,**proof}
 
     def _registered_request(self,registration):
         from xtrust.domain.capsule_cv import verify_request
+        from xtrust.domain.preprocessing import pipeline_id
         rec=self._read_cv('sealed_cv_registration',registration)
         proof=rec['proof']
         if set(proof)!={'protocol_sha256','capsule_sha256','models','primary_metric','g03','pipeline','production_access'}:
             raise ValueError('Registration shape')
         raw,sha,options=self._cv_request(rec['parent'],proof['models'])
         _,_,plan,_=verify_request(raw,sha,options)
-        if proof['protocol_sha256']!=options['protocol']['sha256'] or proof['capsule_sha256']!=sha or proof['primary_metric'] not in plan['metrics'] or 'dummy' not in proof['models'] or len(proof['models'])<2 or proof['g03']!='DRAFT_NOT_APPROVED' or proof['pipeline']!='fold_local_median_scale_mode_onehot_v1' or proof['production_access']!='BLOCKED':
+        if proof['protocol_sha256']!=options['protocol']['sha256'] or proof['capsule_sha256']!=sha or proof['primary_metric'] not in plan['metrics'] or 'dummy' not in proof['models'] or len(proof['models'])<2 or proof['g03']!='DRAFT_NOT_APPROVED' or proof['pipeline']!=pipeline_id(plan) or proof['production_access']!='BLOCKED':
             raise PermissionError('Registration binding')
         return rec,raw,sha,options
 
@@ -780,13 +782,13 @@ class ProjectWorkbench:
                 'validation_rows':info['validation_rows'], 'test_rows':info['test_rows'],
                 'custodians':info['custodians']}
 
-    def preprocessing_draft(self, projects, project, revision, vault, *, problem, method, folds, metrics, seed, gap):
+    def preprocessing_draft(self, projects, project, revision, vault, *, problem, method, folds, metrics, seed, gap, preprocessing=None):
         from xtrust.domain.cv_preregistration import draft_protocol
         from xtrust.domain.preprocessing import preview_protocol
         from xtrust.domain.capsule_cv import MODELS
         core = self._local_core(projects,project,revision)
         raw, info = core._sealed_capsule(vault)
-        receipt = draft_protocol(raw,info['capsule_sha256'], problem=problem,method=method,folds=folds,metrics=metrics,seed=seed,gap=gap)
+        receipt = draft_protocol(raw,info['capsule_sha256'], problem=problem,method=method,folds=folds,metrics=metrics,seed=seed,gap=gap,preprocessing=preprocessing)
         preview = preview_protocol(raw,info['capsule_sha256'],receipt,list(MODELS[problem]))
         # Persist only after full validation; use exactly the existing scientific draft format.
         protocol = core._save_cv('sealed_protocol',vault,receipt)

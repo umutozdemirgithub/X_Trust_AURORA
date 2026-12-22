@@ -42,7 +42,7 @@ def evaluate_final(raw, vault_sha, capsule, capsule_sha, options, model, private
     else:
         cls = RandomForestRegressor if reg else RandomForestClassifier
         estimator = cls(n_estimators=32,max_depth=8,random_state=p['seed'],n_jobs=1)
-    pipe = Pipeline([('preprocess',build_transformer(numeric, categorical)), ('model',estimator)])
+    pipe = Pipeline([('preprocess',build_transformer(numeric, categorical,p.get("preprocessing"))), ('model',estimator)])
     scores = {}
     with threadpool_limits(limits=1):
         pipe.fit(x,y)

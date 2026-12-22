@@ -99,10 +99,11 @@ class ScientificBridge(QObject):
             return {'status':'REJECTED','message':'Select a verified sealed dataset for this project revision.'}
 
     @Slot(str,str,str,int,'QVariantList',int,int,result='QVariantMap')
-    def preprocessingDraft(self,vault,problem,method,folds,metrics,seed,gap):
+    @Slot(str,str,str,int,'QVariantList',int,int,'QVariantMap',result='QVariantMap')
+    def preprocessingDraft(self,vault,problem,method,folds,metrics,seed,gap,preprocessing=None):
         try:
             return {'status':'READY',**self.workbench.preprocessing_draft(*self._project_args(),vault,
-              problem=problem,method=method,folds=folds,metrics=metrics,seed=seed,gap=gap)}
+              problem=problem,method=method,folds=folds,metrics=metrics,seed=seed,gap=gap,preprocessing=preprocessing)}
         except (ValueError, PermissionError, OSError, RuntimeError, KeyError, TypeError, ImportError):
             return {'status':'REJECTED','message':'CV plan rejected: check target type, class/group support, duplicate features, fold size and temporal order.'}
 

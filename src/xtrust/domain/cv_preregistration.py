@@ -3,7 +3,7 @@ from .artifacts import canonical_json,digest
 from .train_capsule import decode_capsule
 from .dataset import Role
 
-def draft_protocol(raw,sha,*,problem,method,folds,metrics,seed=42,gap=0):
+def draft_protocol(raw,sha,*,problem,method,folds,metrics,seed=42,gap=0,preprocessing=None):
     from sklearn.model_selection import KFold,StratifiedKFold,TimeSeriesSplit,GroupKFold
     data,kinds,meta=decode_capsule(raw,sha)
     features=[c for c,r in zip(data.columns,data.roles) if r is Role.FEATURE]
@@ -49,4 +49,7 @@ def draft_protocol(raw,sha,*,problem,method,folds,metrics,seed=42,gap=0):
              'target':targets[0],'features':features,'method':method,'folds':result,'metrics':list(metrics),'seed':seed,'gap':gap,
              'pipeline_policy':'Fit all transformations on each inner train fold only',
              'g03':'DRAFT_NOT_APPROVED','test_access':'BLOCKED','training_authorized':False}
+    from .preprocessing import normalize_policy
+    policy = normalize_policy(preprocessing)
+    if policy != normalize_policy(None): payload['preprocessing'] = policy
     return {'payload':payload,'sha256':digest(canonical_json(payload))}
