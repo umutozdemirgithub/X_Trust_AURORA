@@ -14,10 +14,20 @@ PIPELINE_ID = 'fold_local_median_scale_mode_onehot_v1'
 def normalize_policy(policy):
     defaults = {'numeric_imputation':'median','scaling':'standard','categorical_imputation':'most_frequent','outliers':'none','transformation':'none'}
     if policy is None: return defaults
-    if type(policy) is not dict or set(policy)-set(defaults): raise ValueError('Unsupported preprocessing policy')
-    result = {**defaults, **policy}
+    if type(policy) is not dict or set(policy)-set(defaults)-{'columns'}: raise ValueError('Unsupported preprocessing policy')
+    result = {**defaults, **{k:v for k,v in policy.items() if k != "columns"}}
     allowed = {'numeric_imputation':('median','mean','most_frequent'), 'scaling':('standard','robust','minmax','none'), 'categorical_imputation':('most_frequent','constant'),'outliers':('none','quantile_clip'),'transformation':('none','signed_log1p')}
     if any(type(v) is not str or v not in allowed[k] for k,v in result.items()): raise ValueError('Unsupported preprocessing strategy')
+    overrides = policy.get('columns', {})
+    if type(overrides) is not dict: raise ValueError('Invalid column overrides')
+    clean = {}
+    for name, options in overrides.items():
+        if type(name) is not str or not name or type(options) is not dict or not options or set(options)-set(allowed):
+            raise ValueError('Invalid column override')
+        if any(type(v) is not str or v not in allowed[k] for k,v in options.items()):
+            raise ValueError('Unsupported column strategy')
+        clean[name] = dict(options)
+    if clean: result['columns'] = clean
     return result
 
 
@@ -28,7 +38,7 @@ def pipeline_id(protocol):
     return 'fold_local_custom_v1:'+digest(canonical_json(identity))
 
 
-def build_transformer(numeric, categorical, policy=None):
+def build_transformer(numeric, categorical, policy=None, feature_names=None):
     """Construct an unfitted transformer. Custom policies are opt-in; callers
     must bind them to their protocol before using them for scientific scoring."""
     from sklearn.compose import ColumnTransformer
@@ -36,6 +46,19 @@ def build_transformer(numeric, categorical, policy=None):
     from sklearn.impute import SimpleImputer
     from sklearn.pipeline import Pipeline
     policy = normalize_policy(policy)
+    overrides = policy.get('columns', {})
+    if overrides:
+        if feature_names is None or len(set(feature_names)) != len(feature_names) or not set(overrides) <= set(feature_names):
+            raise ValueError('Unknown preprocessing feature')
+        branches = []
+        for i in [*numeric, *categorical]:
+            options = overrides.get(feature_names[i], {})
+            permitted = {'numeric_imputation','scaling','outliers','transformation'} if i in numeric else {'categorical_imputation'}
+            if set(options)-permitted: raise ValueError('Column strategy incompatible with feature type')
+            local = {**{k:v for k,v in policy.items() if k != 'columns'}, **options}
+            branch = build_transformer([0] if i in numeric else [], [0] if i in categorical else [], local)
+            branches.append((f'feature_{i}', branch.transformers[0][1], [i]))
+        return ColumnTransformer(branches)
     impute=policy['numeric_imputation']
     scale=policy['scaling']
     cat=policy['categorical_imputation']

@@ -51,5 +51,10 @@ def draft_protocol(raw,sha,*,problem,method,folds,metrics,seed=42,gap=0,preproce
              'g03':'DRAFT_NOT_APPROVED','test_access':'BLOCKED','training_authorized':False}
     from .preprocessing import normalize_policy
     policy = normalize_policy(preprocessing)
+    if policy.get('columns'):
+        from .schema import Kind
+        from .preprocessing import build_transformer
+        numeric = [j for j,c in enumerate(features) if kinds[data.columns.index(c)] in (Kind.INTEGER, Kind.FLOAT)]
+        build_transformer(numeric, [j for j in range(len(features)) if j not in numeric], policy, features)
     if policy != normalize_policy(None): payload['preprocessing'] = {k:v for k,v in policy.items() if k not in ('outliers','transformation') or v != 'none'}
     return {'payload':payload,'sha256':digest(canonical_json(payload))}

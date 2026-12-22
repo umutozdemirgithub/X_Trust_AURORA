@@ -98,7 +98,7 @@ def evaluate(raw, sha, options):
                 else:
                     cls = RandomForestRegressor if regression else RandomForestClassifier
                     estimator = cls(n_estimators=32,max_depth=8,random_state=seed,n_jobs=1)
-                pipe = Pipeline([('preprocess',build_transformer(numeric, categorical,p.get("preprocessing"))), ('model',estimator)])
+                pipe = Pipeline([('preprocess',build_transformer(numeric, categorical,p.get("preprocessing"),p["features"])), ('model',estimator)])
                 pipe.fit(x[a],y[a])
                 pred = pipe.predict(x[b])
                 metric = {}
