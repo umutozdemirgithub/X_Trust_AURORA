@@ -1440,10 +1440,10 @@ ApplicationWindow {
                                     ProjectCombo { id:numClip; model:["none","quantile_clip"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Numeric transformation"; color:window.textMuted }
                                     ProjectCombo { id:numTransform; model:["none","signed_log1p"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
-                                    Label { text:"Feature engineering (numeric squares)"; color:window.textMuted }
+                                    Label { text:"Feature engineering"; color:window.textMuted }
                                     ProjectCombo { id:featureEngineering; model:["none","quadratic","interaction"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
-                                    Label { text:"Feature selection (constant removal)"; color:window.textMuted }
-                                    ProjectCombo { id:featureSelection; model:["none","variance_zero","variance_001"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
+                                    Label { text:"Feature selection (fold-local)"; color:window.textMuted }
+                                    ProjectCombo { id:featureSelection; model:["none","variance_zero","variance_001",problem.currentText==="regression"?"f_regression_50":"f_classification_50"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Categorical imputation"; color:window.textMuted }
                                     ProjectCombo { id:catImpute; model:["most_frequent","constant"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                 }
