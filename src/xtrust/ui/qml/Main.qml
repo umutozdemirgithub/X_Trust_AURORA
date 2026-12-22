@@ -1140,7 +1140,7 @@ ApplicationWindow {
                                                 bars: actionLayout.scientificView.style === "bar"
                                                 xLabel: actionLayout.scientificView.xlabel || ""
                                                 yLabel: actionLayout.scientificView.ylabel || ""
-                                                caption: actionLayout.scientificView.method || "Verified science"
+                                                caption: actionLayout.scientificView.plot_title || "Verified science"
                                                 sourceLabel: "Train-only receipt"
                                                 exportAllowed: false
                                                 ink: window.textMain; accent: window.accent
@@ -1152,7 +1152,7 @@ ApplicationWindow {
                                                 points: actionLayout.scientificView.density || []
                                                 provenance: actionLayout.scientificView.sha256 || ""
                                                 numericX: true; scatter: false
-                                                xLabel: "Training feature value"; yLabel: "Density"
+                                                xLabel: actionLayout.scientificView.feature_label || "Training feature value"; yLabel: "Density"
                                                 caption: "Gaussian KDE"; sourceLabel: "Train-only receipt"
                                                 exportAllowed: false
                                                 ink: window.textMain; accent: window.accent; surface: window.surface; borderInk: window.panelBorder

@@ -101,6 +101,20 @@ def presentation(receipt):
             normal=NormalDist(mean(observed),sd)
             pp=[{'x':normal.cdf(y),'y':(i+.5)/len(observed)} for i,y in enumerate(observed)]
             view['pp']=pp if len(pp)<=512 else [pp[round(i*(len(pp)-1)/511)] for i in range(512)]
+    # Titles are derived exclusively from the verified receipt, not UI selection.
+    titles = {'summary': 'Training distribution', 'kde': 'Kernel density estimate',
+              'normal_qq': 'Normal Q-Q plot', 'acf': 'Autocorrelation function',
+              'welch': 'Welch power spectral density', 'pca': 'PCA explained variance',
+              'pearson': 'Pearson correlation', 'spearman': 'Spearman rank correlation',
+              'kendall': 'Kendall rank correlation', 'tsne': 't-SNE embedding'}
+    columns = p.get('columns', [])
+    feature = str(columns[0]) if len(columns) == 1 else ''
+    view['plot_title'] = titles.get(method, method.replace('_', ' ').capitalize())
+    if feature:
+        view['plot_title'] += ' — ' + feature
+    view['feature_label'] = feature or 'Training feature value'
+    if feature and method in ('summary', 'kde'):
+        view['xlabel'] = feature
     from xtrust.application.scientific_advisor import details
     view['advisor_details']=details(method,view)
     return view

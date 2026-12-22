@@ -22,3 +22,16 @@ def test_heatmap(method):
     assert any('causation' in a for a in v['advice'])
     r['payload']['result'][0][1]=2; r['sha256']=digest(canonical_json(r['payload']))
     with pytest.raises(ValueError): presentation(r)
+
+
+def test_verified_plot_identity():
+    r=receipt('summary', {'median':2})
+    r['payload']['columns']=['SSRD']
+    r['sha256']=digest(canonical_json(r['payload']))
+    v=presentation(r)
+    assert v['plot_title']=='Training distribution — SSRD'
+    assert v['xlabel']==v['feature_label']=='SSRD'
+    r['payload']['columns']=['SSRD','POWER']
+    with pytest.raises(ValueError): presentation(r)
+    r['sha256']=digest(canonical_json(r['payload']))
+    assert presentation(r)['feature_label']=='Training feature value'

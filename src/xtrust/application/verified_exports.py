@@ -66,7 +66,7 @@ def _plot(view):
     else:
         ax.axis('off')
         ax.text(.5, .5, 'No verified plot available for this method', ha='center', va='center', transform=ax.transAxes)
-    ax.set_title(view['method'].replace('_', ' ').title() + ' — Train-only analysis')
+    ax.set_title(view['plot_title'] + ' — Train-only analysis')
     if view.get('boxplot'):
         b=view['boxplot']; bx=fig.add_subplot(1+extra,1,2)
         bx.bxp([dict(med=b['median'],q1=b['q1'],q3=b['q3'],whislo=b['low'],whishi=b['high'],fliers=[])], vert=False, showfliers=False)
@@ -74,11 +74,11 @@ def _plot(view):
         bx.set_title(f"Tukey box plot — {b['outlier_count']} outliers (count only)")
     if view.get('density'):
         dx=fig.add_subplot(1+extra,1,2+int(bool(view.get('boxplot'))))
-        dx.plot([p['x'] for p in view['density']],[p['y'] for p in view['density']]); dx.set(xlabel='Training feature value',ylabel='Density',title='Gaussian KDE (Scott bandwidth)')
+        dx.plot([p['x'] for p in view['density']],[p['y'] for p in view['density']]); dx.set(xlabel=view['feature_label'],ylabel='Density',title='Gaussian KDE (Scott bandwidth)')
         vx=fig.add_subplot(1+extra,1,3+int(bool(view.get('boxplot'))))
         values=[p['x'] for p in view['density']]; widths=[p['y'] for p in view['density']]
         vx.fill_betweenx(values, [-v for v in widths], widths, alpha=.55)
-        vx.set(xticks=[], ylabel='Training feature value', title='Violin plot — mirrored Gaussian KDE')
+        vx.set(xticks=[], ylabel=view['feature_label'], title='Violin plot — mirrored Gaussian KDE')
     if view.get('pp'):
         px=fig.add_subplot(1+extra,1,1+extra)
         px.scatter([p['x'] for p in view['pp']],[p['y'] for p in view['pp']],s=12); px.plot([0,1],[0,1],linestyle='--'); px.set(xlabel='Fitted normal probability',ylabel='Empirical plotting position',title='Normal P-P (descriptive)')
