@@ -45,13 +45,13 @@ def presentation(receipt):
         pairs=[(0,float(result['intercept'])),(1,float(result['intercept'])+float(result['slope']))]
         xlabel='Unit time step'; ylabel='Linear trend (extrapolation for illustration only)'
     elif method=='temporal_gaps' and isinstance(result,dict):
-        for key in ('gap_indices','gaps','intervals'):
-            if isinstance(result.get(key),list) and all(type(v) in (int,float) for v in result[key]): pairs=list(enumerate(result[key])); break
-        xlabel='Interval index'; ylabel='Gap'
-    elif method=='bootstrap_mean' and isinstance(result,dict):
-        for key in ('samples','distribution'):
-            if isinstance(result.get(key),list): pairs=list(enumerate(result[key])); break
-        xlabel='Bootstrap iteration'; ylabel='Mean'
+        # The receipt stores positions, not gap durations.
+        pairs=[(i,1) for i in result.get('gap_indices',[])]; xlabel='Gap position (train interval index)'; ylabel='Detected gap indicator'; style='scatter'
+    elif method in ('bootstrap_mean','mean_interval') and isinstance(result,dict):
+        lo,hi=result['ci']; estimate=result.get('estimate',result.get('mean'))
+        if not all(type(v) in (int,float) and math.isfinite(v) for v in (lo,hi,estimate)) or lo>hi:
+            raise ValueError('Invalid confidence interval')
+        pairs=[(lo,1),(hi,1)]; xlabel='Mean confidence interval bounds'; ylabel='Interval'; style='line'
     points=[{'x':float(x),'y':float(y)} for x,y in pairs if type(x) in (float,int) and type(y) in (float,int) and math.isfinite(x) and math.isfinite(y)]
     if len(points)>512: points=[points[round(i*(len(points)-1)/511)] for i in range(512)]
     matrix=[]; labels=[]
@@ -77,6 +77,8 @@ def presentation(receipt):
             raise ValueError('Invalid box plot')
         view['rows'].extend({'label': 'Box plot: '+k, 'value': str(box[k])} for k in (*keys,'outlier_count'))
     view['boxplot'] = box
+    view['plot_status'] = 'AVAILABLE' if points or matrix or box else 'TABLE_ONLY'
+    view['plot_note'] = '' if view['plot_status']=='AVAILABLE' else 'No verified graphical series in this receipt; use the statistical results.'
     density = result.get('density', {}).get('points', []) if method == 'summary' else []
     if len(density)>256 or any(len(pair)!=2 or any(type(v) not in (int,float) or not math.isfinite(v) for v in pair) or pair[1]<0 for pair in density) or any(b[0]<=a[0] for a,b in zip(density,density[1:])):
         raise ValueError('Invalid density grid')
