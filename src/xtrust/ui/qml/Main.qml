@@ -576,8 +576,10 @@ ApplicationWindow {
                                             onModelChanged: Qt.callLater(actionLayout.chooseSafeRoute)
                                             Layout.fillWidth: true
                                             model: (actionLayout.info.routes || []).map(function(r) { return r.action })
-                                            visible: mode.currentText === "Expert" && count > 0
+                                            displayText: mode.currentText === "Expert" ? currentText : currentText.replace(/^sealed_/, "").replace(/_/g, " ")
+                                            visible: count > 0 && (mode.currentText === "Expert" || window.activeModule === "Data Analysis")
                                             Accessible.name: "Project operation"
+                                            enabled: !analysisPoll.running
                                             onActivated: actionParameters.text = "{}"
                                         }
                                         Label { visible: mode.currentText === "Expert"; text: actionLayout.selected.note || actionLayout.info.note || ""; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
@@ -589,6 +591,15 @@ ApplicationWindow {
                                         }
                                         property bool guidedAnalysisMode: window.activeModule !== "Data Hub" && window.activeVault !== "" && actionPicker.currentText.indexOf("sealed_") === 0 && (actionLayout.selected.required || []).indexOf("columns") >= 0
                                         Label { visible: !actionLayout.guidedAnalysisMode && mode.currentText !== "Expert" && window.activeModule === "Data Analysis"; text: window.activeVault === "" ? "First import and seal a dataset in Data Hub." : "This method is not available in the current research access profile. Choose another analysis."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                        function runGuided() {
+                                                    var cols = [], opts = {}
+                                                    for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c.checked) cols.push(c.modelData) }
+                                                    for (var j=0; j<analysisOptions.count; j++) { var o=analysisOptions.itemAt(j); opts[o.modelData.name]=o.entered }
+                                                    if (!cols.length) { actionLayout.outcome = {status: "REJECTED", message: "Select at least one column below."}; return }
+                                                    actionLayout.outcome = scientificBridge.guidedAnalysis(closureTab.currentText, actionPicker.currentText, window.activeVault, cols, opts)
+                                                    if (actionLayout.outcome.status === "COMPLETED" && actionLayout.outcome.result.job) { actionLayout.analysisJob=actionLayout.outcome.result.job; analysisPoll.start() }
+                                                
+                                        }
                                         property string analysisJob: ""
                                         onAnalysisJobChanged: if (analysisJob === "") analysisPoll.stop()
                                         Timer {
@@ -600,6 +611,14 @@ ApplicationWindow {
                                                 if (["COMPLETED", "FAILED", "CANCELLED"].indexOf(r.result.state) >= 0) stop()
                                             }
                                         }
+                                        PremiumButton {
+                                            objectName: "guidedRunAnalysis"
+                                            visible: actionLayout.guidedAnalysisMode
+                                            Layout.fillWidth: true
+                                            text: analysisPoll.running ? "Analysis running…" : "Run Analysis (training data only)"
+                                            enabled: !analysisPoll.running && actionLayout.selected.execution_status === "TRUSTED_LOCAL_AVAILABLE"
+                                            onClicked: actionLayout.runGuided()
+                                        }
                                         ColumnLayout {
                                             visible: actionLayout.guidedAnalysisMode
                                             Layout.fillWidth: true
@@ -609,14 +628,22 @@ ApplicationWindow {
                                                 PremiumButton { text: "Clear All"; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=false } }
                                                 TextField { id: columnSearch; placeholderText: "Find column"; Layout.fillWidth: true }
                                             }
-                                            GridLayout {
+                                            ScrollView {
+                                                id: analysisColumnScroll
                                                 Layout.fillWidth: true
+                                                Layout.preferredHeight: Math.min(180, analysisGrid.implicitHeight + 8)
+                                                contentWidth: availableWidth
+                                                clip: true
+                                            GridLayout {
+                                                id: analysisGrid
+                                                width: analysisColumnScroll.availableWidth
                                                 columns: width < 550 ? 2 : 4
                                                 Repeater {
                                                     id: analysisColumns
                                                     model: window.activeAnalysisColumns
                                                     delegate: CheckBox { required property string modelData; text: modelData; checked: false; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
                                                 }
+                                            }
                                             }
                                             Repeater {
                                                 id: analysisOptions
@@ -628,19 +655,7 @@ ApplicationWindow {
                                                     TextField { id: optionValue; text: modelData.default; Layout.fillWidth: true }
                                                 }
                                             }
-                                            PremiumButton {
-                                                objectName: "guidedRunAnalysis"
-                                                Layout.fillWidth: true
-                                                text: analysisPoll.running ? "Analysis running…" : "Run Analysis (training data only)"
-                                                enabled: !analysisPoll.running && actionLayout.selected.execution_status === "TRUSTED_LOCAL_AVAILABLE"
-                                                onClicked: {
-                                                    var cols = [], opts = {}
-                                                    for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c.checked) cols.push(c.modelData) }
-                                                    for (var j=0; j<analysisOptions.count; j++) { var o=analysisOptions.itemAt(j); opts[o.modelData.name]=o.entered }
-                                                    actionLayout.outcome = scientificBridge.guidedAnalysis(closureTab.currentText, actionPicker.currentText, window.activeVault, cols, opts)
-                                                    if (actionLayout.outcome.status === "COMPLETED" && actionLayout.outcome.result.job) { actionLayout.analysisJob=actionLayout.outcome.result.job; analysisPoll.start() }
-                                                }
-                                            }
+
                                         }
                                         TextArea {
                                             id: actionParameters
