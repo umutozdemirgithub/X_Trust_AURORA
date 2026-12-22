@@ -415,6 +415,7 @@ ApplicationWindow {
                                 ProjectCombo {
                                     id: recoveredVault; objectName: "recoveredVaultPicker"
                                     Layout.fillWidth: true; model: window.sealedVaultList
+                                    currentIndex: window.activeVault ? window.sealedVaultList.indexOf(window.activeVault) : -1
                                     displayText: currentText ? "Sealed dataset " + currentText.slice(0,16) : "Select sealed dataset"
                                     Accessible.name: "Saved sealed datasets in current revision"
                                 }
@@ -442,7 +443,7 @@ ApplicationWindow {
                             Label { text: window.activeModule === "Data Hub" ? "DATASET REGISTRY" : "SCIENTIFIC ANALYSIS"; color: window.accent; font.bold: true; Layout.fillWidth: true }
                             Label { text: scientificBridge.trustedLocal ? "TRUSTED LOCAL RESEARCH — no verified OS isolation" : "BLOCKED — verified OS isolation required"; color: window.dark ? "#FCA5A5" : "#991B1B"; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
                             CheckBox { text: "Enable trusted local research (trusted files only)"; checked: scientificBridge.trustedLocal; onToggled: scientificBridge.setTrustedLocal(checked) }
-                            Label { text: window.activeVault ? "Sealed dataset ready" : (guided.info.status === "READY" ? "Dataset preview ready — confirm roles, keys and split below" : "Step 1: Choose a trusted dataset"); color: window.textMuted; Layout.fillWidth: true }
+                            Label { text: window.activeVault ? "✓ Sealed dataset ready" : (guided.info.status === "READY" ? "Dataset preview ready — confirm roles, keys and split below" : "Step 1: Choose a trusted dataset"); color: window.textMuted; Layout.fillWidth: true }
                             ColumnLayout {
                                 id: guided
                                 objectName: "guidedImportPanel"
@@ -476,13 +477,16 @@ ApplicationWindow {
                                 property bool rolesReady: countRole("feature")>0 && countRole("target")===1
                                 DropArea {
                                     visible: guided.step === 0
-                                    Layout.fillWidth: true; Layout.preferredHeight: 112
+                                    Layout.fillWidth: true; Layout.preferredHeight: 156
                                     enabled: scientificBridge.trustedLocal && projectBridge.loaded && !prep.cvJob
                                     onDropped: function(drop) {
                                         if (drop.hasUrls && drop.urls.length === 1) guided.selectDataset(drop.urls[0])
                                     }
                                     Rectangle { anchors.fill: parent; radius: 8; color: parent.containsDrag ? window.accent : "transparent"; border.color: window.accent
-                                        Label { anchors.centerIn: parent; text: "Drop one trusted CSV, XLSX or Parquet file here"; color: window.textMain }
+                                        Column { anchors.centerIn: parent; spacing: 8
+                                            Label { anchors.horizontalCenter: parent.horizontalCenter; text: "⇧"; font.pixelSize: 30; color: window.accent }
+                                            Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Drop one trusted CSV, XLSX or Parquet file here"; color: window.textMain }
+                                        }
                                     }
                                 }
                                 FileDialog { id: csvDialog; nameFilters: ["Datasets (*.csv *.xlsx *.parquet)"]; onAccepted: guided.selectDataset(selectedFile) }
@@ -544,9 +548,10 @@ ApplicationWindow {
                                         delegate: PremiumButton {
                                             required property int index
                                             required property string modelData
-                                            text: (guided.step === index ? "● " : "") + modelData
+                                            text: (guided.step === index ? "● " : (guided.step > index ? "✓ " : "")) + modelData
+                                            highlighted: guided.step === index
                                             Layout.fillWidth: true
-                                            enabled: !prep.cvJob && (index === 0 || (index === 1 && guided.info.status === "READY" && !window.activeVault) || (index === 2 && guided.rolesReady && !window.activeVault) || (index === 3 && window.activeVault !== ""))
+                                            enabled: !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running && (index === 0 || (index === 1 && guided.info.status === "READY" && !window.activeVault) || (index === 2 && guided.rolesReady && !window.activeVault) || (index === 3 && window.activeVault !== ""))
                                             onClicked: { if(index===0 && window.activeVault) { window.clearActiveDataset(); guided.resetStage() }; guided.step = index }
                                         }
                                     }
@@ -556,7 +561,8 @@ ApplicationWindow {
                                 RowLayout {
                                     TextField { id: newProject; placeholderText: "Research project name"; Layout.fillWidth: true; visible: !projectBridge.loaded }
                                     PremiumButton { text: "Create project"; visible: !projectBridge.loaded; enabled: newProject.text.trim().length > 0; onClicked: projectBridge.create(newProject.text, appBridge.mode) }
-                                    Label { text: projectBridge.loaded ? "Project: " + projectBridge.name : ""; color: window.textMain }
+                                    Label { text: projectBridge.loaded ? "Project: " + projectBridge.name : ""; color: window.textMain; Layout.fillWidth: true }
+                                    PremiumButton { text: "Change project"; visible: projectBridge.loaded; enabled: !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running; onClicked: appBridge.navigate("Overview") }
                                 }
                                 GridLayout {
                                     visible: guided.step === 0; Layout.fillWidth:true; columns:width<620?1:2
@@ -566,7 +572,7 @@ ApplicationWindow {
                                     Label { text: guided.info.status || "Select a trusted dataset"; color: window.textMuted }
                                 }
                                 Label { visible: guided.step < 3; text: guided.info.status === "READY" ? guided.info.rows + " rows · " + guided.info.columns.length + " columns · " + guided.info.missing + " missing cells — confirm roles and types" : (guided.info.message || ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                PremiumButton { objectName:"continueRoles"; text: "Continue to data roles"; visible: guided.step === 0 && guided.info.status === "READY"; onClicked: guided.step = 1 }
+                                PremiumButton { objectName:"continueRoles"; text: "Continue to data roles"; highlighted: true; visible: guided.step === 0 && guided.info.status === "READY"; onClicked: guided.step = 1 }
                                 GridLayout {
                                     visible: guided.step === 1; Layout.fillWidth:true; columns:width<600?1:3
                                     Label { text: "Step 2: Confirm column roles and types"; color: window.accent; font.bold: true; Layout.fillWidth: true }
@@ -1776,7 +1782,7 @@ ApplicationWindow {
         background: Rectangle { color: window.dark ? "#E6121D36" : "#F0F4F1FF"; border.color: window.panelBorder }
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
-            Label { text: (projectBridge.loaded ? projectBridge.name : "No project loaded") + (window.activeVault ? "  ·  " + window.activeVault.slice(0,12) + " · " + window.activeAudit.train_rows + " train / " + window.activeAudit.validation_rows + " validation / " + window.activeAudit.test_rows + " test locked" + (prep.cvJob?" · CV running":prep.report.payload?" · inner CV reviewed":analysisPoll.running?" · analysis running":actionLayout.scientificView.method?" · result verified":"") : "  ·  No active sealed dataset"); Layout.fillWidth: true; elide: Text.ElideRight; color: window.textMuted; font.pixelSize: 11 }
+            Label { text: (projectBridge.loaded ? projectBridge.name : "No project loaded") + (window.activeVault ? "  ·  " + window.activeVault.slice(0,12) + " · " + window.activeAudit.train_rows + " train / " + window.activeAudit.validation_rows + " validation / " + window.activeAudit.test_rows + " test locked" + (prep.cvJob?" · CV running":prep.report.payload?" · inner CV reviewed":analysisPoll.running?" · analysis running":actionLayout.scientificView.method?" · result verified":"") : (guided.info.status === "READY" ? " · " + guided.info.rows + " rows · " + guided.info.columns.length + " columns · Not sealed" : " · No active sealed dataset")); Layout.fillWidth: true; elide: Text.ElideRight; color: window.textMuted; font.pixelSize: 11 }
             PremiumButton { text: "Advisor"; visible: !window.compact && !window.advisorEnabled; onClicked: window.advisorEnabled = true }
             LiveTrace { visible: !window.compact; Layout.preferredWidth: 68; Layout.preferredHeight: 26; samples: resourceTelemetry.cpuHistory }
             LiveTrace { visible: !window.compact; Layout.preferredWidth: 68; Layout.preferredHeight: 26; samples: resourceTelemetry.ramHistory; ink: window.purple }
