@@ -10,7 +10,14 @@ def presentation(receipt):
     result = p['result']; method = p['method']; rows = []
     def flatten(value, path=''):
         if len(rows) >= 200: return
-        if isinstance(value, dict):
+        if isinstance(value, (dict, list)) and not value:
+            message = 'No entries returned'
+            if not path and method == 'target_copy':
+                message = 'No target-copy candidates detected in the selected training columns; this does not rule out other leakage.'
+            elif not path and method in ('hypotheses', 'blueprint'):
+                message = 'No recommendations triggered by the current screening rules; further scientific review may be needed.'
+            rows.append({'label': path or 'Screening result', 'value': message})
+        elif isinstance(value, dict):
             for k,v in value.items(): flatten(v, f'{path}.{k}' if path else k)
         elif isinstance(value, list):
             for i,v in enumerate(value):
