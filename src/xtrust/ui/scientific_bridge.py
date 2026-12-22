@@ -49,14 +49,20 @@ class ScientificBridge(QObject):
     @Slot(QUrl, str, str, bool, result='QVariantMap')
     def createProtectedKeys(self, directory, validation_password, test_password, confirmed):
         if not self.trustedLocal or not directory.isLocalFile() or confirmed is not True:
-            return {'status': 'BLOCKED'}
+            return {'status': 'BLOCKED', 'message':'Enable trusted local research, confirm custody and select a local folder.'}
         try:
             from xtrust.application.custodian_keys import create_protected_keys
             result = create_protected_keys(directory.toLocalFile(), validation_password, test_password)
             return {'status':'READY','directory':result['directory'],'protection':result['protection'],
                     **{role:QUrl.fromLocalFile(result['keys'][role]['public']) for role in ('validation','test')}}
-        except (ValueError, OSError, RuntimeError, ImportError, KeyError):
-            return {'status':'REJECTED','message':'Check separate passphrases, local storage and access permissions. No existing key files were overwritten.'}
+        except PermissionError:
+            return {'status':'REJECTED','message':'Private storage permissions could not be verified. Choose a private local NTFS folder.'}
+        except ValueError:
+            return {'status':'REJECTED','message':'Check passphrase rules and select a regular local folder.'}
+        except OSError:
+            return {'status':'REJECTED','message':'Local storage operation failed. Check folder access and available space.'}
+        except (RuntimeError, ImportError, KeyError):
+            return {'status':'REJECTED','message':'Key generation or verification failed. Contact support; do not share passphrases.'}
 
     @Slot(QUrl, result='QVariantMap')
     def publicKeyInfo(self, url):

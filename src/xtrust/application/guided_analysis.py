@@ -83,7 +83,7 @@ def suggest_columns(action, schema):
     else:
         cols=features; note='Select features.'
     if not cols: note='No suitable default columns for this method. Check roles/types or choose another method.'
-    return {'columns':cols,'note':note}
+    return {'columns':cols,'note':note,'single':method in _SINGLE_NUMERIC or method in _TEXT or method in ('temporal_gaps','class_balance')}
 
 
 def order_columns(action, columns, schema):

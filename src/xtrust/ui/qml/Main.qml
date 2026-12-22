@@ -477,13 +477,13 @@ ApplicationWindow {
                                     title: "Create encrypted custodian keys"
                                     modal: true; anchors.centerIn: Overlay.overlay
                                     width: Math.min(window.width - 32, 520)
-                                    standardButtons: Dialog.Ok | Dialog.Cancel
+                                    standardButtons: Dialog.Cancel
                                     onOpened: { passValidation.clear(); passTest.clear(); confirmValidation.clear(); confirmTest.clear() }
                                     onClosed: { passValidation.clear(); passTest.clear(); confirmValidation.clear(); confirmTest.clear(); keyConsent.checked=false }
-                                    onAccepted: {
+                                    function generateKeys() {
                                         var result = scientificBridge.createProtectedKeys(guided.custodyFolder,passValidation.text,passTest.text,keyConsent.checked)
                                         guided.keyStatus = result.status === "READY" ? "Encrypted keys created. " + result.protection + "\nFolder: " + result.directory : (result.message || result.status)
-                                        if(result.status === "READY") { guided.validationUrl=result.validation; guided.testUrl=result.test }
+                                        if(result.status === "READY") { guided.validationUrl=result.validation; guided.testUrl=result.test; keyPasswordDialog.close() }
                                     }
                                     contentItem: ColumnLayout {
                                         spacing: 8
@@ -492,10 +492,9 @@ ApplicationWindow {
                                         TextField { id: confirmValidation; Layout.fillWidth: true; placeholderText: "Repeat validation passphrase"; echoMode: TextInput.Password; maximumLength: 128 }
                                         TextField { id: passTest; Layout.fillWidth: true; placeholderText: "Test passphrase"; echoMode: TextInput.Password; maximumLength: 128 }
                                         TextField { id: confirmTest; Layout.fillWidth: true; placeholderText: "Repeat test passphrase"; echoMode: TextInput.Password; maximumLength: 128 }
-                                    }
-                                    Binding {
-                                        target: keyPasswordDialog.standardButton(Dialog.Ok); property: "enabled"
-                                        value: passValidation.text.length>=12 && passTest.text.length>=12 && passValidation.text===confirmValidation.text && passTest.text===confirmTest.text && passValidation.text!==passTest.text
+                                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: window.textMain; text: guided.keyStatus }
+                                        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: window.textMuted; text: passValidation.text.length<12 || passTest.text.length<12 ? "Both passphrases need at least 12 characters." : passValidation.text===passTest.text ? "Use different passphrases." : passValidation.text!==confirmValidation.text || passTest.text!==confirmTest.text ? "Repeat each passphrase exactly." : "Passphrases ready." }
+                                        PremiumButton { objectName: "generateProtectedKeys"; Layout.fillWidth: true; text: "Generate encrypted keys"; enabled: passValidation.text.trim().length>0 && passTest.text.trim().length>0 && passValidation.text.length>=12 && passTest.text.length>=12 && passValidation.text===confirmValidation.text && passTest.text===confirmTest.text && passValidation.text!==passTest.text; onClicked: keyPasswordDialog.generateKeys() }
                                     }
                                 }
                                 FileDialog { id: custodyPrivateDialog; title:"Select private PEM for local pair check"; nameFilters:["PEM keys (*.pem)"]; onAccepted: { custodyVerify.privateUrl=selectedFile; custodyVerify.open() } }
@@ -708,9 +707,9 @@ ApplicationWindow {
                                 property var groups: appBridge.dataIntelligenceCatalog.filter(function(m) { return m.workspace === (window.activeModule === "Data Hub" ? "Data Hub" : "Scientific Data Analysis") && m.module === v22ModulePicker.currentText })
                                 property var advice: scientificBridge.closureAdvice(v22ModulePicker.currentText, closureTab.currentText, closureMode.currentText)
                                 Label { visible: mode.currentText === "Expert"; text: "SMART ADVISOR — READ ONLY"; color: window.accent; font.bold: true }
-                                ProjectCombo { id: closureTab; objectName: "workbenchTabPicker"; Layout.fillWidth: true; model: closurePanel.groups.length ? closurePanel.groups[0].tabs : []; Accessible.name: "Analysis subtab" }
+                                ProjectCombo { id: closureTab; visible: mode.currentText === "Expert"; objectName: "workbenchTabPicker"; Layout.fillWidth: true; model: closurePanel.groups.length ? closurePanel.groups[0].tabs : []; Accessible.name: "Analysis subtab" }
                                 ProjectCombo { visible: mode.currentText === "Expert"; id: closureMode; Layout.fillWidth: true; model: ["Automatic", "Smart Guided", "Expert"]; Accessible.name: "Advisor mode" }
-                                Label { text: "Status: " + (closurePanel.advice.status || "NOT_QUALIFIED"); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                Label { visible: mode.currentText === "Expert"; text: "Status: " + (closurePanel.advice.status || "NOT_QUALIFIED"); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { visible: mode.currentText === "Expert"; text: "Project methods: " + (closurePanel.advice.project_methods || []).join(", "); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Label { visible: mode.currentText === "Expert"; text: "Internal components (unqualified): " + scientificBridge.componentMethods(closureTab.currentText).join(", "); color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 Rectangle {
@@ -784,7 +783,7 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             model: actionLayout.visibleRoutes.map(function(r) { return r.action })
                                             displayText: mode.currentText === "Expert" ? currentText : currentText.replace(/^sealed_/, "").replace(/_/g, " ")
-                                            visible: count > 0 && (mode.currentText === "Expert" || window.activeModule === "Data Analysis")
+                                            visible: count > 0 && (mode.currentText === "Expert" || (window.activeModule === "Data Analysis" && count > 1))
                                             Accessible.name: "Project operation"
                                             enabled: !analysisPoll.running && !actionLayout.batchRun.running
                                             onActivated: actionParameters.text = "{}"
@@ -893,7 +892,7 @@ ApplicationWindow {
                                             Label { text: actionLayout.suggestion.note || "Select columns"; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                             RowLayout {
                                                 PremiumButton { text:"Suggested"; enabled:!analysisPoll.running && !actionLayout.batchRun.running; onClicked:actionLayout.applySuggestion() }
-                                                PremiumButton { text: "Select All"; enabled: !analysisPoll.running && !actionLayout.batchRun.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=true } }
+                                                PremiumButton { text: "Select All"; visible: !actionLayout.suggestion.single; enabled: !analysisPoll.running && !actionLayout.batchRun.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=true } }
                                                 PremiumButton { text: "Clear All"; enabled: !analysisPoll.running && !actionLayout.batchRun.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=false } }
                                                 TextField { id: columnSearch; placeholderText: "Find column"; Layout.fillWidth: true }
                                             }
@@ -910,7 +909,7 @@ ApplicationWindow {
                                                 Repeater {
                                                     id: analysisColumns
                                                     model: window.activeAnalysisColumns
-                                                    delegate: CheckBox { required property string modelData; text: modelData; checked: (actionLayout.suggestion.columns || []).indexOf(modelData) >= 0; onToggled: { actionLayout.batchRows = []; actionLayout.batchChecked = false } enabled: !analysisPoll.running && !actionLayout.batchRun.running; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
+                                                    delegate: CheckBox { id: analysisColumnChoice; required property string modelData; text: modelData; checked: (actionLayout.suggestion.columns || []).indexOf(modelData) >= 0; onToggled: { if (checked && actionLayout.suggestion.single) { for(var i=0;i<analysisColumns.count;i++) { var other=analysisColumns.itemAt(i); if(other && other!==analysisColumnChoice) other.checked=false } } actionLayout.batchRows = []; actionLayout.batchChecked = false } enabled: !analysisPoll.running && !actionLayout.batchRun.running; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
                                                 }
                                             }
                                             }
