@@ -1612,6 +1612,27 @@ ApplicationWindow {
                                             model:Object.keys(cvModelResult.modelData.summary).map(function(m){return {metric:m,mean:cvModelResult.modelData.summary[m].mean,sd:cvModelResult.modelData.summary[m].sample_std}})
                                             delegate:Label { required property var modelData; text:modelData.metric+": "+Number(modelData.mean).toPrecision(5)+" ± "+Number(modelData.sd).toPrecision(4)+" (fold SD)"; color:window.textMain; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                         }
+                                        Label {
+                                            visible:!!cvModelResult.modelData.selection_counts
+                                            text:"Feature selection audit · inner training folds"
+                                            color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap
+                                        }
+                                        Repeater {
+                                            model:cvModelResult.modelData.selection_counts || []
+                                            delegate:RowLayout {
+                                                required property var modelData
+                                                required property int index
+                                                Layout.fillWidth:true
+                                                Label { text:"Fold "+(index+1); color:window.textMain }
+                                                ProgressBar { Layout.fillWidth:true; from:0; to:modelData.input_count; value:modelData.selected_count }
+                                                Label { text:modelData.selected_count+" / "+modelData.input_count+" retained"; color:window.textMain }
+                                            }
+                                        }
+                                        Label {
+                                            visible:!!cvModelResult.modelData.selection_counts
+                                            text:"Counts describe each fitted fold, not a final feature set."
+                                            color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap
+                                        }
                                     }
                                 }
                                 Label { visible:!!prep.report.payload; text:"Smart Advisor · descriptive matched-fold comparison vs dummy"; color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
