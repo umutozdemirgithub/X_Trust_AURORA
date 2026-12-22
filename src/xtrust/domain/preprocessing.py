@@ -14,8 +14,8 @@ PIPELINE_ID = 'fold_local_median_scale_mode_onehot_v1'
 def normalize_policy(policy):
     defaults = {'numeric_imputation':'median','scaling':'standard','categorical_imputation':'most_frequent','outliers':'none','transformation':'none'}
     if policy is None: return defaults
-    if type(policy) is not dict or set(policy)-set(defaults)-{'columns'}: raise ValueError('Unsupported preprocessing policy')
-    result = {**defaults, **{k:v for k,v in policy.items() if k != "columns"}}
+    if type(policy) is not dict or set(policy)-set(defaults)-{'columns','engineering','selection'}: raise ValueError('Unsupported preprocessing policy')
+    result = {**defaults, **{k:v for k,v in policy.items() if k not in ("columns","engineering","selection")}}
     allowed = {'numeric_imputation':('median','mean','most_frequent'), 'scaling':('standard','robust','minmax','none'), 'categorical_imputation':('most_frequent','constant'),'outliers':('none','quantile_clip'),'transformation':('none','signed_log1p')}
     if any(type(v) is not str or v not in allowed[k] for k,v in result.items()): raise ValueError('Unsupported preprocessing strategy')
     overrides = policy.get('columns', {})
@@ -27,6 +27,10 @@ def normalize_policy(policy):
         if any(type(v) is not str or v not in allowed[k] for k,v in options.items()):
             raise ValueError('Unsupported column strategy')
         clean[name] = dict(options)
+    for key, choices in {'engineering':('none','quadratic'),'selection':('none','variance_zero')}.items():
+        value = policy.get(key,'none')
+        if type(value) is not str or value not in choices: raise ValueError('Unsupported '+key)
+        if value != 'none': result[key] = value
     if clean: result['columns'] = clean
     return result
 
@@ -46,6 +50,27 @@ def build_transformer(numeric, categorical, policy=None, feature_names=None):
     from sklearn.impute import SimpleImputer
     from sklearn.pipeline import Pipeline
     policy = normalize_policy(policy)
+    engineering = policy.pop('engineering','none')
+    selection = policy.pop('selection','none')
+    if engineering != 'none' or selection != 'none':
+        from sklearn.feature_selection import VarianceThreshold
+        from sklearn.preprocessing import PolynomialFeatures
+        if engineering != 'none' and (not numeric or len(numeric)>32):
+            raise ValueError('Quadratic engineering requires 1–32 numeric features')
+        if engineering != 'none' and not policy.get('columns'):
+            names = feature_names or [str(i) for i in range(len(numeric)+len(categorical))]
+            policy = {**policy,'columns':{names[numeric[0]]:{'scaling':policy['scaling']}}}
+            feature_names = names
+        base = build_transformer(numeric,categorical,policy,feature_names)
+        if engineering != 'none':
+            # Expand numeric branches only, after scaling; never expand one-hot categories.
+            branches = []
+            for name, branch, indices in base.transformers:
+                if all(i in numeric for i in indices):
+                    branch = Pipeline([*branch.steps, ('quadratic',PolynomialFeatures(degree=2,include_bias=False))])
+                branches.append((name,branch,indices))
+            base = ColumnTransformer(branches)
+        return Pipeline([('columns',base),('selection',VarianceThreshold(0.0))]) if selection != 'none' else base
     overrides = policy.get('columns', {})
     if overrides:
         if feature_names is None or len(set(feature_names)) != len(feature_names) or not set(overrides) <= set(feature_names):
@@ -140,7 +165,7 @@ def preview_feature(raw, sha, name, policy=None):
         raise ValueError('Numeric preview only')
     x = np.array([float(r[i]) if r[i] is not None else np.nan for r in data.rows]).reshape(-1,1)
     if not np.isfinite(x).any(): raise ValueError('No observed numeric values')
-    local = {k:v for k,v in policy.items() if k != 'columns'}
+    local = {k:v for k,v in policy.items() if k not in ('columns','engineering','selection')}
     local.update(policy.get('columns',{}).get(name,{}))
     if 'categorical_imputation' in policy.get('columns',{}).get(name,{}): raise ValueError('Incompatible feature policy')
     y = build_transformer([0],[],local).fit_transform(x)
@@ -152,4 +177,4 @@ def preview_feature(raw, sha, name, policy=None):
         valid = valid[np.isfinite(valid)]
         counts, edges = np.histogram(valid, bins=min(20, max(1, int(np.sqrt(valid.size)))))
         return [{'x':float(lo+(hi-lo)/2), 'y':int(count)} for lo,hi,count in zip(edges[:-1],edges[1:],counts)]
-    return {'histograms':{'before':histogram(x),'after':histogram(y)},'scope':'TRAIN_ONLY_DESCRIPTIVE_PREVIEW','feature':name,'before':stats(x),'after':stats(y),'pipeline':pipeline_id({'preprocessing':policy}),'holdout_access':'BLOCKED','gate_approval':False}
+    return {'histograms':{'before':histogram(x),'after':histogram(y)},'preview_excludes':['engineering','selection'],'scope':'TRAIN_ONLY_DESCRIPTIVE_PREVIEW','feature':name,'before':stats(x),'after':stats(y),'pipeline':pipeline_id({'preprocessing':policy}),'holdout_access':'BLOCKED','gate_approval':False}

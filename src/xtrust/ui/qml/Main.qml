@@ -1440,6 +1440,10 @@ ApplicationWindow {
                                     ProjectCombo { id:numClip; model:["none","quantile_clip"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Numeric transformation"; color:window.textMuted }
                                     ProjectCombo { id:numTransform; model:["none","signed_log1p"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
+                                    Label { text:"Feature engineering (numeric squares)"; color:window.textMuted }
+                                    ProjectCombo { id:featureEngineering; model:["none","quadratic"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
+                                    Label { text:"Feature selection (constant removal)"; color:window.textMuted }
+                                    ProjectCombo { id:featureSelection; model:["none","variance_zero"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Categorical imputation"; color:window.textMuted }
                                     ProjectCombo { id:catImpute; model:["most_frequent","constant"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                 }
@@ -1471,7 +1475,7 @@ ApplicationWindow {
                                 }
                                 Label { text:"Before / after · training-only descriptive preview"; color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 ProjectCombo { id:previewFeature; Layout.fillWidth:true; model:(prep.audit.features||[]).filter(function(f){return f.kind==="integer" || f.kind==="float"}).map(function(f){return f.name}); onActivated:prep.transformPreview=({}) }
-                                PremiumButton { text:"Preview selected feature"; Layout.fillWidth:true; enabled:previewFeature.count>0 && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running; onClicked:prep.transformPreview=scientificBridge.preprocessingPreview(window.activeVault,previewFeature.currentText,{numeric_imputation:numImpute.currentText,scaling:numScale.currentText,categorical_imputation:catImpute.currentText,outliers:numClip.currentText,transformation:numTransform.currentText,columns:prep.columnOverrides}) }
+                                PremiumButton { text:"Preview selected feature (before engineering / selection)"; Layout.fillWidth:true; enabled:previewFeature.count>0 && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running; onClicked:prep.transformPreview=scientificBridge.preprocessingPreview(window.activeVault,previewFeature.currentText,{numeric_imputation:numImpute.currentText,scaling:numScale.currentText,categorical_imputation:catImpute.currentText,outliers:numClip.currentText,transformation:numTransform.currentText,columns:prep.columnOverrides,engineering:featureEngineering.currentText,selection:featureSelection.currentText}) }
                                 Label { text:"Descriptive fit on outer training only; CV refits independently in each fold."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 Label { visible:prep.transformPreview.status==="REJECTED"; text:prep.transformPreview.message||""; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 Repeater {
@@ -1541,7 +1545,7 @@ ApplicationWindow {
                                 PremiumButton {
                                     objectName:"preprocessDraft"; text:"Validate and save CV draft"; highlighted:true; Layout.fillWidth:true
                                     enabled:!prep.cvJob && !!window.activeVault && (prep.audit.blockers||[]).length===0 && cvMethod.currentText!=="" && !analysisPoll.running && !actionLayout.batchRun.running
-                                    onClicked: { prep.invalidate(); prep.draft=scientificBridge.preprocessingDraft(window.activeVault,problem.currentText,cvMethod.currentText,cvFolds.value,primaryMetric.model,cvSeed.value,cvMethod.currentText==="walk_forward"?cvGap.value:0,{numeric_imputation:numImpute.currentText,scaling:numScale.currentText,categorical_imputation:catImpute.currentText,outliers:numClip.currentText,transformation:numTransform.currentText,columns:prep.columnOverrides}) }
+                                    onClicked: { prep.invalidate(); prep.draft=scientificBridge.preprocessingDraft(window.activeVault,problem.currentText,cvMethod.currentText,cvFolds.value,primaryMetric.model,cvSeed.value,cvMethod.currentText==="walk_forward"?cvGap.value:0,{numeric_imputation:numImpute.currentText,scaling:numScale.currentText,categorical_imputation:catImpute.currentText,outliers:numClip.currentText,transformation:numTransform.currentText,columns:prep.columnOverrides,engineering:featureEngineering.currentText,selection:featureSelection.currentText}) }
                                 }
                                 Label { visible:!!prep.draft.status; text:prep.draft.status==="READY"?"Validated fold plan · no fit or approval":(prep.draft.message||prep.draft.status||""); Layout.fillWidth:true; wrapMode:Text.Wrap; color:prep.draft.status==="READY"?window.positive:window.purple }
                                 Repeater {
