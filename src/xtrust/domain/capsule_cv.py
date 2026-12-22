@@ -83,6 +83,7 @@ def evaluate(raw, sha, options):
     regression = p['problem'] == 'regression'
     y = np.array([float(r[yi]) if regression else canonical_json(r[yi]).decode() for r in data.rows])
     seed = p['seed']
+    temporal = p.get('preprocessing', {}).get('temporal')
     selection_enabled = p.get("preprocessing", {}).get("selection", "none") != "none"
     scores = []
     with threadpool_limits(limits=1):
@@ -100,13 +101,27 @@ def evaluate(raw, sha, options):
                 else:
                     cls = RandomForestRegressor if regression else RandomForestClassifier
                     estimator = cls(n_estimators=32,max_depth=8,random_state=seed,n_jobs=1)
-                pipe = Pipeline([('preprocess',build_transformer(numeric, categorical,p.get("preprocessing"),p["features"])), ('model',estimator)])
-                pipe.fit(x[a],y[a])
+                fit_x, validation_x = x[a], x[b]
+                fit_numeric, fit_features = numeric, p['features']
+                if temporal:
+                    from .temporal_features import fold_temporal_matrix
+                    from .dataset import Role
+                    time_names=[c for c,r in zip(data.columns,data.roles) if r is Role.TIME]
+                    if len(time_names)!=1: raise PermissionError('Temporal role missing')
+                    time_values=[row[data.columns.index(time_names[0])] for row in data.rows]
+                    groups=None
+                    if 'train_group_codes' in decode_capsule(raw, sha)[2]:
+                        groups=decode_capsule(raw, sha)[2]['train_group_codes']
+                    projected=fold_temporal_matrix(x,train=a, evaluation=b, feature_names=p['features'], spec=temporal,times=time_values,groups=groups)
+                    fit_x,validation_x=projected['train'],projected['evaluation']
+                    fit_numeric=numeric+projected['new_numeric']; fit_features=projected['feature_names']
+                pipe = Pipeline([('preprocess',build_transformer(fit_numeric, categorical,p.get("preprocessing"),fit_features)), ('model',estimator)])
+                pipe.fit(fit_x,y[a])
                 if selection_enabled:
                     from .feature_selection import fitted_selection_audit
                     audit = fitted_selection_audit(pipe.named_steps["preprocess"])
                     selection_counts.append({k: audit[k] for k in ("input_count", "selected_count")})
-                pred = pipe.predict(x[b])
+                pred = pipe.predict(validation_x)
                 metric = {}
                 for m in p['metrics']:
                     if m == 'mae': v = mean_absolute_error(y[b],pred)
@@ -117,7 +132,7 @@ def evaluate(raw, sha, options):
                     elif m == 'accuracy': v = accuracy_score(y[b],pred)
                     elif m == 'balanced_accuracy': v = balanced_accuracy_score(y[b],pred)
                     elif m == 'f1_macro': v = f1_score(y[b],pred,average='macro',zero_division=0)
-                    else: v = log_loss(y[b],pipe.predict_proba(x[b]),labels=pipe.classes_)
+                    else: v = log_loss(y[b],pipe.predict_proba(validation_x),labels=pipe.classes_)
                     if not math.isfinite(v): raise ValueError('Nonfinite score')
                     metric[m] = float(v)
                 fold_scores.append(metric)

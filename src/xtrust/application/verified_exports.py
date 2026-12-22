@@ -45,6 +45,9 @@ def _plot(view):
     extra = int(bool(view.get('boxplot'))) + 2 * int(bool(view.get('density'))) + int(bool(view.get('pp')))
     fig.set_size_inches(9.1, 5.3 + 2.5*extra)
     ax = fig.add_subplot(1+extra,1,1)
+    from matplotlib.ticker import AutoMinorLocator, ScalarFormatter
+    ax.xaxis.set_major_formatter(ScalarFormatter(useMathText=True))
+    ax.yaxis.set_major_formatter(ScalarFormatter(useMathText=True))
     if view['matrix']:
         image = ax.imshow(view['matrix'], cmap='coolwarm', vmin=-1, vmax=1)
         labels = view['labels']
@@ -54,17 +57,25 @@ def _plot(view):
     elif view['points']:
         x = [p['x'] for p in view['points']]
         y = [p['y'] for p in view['points']]
+        plot_name = view.get('feature_label') or view['method'].replace('_',' ')
         if view['style'] == 'scatter':
-            ax.scatter(x, y, s=17)
+            ax.scatter(x, y, s=17, label=plot_name)
         elif view['style'] == 'bar':
-            ax.bar(x, y, width=[b-a for a,b in zip(view['histogram_edges'],view['histogram_edges'][1:])] if view.get('histogram_edges') else .7)
+            ax.bar(x, y, width=[b-a for a,b in zip(view['histogram_edges'],view['histogram_edges'][1:])] if view.get('histogram_edges') else .7, label=plot_name)
         else:
-            ax.plot(x, y, linewidth=1.6)
+            ax.plot(x, y, linewidth=1.6, label=plot_name)
         if view.get('category_labels'):
-            ax.set_xticks(x, labels=view['category_labels'], rotation=45, ha='right', fontsize=8)
+            labels=view['category_labels']
+            stride=max(1,(len(labels)+19)//20)
+            ax.set_xticks(x[::stride], labels=labels[::stride], rotation=45, ha='right', fontsize=8)
+        ax.legend(loc='best', framealpha=.85, fontsize=8)
         ax.set_xlabel(view['xlabel'])
         ax.set_ylabel(view['ylabel'])
-        ax.grid(alpha=.18)
+        ax.grid(alpha=.19, which='major')
+        if not view.get('category_labels'):
+            ax.xaxis.set_minor_locator(AutoMinorLocator(2))
+        ax.yaxis.set_minor_locator(AutoMinorLocator(2))
+        ax.grid(alpha=.07, which='minor')
     else:
         ax.axis('off')
         ax.text(.5, .5, 'No verified plot available for this method', ha='center', va='center', transform=ax.transAxes)
@@ -84,6 +95,8 @@ def _plot(view):
     if view.get('pp'):
         px=fig.add_subplot(1+extra,1,1+extra)
         px.scatter([p['x'] for p in view['pp']],[p['y'] for p in view['pp']],s=12); px.plot([0,1],[0,1],linestyle='--'); px.set(xlabel='Fitted normal probability',ylabel='Empirical plotting position',title='Normal P-P (descriptive)')
+    if view.get('plot_downsampled'):
+        ax.text(.99,.01, f'Displayed {len(view["points"])} / {view["original_plot_points"]} points',ha='right',va='bottom',transform=ax.transAxes,fontsize=7)
     fig.text(.02, .02, 'Receipt SHA-256: ' + view['sha256'], fontsize=7)
     fig.tight_layout(rect=(0, .05, 1, 1))
     return fig

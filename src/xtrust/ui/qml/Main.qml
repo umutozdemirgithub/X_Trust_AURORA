@@ -1061,8 +1061,12 @@ ApplicationWindow {
                                             fileMode: FileDialog.SaveFile
                                             nameFilters: ["PNG (*.png)"]
                                             defaultSuffix: "png"
-                                            onAccepted: exportNotice.text = scientificBridge.exportVerified(selectedFile, actionLayout.outcome.result, "png", exportDpi)
-                                                ? "Verified PNG saved" : "Export rejected (choose a new .png file)"
+                                            onAccepted: {
+                                                var saved = exportDpi === 300
+                                                    ? scientificBridge.exportVerified(selectedFile, actionLayout.outcome.result, "png")
+                                                    : scientificBridge.exportVerified(selectedFile, actionLayout.outcome.result, "png", exportDpi)
+                                                exportNotice.text = saved ? "Verified PNG saved" : "Export rejected (choose a new .png file)"
+                                            }
                                         }
                                         FileDialog {
                                             id: exportSVGDialog
@@ -1120,7 +1124,7 @@ ApplicationWindow {
                                                 PremiumButton { text: "Copy table"; onClicked: exportNotice.text = scientificBridge.copyVerifiedTable(actionLayout.outcome.result) ? "Verified table copied" : "Copy rejected" }
                                                 PremiumButton { text: "CSV"; onClicked: exportCSVDialog.open() }
                                                 PremiumButton { text: "PNG 300 DPI"; enabled: resultStudio.hasChart; onClicked: { exportPNGDialog.exportDpi = 300; exportPNGDialog.open() } }
-                                                PremiumButton { text: "PNG 600 DPI"; enabled: resultStudio.hasChart; onClicked: { exportPNGDialog.exportDpi = 600; exportPNGDialog.open() } }
+                                                PremiumButton { text: "PNG 600 DPI"; enabled: scientificBridge.trustedLocal && resultStudio.hasChart; onClicked: { exportPNGDialog.exportDpi = 600; exportPNGDialog.open() } }
                                                 PremiumButton { text: "SVG"; enabled: resultStudio.hasChart; onClicked: exportSVGDialog.open() }
                                                 PremiumButton { text: "PDF"; onClicked: exportPDFDialog.open() }
                                             }
@@ -1394,6 +1398,21 @@ ApplicationWindow {
                             property var audit:window.activeAudit
                             property var columnOverrides: ({})
                             property var transformPreview: ({})
+                            property var studioValidation: ({})
+                            function policy() {
+                                var result={numeric_imputation:numImpute.currentText,scaling:numScale.currentText,
+                                    categorical_imputation:catImpute.currentText,outliers:numClip.currentText,
+                                    transformation:numTransform.currentText,columns:prep.columnOverrides,
+                                    numeric_order:numOrder.currentText,engineering:featureEngineering.currentText,
+                                    selection:featureSelection.currentText}
+                                if (temporalEnabled.checked) {
+                                    function offsets(s) { return s.split(",").map(function(v){
+                                        v=v.trim(); return /^[1-9][0-9]*$/.test(v)?Number(v):0 }) }
+                                    result.temporal={features:[temporalFeature.currentText],lags:offsets(temporalLags.text),
+                                        windows:offsets(temporalWindows.text),horizon:temporalHorizon.value}
+                                }
+                                return result
+                            }
                             function setColumnOption(name, key, value) {
                                 var next = JSON.parse(JSON.stringify(columnOverrides))
                                 var entry = Object.prototype.hasOwnProperty.call(next, name) ? next[name] : Object.create(null)
@@ -1405,7 +1424,7 @@ ApplicationWindow {
                                 return Object.prototype.hasOwnProperty.call(columnOverrides,name) ? (columnOverrides[name][key] || "inherit") : "inherit"
                             }
                             property var models: problem.currentText==="regression" ? ["dummy","ridge","random_forest"] : ["dummy","logistic","random_forest"]
-                            function invalidate() { transformPreview=({}); draft=({}); registration=({}); cvOutcome=({}); cvJob=""; report=({}); preregConfirm.checked=false }
+                            function invalidate() { studioValidation=({}); transformPreview=({}); draft=({}); registration=({}); cvOutcome=({}); cvJob=""; report=({}); preregConfirm.checked=false }
                             Connections { target:window; function onActiveVaultChanged(){ prep.columnOverrides=({}); prep.invalidate() } }
                             Label { text:"Preprocessing & validation planning"; color:window.accent; font.bold:true; font.pixelSize:18; Layout.fillWidth:true; wrapMode:Text.Wrap }
                             Label { text:"Split and seal first. All transformations are fitted inside the inner training folds, never on validation/test data. The outer holdouts remain locked."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
@@ -1450,6 +1469,39 @@ ApplicationWindow {
                                     Label { text:"Categorical imputation"; color:window.textMuted }
                                     ProjectCombo { id:catImpute; model:["most_frequent","constant"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                 }
+                                ColumnLayout {
+                                    Layout.fillWidth:true
+                                    visible:prep.audit.split_method==="temporal" || prep.audit.split_method==="rolling"
+                                    CheckBox {
+                                        id:temporalEnabled
+                                        text:"Enable horizon-safe lag & rolling features (fold-local)"
+                                        enabled:!prep.cvJob
+                                        onToggled:prep.invalidate()
+                                    }
+                                    Label { visible:temporalEnabled.checked; text:"Temporal history comes only from earlier training observations. Validation and test rows cannot contribute to feature history."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
+                                    GridLayout {
+                                        visible:temporalEnabled.checked; columns:width<600?2:4; Layout.fillWidth:true; enabled:!prep.cvJob
+                                        Label { text:"Numeric source"; color:window.textMuted }
+                                        ProjectCombo { id:temporalFeature; model:(prep.audit.features||[]).filter(function(f){return f.kind==="integer" || f.kind==="float"}).map(function(f){return f.name}); Layout.fillWidth:true; onActivated:prep.invalidate() }
+                                        Label { text:"Forecast horizon"; color:window.textMuted }
+                                        SpinBox { id:temporalHorizon; from:1; to:512; value:1; onValueModified:prep.invalidate() }
+                                        Label { text:"Lags (comma-separated)"; color:window.textMuted }
+                                        TextField { id:temporalLags; text:"1,2,3"; Layout.fillWidth:true; onTextEdited:prep.invalidate() }
+                                        Label { text:"Rolling windows"; color:window.textMuted }
+                                        TextField { id:temporalWindows; text:"3,5"; Layout.fillWidth:true; onTextEdited:prep.invalidate() }
+                                    }
+                                }
+                                Label { text:"PIPELINE VALIDATION LAB · Audited unfitted policy"; color:window.accent; font.bold:true; Layout.fillWidth:true }
+                                PremiumButton {
+                                    text:"Validate pipeline order, feature selection and leakage policy"
+                                    Layout.fillWidth:true; enabled:!!window.activeVault && !prep.cvJob
+                                    onClicked:prep.studioValidation=scientificBridge.studioPlan(window.activeVault,problem.currentText,cvMethod.currentText,cvMethod.currentText==="walk_forward"?cvGap.value:0,prep.policy())
+                                }
+                                Label { visible:!!prep.studioValidation.status; Layout.fillWidth:true; wrapMode:Text.Wrap
+                                    text:prep.studioValidation.status==="READY"?"Validated unfitted train-only plan · "+prep.studioValidation.audit_sha256:(prep.studioValidation.message||"Rejected")
+                                    color:prep.studioValidation.status==="READY"?window.positive:window.purple }
+                                Repeater { model:prep.studioValidation.stages||[]; delegate:Label { required property var modelData; text:(modelData.position+1)+" · "+modelData.id+" · inner-train-fold only"; color:window.textMuted; Layout.fillWidth:true } }
+                                Repeater { model:(prep.studioValidation.advisor||{}).recommendations||[]; delegate:Label { required property string modelData; text:"Advisor · "+modelData; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap } }
                                 CheckBox { id: columnEditor; text:"Customize individual features"; checked:false; enabled:!prep.cvJob }
                                 ColumnLayout {
                                     visible:columnEditor.checked; enabled:!prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running; Layout.fillWidth:true
@@ -1478,7 +1530,7 @@ ApplicationWindow {
                                 }
                                 Label { text:"Before / after · training-only descriptive preview"; color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 ProjectCombo { id:previewFeature; Layout.fillWidth:true; model:(prep.audit.features||[]).filter(function(f){return f.kind==="integer" || f.kind==="float"}).map(function(f){return f.name}); onActivated:prep.transformPreview=({}) }
-                                PremiumButton { text:"Preview selected feature (before engineering / selection)"; Layout.fillWidth:true; enabled:previewFeature.count>0 && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running; onClicked:prep.transformPreview=scientificBridge.preprocessingPreview(window.activeVault,previewFeature.currentText,{numeric_imputation:numImpute.currentText,scaling:numScale.currentText,categorical_imputation:catImpute.currentText,outliers:numClip.currentText,transformation:numTransform.currentText,columns:prep.columnOverrides,numeric_order:numOrder.currentText,engineering:featureEngineering.currentText,selection:featureSelection.currentText}) }
+                                PremiumButton { text:"Preview selected feature (before engineering / selection)"; Layout.fillWidth:true; enabled:previewFeature.count>0 && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running; onClicked:prep.transformPreview=scientificBridge.preprocessingPreview(window.activeVault,previewFeature.currentText,prep.policy()) }
                                 Label { text:"Descriptive fit on outer training only; CV refits independently in each fold."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 Label { visible:prep.transformPreview.status==="REJECTED"; text:prep.transformPreview.message||""; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 Repeater {
@@ -1548,7 +1600,7 @@ ApplicationWindow {
                                 PremiumButton {
                                     objectName:"preprocessDraft"; text:"Validate and save CV draft"; highlighted:true; Layout.fillWidth:true
                                     enabled:!prep.cvJob && !!window.activeVault && (prep.audit.blockers||[]).length===0 && cvMethod.currentText!=="" && !analysisPoll.running && !actionLayout.batchRun.running
-                                    onClicked: { prep.invalidate(); prep.draft=scientificBridge.preprocessingDraft(window.activeVault,problem.currentText,cvMethod.currentText,cvFolds.value,primaryMetric.model,cvSeed.value,cvMethod.currentText==="walk_forward"?cvGap.value:0,{numeric_imputation:numImpute.currentText,scaling:numScale.currentText,categorical_imputation:catImpute.currentText,outliers:numClip.currentText,transformation:numTransform.currentText,columns:prep.columnOverrides,numeric_order:numOrder.currentText,engineering:featureEngineering.currentText,selection:featureSelection.currentText}) }
+                                    onClicked: { prep.invalidate(); prep.draft=scientificBridge.preprocessingDraft(window.activeVault,problem.currentText,cvMethod.currentText,cvFolds.value,primaryMetric.model,cvSeed.value,cvMethod.currentText==="walk_forward"?cvGap.value:0,prep.policy()) }
                                 }
                                 Label { visible:!!prep.draft.status; text:prep.draft.status==="READY"?"Validated fold plan · no fit or approval":(prep.draft.message||prep.draft.status||""); Layout.fillWidth:true; wrapMode:Text.Wrap; color:prep.draft.status==="READY"?window.positive:window.purple }
                                 Repeater {

@@ -105,6 +105,21 @@ class ScientificBridge(QObject):
         except (ValueError, PermissionError, OSError, RuntimeError, KeyError, TypeError, ImportError):
             return {'status':'REJECTED','message':'Preview requires a verified numeric training feature and valid policy.'}
 
+    @Slot(str, str, str, int, 'QVariantMap', result='QVariantMap')
+    def studioPlan(self, vault, problem, method, gap, policy):
+        """Read a verified train-only schema and validate an unfitted policy."""
+        try:
+            audit=self.preprocessingAudit(vault)
+            if audit.get('status')!='READY': raise PermissionError('Unverified vault')
+            from xtrust.domain.preprocessing_studio import validate_studio, advisor
+            features=audit['features']
+            plan=validate_studio(policy,feature_names=[f['name'] for f in features],
+                numeric_features=[f['name'] for f in features if f['kind'] in ('integer','float')],
+                problem=problem,split_method=audit['split_method'],cv_method=method,gap=gap)
+            return {'status':'READY',**plan,'advisor':advisor(plan)}
+        except (ValueError, PermissionError, OSError, RuntimeError, KeyError, TypeError, ImportError):
+            return {'status':'REJECTED','message':'Studio policy rejected: check feature types, order, horizon, group and fold method.'}
+
     @Slot(str,str,str,int,'QVariantList',int,int,result='QVariantMap')
     @Slot(str,str,str,int,'QVariantList',int,int,'QVariantMap',result='QVariantMap')
     def preprocessingDraft(self,vault,problem,method,folds,metrics,seed,gap,preprocessing=None):

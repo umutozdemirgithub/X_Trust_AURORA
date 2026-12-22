@@ -14,8 +14,8 @@ PIPELINE_ID = 'fold_local_median_scale_mode_onehot_v1'
 def normalize_policy(policy):
     defaults = {'numeric_imputation':'median','scaling':'standard','categorical_imputation':'most_frequent','outliers':'none','transformation':'none'}
     if policy is None: return defaults
-    if type(policy) is not dict or set(policy)-set(defaults)-{'columns','engineering','selection','numeric_order'}: raise ValueError('Unsupported preprocessing policy')
-    result = {**defaults, **{k:v for k,v in policy.items() if k not in ("columns","engineering","selection","numeric_order")}}
+    if type(policy) is not dict or set(policy)-set(defaults)-{'columns','engineering','selection','numeric_order','temporal'}: raise ValueError('Unsupported preprocessing policy')
+    result = {**defaults, **{k:v for k,v in policy.items() if k not in ("columns","engineering","selection","numeric_order","temporal")}}
     allowed = {'numeric_imputation':('median','mean','most_frequent'), 'scaling':('standard','robust','minmax','none'), 'categorical_imputation':('most_frequent','constant'),'outliers':('none','quantile_clip'),'transformation':('none','signed_log1p')}
     if any(type(v) is not str or v not in allowed[k] for k,v in result.items()): raise ValueError('Unsupported preprocessing strategy')
     overrides = policy.get('columns', {})
@@ -35,6 +35,9 @@ def normalize_policy(policy):
     if order not in ('clip_transform_scale', 'transform_clip_scale'):
         raise ValueError('Unsupported numeric operation order')
     if order != 'clip_transform_scale': result['numeric_order'] = order
+    if 'temporal' in policy:
+        from .temporal_features import validate_temporal
+        result['temporal'] = validate_temporal(policy['temporal'])
     if clean: result['columns'] = clean
     return result
 
@@ -56,6 +59,7 @@ def build_transformer(numeric, categorical, policy=None, feature_names=None):
     policy = normalize_policy(policy)
     engineering = policy.pop('engineering','none')
     selection = policy.pop('selection','none')
+    policy.pop('temporal', None)  # Causal fold projection is performed before this transformer.
     if engineering != 'none' or selection != 'none':
         from sklearn.feature_selection import VarianceThreshold, SelectPercentile, f_regression, f_classif
         from sklearn.preprocessing import PolynomialFeatures
@@ -190,7 +194,7 @@ def preview_feature(raw, sha, name, policy=None):
         raise ValueError('Numeric preview only')
     x = np.array([float(r[i]) if r[i] is not None else np.nan for r in data.rows]).reshape(-1,1)
     if not np.isfinite(x).any(): raise ValueError('No observed numeric values')
-    local = {k:v for k,v in policy.items() if k not in ('columns','engineering','selection')}
+    local = {k:v for k,v in policy.items() if k not in ('columns','engineering','selection','temporal')}
     local.update(policy.get('columns',{}).get(name,{}))
     if 'categorical_imputation' in policy.get('columns',{}).get(name,{}): raise ValueError('Incompatible feature policy')
     y = build_transformer([0],[],local).fit_transform(x)

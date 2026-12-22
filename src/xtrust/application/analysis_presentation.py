@@ -61,6 +61,7 @@ def presentation(receipt):
             raise ValueError('Invalid confidence interval')
         pairs=[(lo,1),(hi,1)]; xlabel='Mean confidence interval bounds'; ylabel='Interval'; style='line'
     points=[{'x':float(x),'y':float(y)} for x,y in pairs if type(x) in (float,int) and type(y) in (float,int) and math.isfinite(x) and math.isfinite(y)]
+    original_points=len(points)
     if len(points)>512: points=[points[round(i*(len(points)-1)/511)] for i in range(512)]
     matrix=[]; labels=[]
     if method in ('pearson','spearman','kendall'):
@@ -76,7 +77,7 @@ def presentation(receipt):
     if method=='class_balance' and result['ratio']>2:
         advice.append('Class imbalance detected; consider stratified validation and balanced metrics.')
     if p['complete_cases']<p['train_rows']: advice.append('Incomplete observations excluded from complete-case calculations; review missingness.')
-    view=dict(histogram_edges=result['histogram']['edges'] if method=='summary' and 'histogram' in result else [],rows=rows,points=points,matrix=matrix,labels=labels,xlabel=xlabel,ylabel=ylabel,style=style,advice=advice,method=method,sha256=receipt['sha256'],train_rows=p['train_rows'],complete_cases=p['complete_cases'])
+    view=dict(original_plot_points=original_points,plot_downsampled=original_points>len(points),histogram_edges=result['histogram']['edges'] if method=='summary' and 'histogram' in result else [],rows=rows,points=points,matrix=matrix,labels=labels,xlabel=xlabel,ylabel=ylabel,style=style,advice=advice,method=method,sha256=receipt['sha256'],train_rows=p['train_rows'],complete_cases=p['complete_cases'])
     box = result.get('boxplot', {}) if method == 'summary' else {}
     if box:
         keys = ('low','q1','median','q3','high')
@@ -124,6 +125,8 @@ def presentation(receipt):
     view['category_labels'] = [str(v) for v in category_labels] if len(category_labels) == len(points) else []
     if feature and method in ('summary', 'kde'):
         view['xlabel'] = feature
+    if view['plot_downsampled']:
+        view['advice'].append(f'Preview shows {len(points)} of {original_points} verified points (deterministic sampling); exported plot is also sampled.')
     from xtrust.application.scientific_advisor import details
     view['advisor_details']=details(method,view)
     return view

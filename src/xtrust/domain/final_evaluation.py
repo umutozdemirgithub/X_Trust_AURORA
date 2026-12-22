@@ -31,6 +31,24 @@ def evaluate_final(raw, vault_sha, capsule, capsule_sha, options, model, private
             raise ValueError('Missing target')
         return np.array([float(r[yi]) if reg else canonical_json(r[yi]).decode() for r in data.rows])
     x, z, y, t = matrix(train), matrix(test), labels(train), labels(test)
+    fit_numeric, fit_features = numeric, p['features']
+    temporal = p.get('preprocessing',{}).get('temporal')
+    if temporal:
+        from .dataset import Role
+        from .temporal_features import fold_temporal_matrix
+        time_cols=[c for c,r in zip(train.columns,train.roles) if r is Role.TIME]
+        if len(time_cols)!=1: raise PermissionError('Temporal role required')
+        time_idx=train.columns.index(time_cols[0])
+        train_time=[row[time_idx] for row in train.rows]
+        test_time=[row[time_idx] for row in test.rows]
+        if any(type(t) not in (int,float) for t in train_time+test_time):
+            raise PermissionError('Temporal timestamps missing from sealed test projection')
+        combined=np.concatenate([x,z],axis=0)
+        projected=fold_temporal_matrix(combined,train=list(range(len(x))),
+             evaluation=list(range(len(x),len(x)+len(z))),feature_names=p['features'],
+             spec=temporal,times=train_time+test_time)
+        x,z=projected['train'],projected['evaluation']
+        fit_numeric=numeric+projected['new_numeric'];fit_features=projected['feature_names']
     if len(t) < 2 or (not reg and set(t) != set(y)):
         raise ValueError('Insufficient test support')
     if model == 'dummy':
@@ -42,7 +60,7 @@ def evaluate_final(raw, vault_sha, capsule, capsule_sha, options, model, private
     else:
         cls = RandomForestRegressor if reg else RandomForestClassifier
         estimator = cls(n_estimators=32,max_depth=8,random_state=p['seed'],n_jobs=1)
-    pipe = Pipeline([('preprocess',build_transformer(numeric, categorical,p.get("preprocessing"),p["features"])), ('model',estimator)])
+    pipe = Pipeline([('preprocess',build_transformer(fit_numeric, categorical,p.get("preprocessing"),fit_features)), ('model',estimator)])
     scores = {}
     with threadpool_limits(limits=1):
         pipe.fit(x,y)
