@@ -344,6 +344,7 @@ ApplicationWindow {
                                 property url validationUrl
                                 property url testUrl
                                 DropArea {
+                                    visible: guided.step === 0
                                     Layout.fillWidth: true; Layout.preferredHeight: 56
                                     enabled: scientificBridge.trustedLocal && projectBridge.loaded
                                     onDropped: function(drop) {
@@ -365,6 +366,21 @@ ApplicationWindow {
                                     }
                                 }
                                 property string keyStatus: ""
+                                property int step: 0
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Repeater {
+                                        model: ["1. Upload", "2. Data roles", "3. Protect & split", "4. Preview"]
+                                        delegate: PremiumButton {
+                                            required property int index
+                                            required property string modelData
+                                            text: (guided.step === index ? "● " : "") + modelData
+                                            Layout.fillWidth: true
+                                            enabled: index === 0 || (index < 3 && guided.info.status === "READY") || (index === 3 && window.activeVault !== "")
+                                            onClicked: guided.step = index
+                                        }
+                                    }
+                                }
                                 FileDialog { id: validationDialog; nameFilters: ["Public PEM keys (*.pem)"]; onAccepted: guided.validationUrl = selectedFile }
                                 FileDialog { id: testDialog; nameFilters: ["Public PEM keys (*.pem)"]; onAccepted: guided.testUrl = selectedFile }
                                 RowLayout {
@@ -373,13 +389,16 @@ ApplicationWindow {
                                     Label { text: projectBridge.loaded ? "Project: " + projectBridge.name : ""; color: window.textMain }
                                 }
                                 RowLayout {
+                                    visible: guided.step === 0
                                     PremiumButton { text: "Browse dataset"; enabled: scientificBridge.trustedLocal && projectBridge.loaded; onClicked: csvDialog.open() }
                                     ProjectCombo { id: delimiter; model: [",", ";", "\t"]; onActivated: if (guided.csvUrl.toString()) guided.info = scientificBridge.inspectCsv(guided.csvUrl, currentText, sheetName.text) }
                                     TextField { id: sheetName; text: "Sheet1"; placeholderText: "XLSX worksheet"; onEditingFinished: if (guided.csvUrl.toString()) guided.info = scientificBridge.inspectCsv(guided.csvUrl, delimiter.currentText, text) }
                                     Label { text: guided.info.status || "Select a trusted dataset"; color: window.textMuted }
                                 }
                                 Label { text: guided.info.status === "READY" ? guided.info.rows + " rows · " + guided.info.columns.length + " columns · " + guided.info.missing + " missing cells — confirm roles and types" : (guided.info.message || ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                PremiumButton { text: "Continue to data roles"; visible: guided.step === 0 && guided.info.status === "READY"; onClicked: guided.step = 1 }
                                 RowLayout {
+                                    visible: guided.step === 1
                                     Label { text: "Step 2: Confirm column roles and types"; color: window.accent; font.bold: true; Layout.fillWidth: true }
                                     PremiumButton { text: "Select numeric features"; onClicked: { for (var i=0;i<schemaRows.count;i++) { var r=schemaRows.itemAt(i); if(r.roleValue === "ignore" && ["integer","float"].indexOf(r.kindValue)>=0) r.setRole("feature") } } }
                                     PremiumButton { text: "Clear features"; onClicked: { for(var i=0;i<schemaRows.count;i++) { var r=schemaRows.itemAt(i); if(r.roleValue === "feature") r.setRole("ignore") } } }
@@ -390,6 +409,7 @@ ApplicationWindow {
                                     delegate: RowLayout {
                                         required property int index
                                         required property string modelData
+                                        visible: guided.step === 1
                                         property string roleValue: rolePicker.currentText
                                         function setRole(value) { rolePicker.currentIndex = rolePicker.model.indexOf(value) }
                                         property string kindValue: kindPicker.currentText
@@ -400,17 +420,20 @@ ApplicationWindow {
                                         ProjectCombo { id: kindPicker; model: ["text", "integer", "float", "boolean", "datetime", "category"]; currentIndex: Math.max(0, model.indexOf(guided.info.kinds[index])) }
                                     }
                                 }
-                                Label { text: "Step 3: Protect validation and test data"; color: window.accent; font.bold: true }
-                                CheckBox { id: keyConsent; text: "I accept local custody of two unencrypted private keys; store separately and securely."; enabled: scientificBridge.trustedLocal }
-                                PremiumButton { text: "Create local research keys"; enabled: scientificBridge.trustedLocal && keyConsent.checked; onClicked: keyFolder.open() }
-                                Label { text: guided.keyStatus; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                                PremiumButton { text: "Continue to data protection"; visible: guided.step === 1; onClicked: guided.step = 2 }
+                                Label { visible: guided.step === 2; text: "Step 3: Protect validation and test data"; color: window.accent; font.bold: true }
+                                CheckBox { visible: guided.step === 2; id: keyConsent; text: "I accept local custody of two unencrypted private keys; store separately and securely."; enabled: scientificBridge.trustedLocal }
+                                PremiumButton { visible: guided.step === 2; text: "Create local research keys"; enabled: scientificBridge.trustedLocal && keyConsent.checked; onClicked: keyFolder.open() }
+                                Label { visible: guided.step === 2; text: guided.keyStatus; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                                 RowLayout {
+                                    visible: guided.step === 2
                                     PremiumButton { text: "Validation public key"; enabled: scientificBridge.trustedLocal; onClicked: validationDialog.open() }
                                     Label { text: guided.validationUrl.toString() ? "Selected" : "Required"; color: window.textMuted }
                                     PremiumButton { text: "Test public key"; enabled: scientificBridge.trustedLocal; onClicked: testDialog.open() }
                                     Label { text: guided.testUrl.toString() ? "Selected" : "Required"; color: window.textMuted }
                                 }
                                 RowLayout {
+                                    visible: guided.step === 2
                                     Label { text: "Split method"; color: window.textMain }
                                     ProjectCombo { id: splitMethod; model: ["random", "stratified", "group", "temporal"] }
                                     Label { text: "Validation %"; color: window.textMain }
@@ -420,23 +443,24 @@ ApplicationWindow {
                                     Label { text: "Seed"; color: window.textMain }
                                     SpinBox { id: splitSeed; from: 0; to: 2147483647; value: 42; editable: true }
                                 }
-                                Label { text: "Train: " + (100-validationPct.value-testPct.value) + "%. Use independent custodian public keys. Temporal requires sorted numeric timestamps. No private keys here."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                Label { visible: guided.step === 2; text: "Train: " + (100-validationPct.value-testPct.value) + "%. Use independent custodian public keys. Temporal requires sorted numeric timestamps. No private keys here."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                 PremiumButton {
+                                    visible: guided.step === 2
                                     text: "Import & seal dataset"
                                     enabled: scientificBridge.trustedLocal && projectBridge.loaded && guided.info.status === "READY" && guided.validationUrl.toString() !== "" && guided.testUrl.toString() !== "" && validationPct.value + testPct.value < 100
                                     onClicked: {
                                         var roles = [], kinds = [], features = []
                                         for (var i=0; i<schemaRows.count; i++) { var item=schemaRows.itemAt(i); roles.push(item.roleValue); kinds.push(item.kindValue); if(item.roleValue === "feature") features.push(guided.info.columns[i]) }
                                         guided.outcome = scientificBridge.guidedImport(guided.csvUrl, guided.info.sha256, JSON.stringify(roles), JSON.stringify(kinds), guided.validationUrl, guided.testUrl, delimiter.currentText, sheetName.text, splitMethod.currentText, validationPct.value, testPct.value, splitSeed.value)
-                                        if (guided.outcome.status === "COMPLETED") { window.activeVault = guided.outcome.result.vault; window.activeColumns = features; window.activeAnalysisColumns = guided.info.columns.filter(function(c,i) { return ["feature", "target", "time"].indexOf(roles[i]) >= 0 }) }
+                                        if (guided.outcome.status === "COMPLETED") { guided.step = 3; window.activeVault = guided.outcome.result.vault; window.activeColumns = features; window.activeAnalysisColumns = guided.info.columns.filter(function(c,i) { return ["feature", "target", "time"].indexOf(roles[i]) >= 0 }) }
                                     }
                                 }
-                                PremiumButton { text: "Continue to Data Analysis"; visible: window.activeVault !== ""; onClicked: appBridge.navigate("Data Analysis") }
+                                PremiumButton { text: "Continue to Data Analysis"; visible: guided.step === 3 && window.activeVault !== ""; onClicked: appBridge.navigate("Data Analysis") }
                                 Label { text: (guided.outcome.status || "") + " " + (guided.outcome.message || ""); color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                             }
                             ColumnLayout {
                                 id: trainPreviewPanel
-                                visible: window.activeModule === "Data Hub" && window.activeVault !== "" && scientificBridge.trustedLocal
+                                visible: window.activeModule === "Data Hub" && guided.step === 3 && window.activeVault !== "" && scientificBridge.trustedLocal
                                 Layout.fillWidth: true
                                 property var preview: window.activeVault !== "" && scientificBridge.trustedLocal ? scientificBridge.trainPreview(window.activeVault) : ({})
                                 Label { text: "TRAIN ONLY — Dataset preview"; color: window.accent }
