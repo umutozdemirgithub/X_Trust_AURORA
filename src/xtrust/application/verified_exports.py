@@ -42,7 +42,9 @@ def table_text(receipt, *, visible_limit=200):
 def _plot(view):
     from matplotlib.figure import Figure
     fig = Figure(figsize=(9.1, 5.3), dpi=150, facecolor='white')
-    ax = fig.add_subplot(211 if view.get("boxplot") else 111)
+    extra = int(bool(view.get('boxplot'))) + int(bool(view.get('density'))) + int(bool(view.get('pp')))
+    fig.set_size_inches(9.1, 5.3 + 2.5*extra)
+    ax = fig.add_subplot(1+extra,1,1)
     if view['matrix']:
         image = ax.imshow(view['matrix'], cmap='coolwarm', vmin=-1, vmax=1)
         labels = view['labels']
@@ -66,10 +68,16 @@ def _plot(view):
         ax.text(.5, .5, 'No verified plot available for this method', ha='center', va='center', transform=ax.transAxes)
     ax.set_title(view['method'].replace('_', ' ').title() + ' — Train-only analysis')
     if view.get('boxplot'):
-        b=view['boxplot']; bx=fig.add_subplot(212)
+        b=view['boxplot']; bx=fig.add_subplot(1+extra,1,2)
         bx.bxp([dict(med=b['median'],q1=b['q1'],q3=b['q3'],whislo=b['low'],whishi=b['high'],fliers=[])], vert=False, showfliers=False)
         bx.set_yticks([]); bx.set_xlabel(view['xlabel'])
         bx.set_title(f"Tukey box plot — {b['outlier_count']} outliers (count only)")
+    if view.get('density'):
+        dx=fig.add_subplot(1+extra,1,2+int(bool(view.get('boxplot'))))
+        dx.plot([p['x'] for p in view['density']],[p['y'] for p in view['density']]); dx.set(xlabel='Training feature value',ylabel='Density',title='Gaussian KDE (Scott bandwidth)')
+    if view.get('pp'):
+        px=fig.add_subplot(1+extra,1,1+extra)
+        px.scatter([p['x'] for p in view['pp']],[p['y'] for p in view['pp']],s=12); px.plot([0,1],[0,1],linestyle='--'); px.set(xlabel='Fitted normal probability',ylabel='Empirical plotting position',title='Normal P-P (descriptive)')
     fig.text(.02, .02, 'Receipt SHA-256: ' + view['sha256'], fontsize=7)
     fig.tight_layout(rect=(0, .05, 1, 1))
     return fig

@@ -86,6 +86,13 @@ def _analyze_rows(data,kinds,rows,*,method,columns,options,dataset_hash,contract
         result["boxplot"] = dict(q1=float(q1), median=float(median), q3=float(q3),
                                  low=float(min(inside)), high=float(max(inside)),
                                  outlier_count=len(x)-len(inside))
+        # Bounded density grid; constant or oversized inputs retain histogram/box.
+        if len(x)*128 <= 2_000_000 and min(x) != max(x):
+            from .normality import gaussian_kde
+            try:
+                result["density"] = gaussian_kde(x, points=128)
+            except ValueError:
+                pass
         return result
     def q():
         return Dataset(tuple(columns),tuple(selected),tuple(data.roles[i] for i in indices)).quality()

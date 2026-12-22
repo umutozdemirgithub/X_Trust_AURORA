@@ -348,11 +348,27 @@ ApplicationWindow {
             radius: 16
             gradient: Gradient { GradientStop { position: 0; color: window.dark ? "#D91A2945" : "#E6F4EEFF" } GradientStop { position: 1; color: window.dark ? "#E60B172C" : "#E6EAF9F8" } }
             border.color: window.panelBorder
+            Rectangle {
+                id: stickyContext
+                visible: window.activeModule === "Data Analysis" && !!window.activeVault
+                anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
+                anchors.margins: 12; height: stickyLabel.implicitHeight + 16
+                radius: 8; color: window.dark ? "#182D43" : "#E5F5F4"
+                border.color: window.panelBorder
+                Label {
+                    id: stickyLabel
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: 10; anchors.rightMargin: 10
+                    wrapMode: Text.Wrap; color: window.textMain; font.bold: true
+                    text: "TRAIN ONLY · " + window.activeAudit.train_rows + " train · " + window.activeAudit.validation_rows + " validation + " + window.activeAudit.test_rows + " test locked · " + window.activeVault.slice(0,12)
+                }
+            }
             ScrollView {
                 id: workspaceScroll
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 7; contentItem: Rectangle { radius: 3; color: window.panelBorder; implicitWidth: 5 } }
                 anchors.fill: parent
                 anchors.margins: window.compact ? 12 : 20
+                anchors.topMargin: stickyContext.visible ? stickyContext.height + 24 : (window.compact ? 12 : 20)
                 contentWidth: availableWidth
                 clip: true
                 ColumnLayout {
@@ -775,6 +791,11 @@ ApplicationWindow {
                                             target: scientificBridge
                                             function onProfileChanged() { actionLayout.batchRun=({running:false,rows:[]}); actionLayout.outcome=({}); analysisPoll.stop() }
                                         }
+                                        property int selectedCount: 0
+                                        function recountColumns() {
+                                            var n=0; for(var i=0;i<analysisColumns.count;i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) n++ }
+                                            selectedCount=n
+                                        }
                                         property var suggestion: scientificBridge.suggestAnalysisColumns(actionPicker.currentText,window.activeSchema)
                                         function applySuggestion() {
                                             if (!guidedAnalysisMode || analysisPoll.running || batchRun.running) return
@@ -905,6 +926,7 @@ ApplicationWindow {
                                                 PremiumButton { text: "Select All"; visible: !actionLayout.suggestion.single; enabled: !analysisPoll.running && !actionLayout.batchRun.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=true } }
                                                 PremiumButton { text: "Clear All"; enabled: !analysisPoll.running && !actionLayout.batchRun.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=false } }
                                                 TextField { id: columnSearch; placeholderText: "Find column"; Layout.fillWidth: true }
+                                                Label { text: actionLayout.selectedCount + " selected"; color: window.accent; font.bold: true }
                                             }
                                             ScrollView {
                                                 id: analysisColumnScroll
@@ -918,8 +940,10 @@ ApplicationWindow {
                                                 columns: width < 550 ? 2 : 4
                                                 Repeater {
                                                     id: analysisColumns
+                                                    onItemAdded: Qt.callLater(actionLayout.recountColumns)
+                                                    onItemRemoved: Qt.callLater(actionLayout.recountColumns)
                                                     model: window.activeAnalysisColumns
-                                                    delegate: CheckBox { id: analysisColumnChoice; required property string modelData; text: modelData; checked: (actionLayout.suggestion.columns || []).indexOf(modelData) >= 0; onToggled: { if (checked && actionLayout.suggestion.single) { for(var i=0;i<analysisColumns.count;i++) { var other=analysisColumns.itemAt(i); if(other && other!==analysisColumnChoice) other.checked=false } } actionLayout.batchRows = []; actionLayout.batchChecked = false } enabled: !analysisPoll.running && !actionLayout.batchRun.running; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
+                                                    delegate: CheckBox { id: analysisColumnChoice; onCheckedChanged: Qt.callLater(actionLayout.recountColumns); required property string modelData; text: modelData; checked: (actionLayout.suggestion.columns || []).indexOf(modelData) >= 0; onToggled: { if (checked && actionLayout.suggestion.single) { for(var i=0;i<analysisColumns.count;i++) { var other=analysisColumns.itemAt(i); if(other && other!==analysisColumnChoice) other.checked=false } } actionLayout.batchRows = []; actionLayout.batchChecked = false } enabled: !analysisPoll.running && !actionLayout.batchRun.running; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
                                                 }
                                             }
                                             }
@@ -947,7 +971,7 @@ ApplicationWindow {
                                             visible: actionLayout.guidedAnalysisMode
                                             Layout.fillWidth: true
                                             text: analysisPoll.running ? "Analysis running…" : actionLayout.scientificView.method ? "Re-run Analysis (training data only)" : "Run Analysis (training data only)"
-                                            enabled: !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running && actionLayout.selected.execution_status === "TRUSTED_LOCAL_AVAILABLE"
+                                            enabled: actionLayout.selectedCount > 0 && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running && actionLayout.selected.execution_status === "TRUSTED_LOCAL_AVAILABLE"
                                             onClicked: actionLayout.runGuided()
                                         }
                                         PremiumButton {
@@ -1065,6 +1089,7 @@ ApplicationWindow {
                                             property int resultTab: 0
                                             property bool hasChart: (actionLayout.scientificView.points || []).length > 0 || (actionLayout.scientificView.matrix || []).length > 0 || (actionLayout.scientificView.boxplot || {}).q1 !== undefined
                                             onVisibleChanged: if (visible) resultTab = hasChart ? 0 : 1
+                                            onHasChartChanged: if (visible) resultTab = hasChart ? 0 : 1
                                             visible: !!actionLayout.scientificView.method
                                             Layout.fillWidth: true
                                             Label { text: "SCIENTIFIC RESULTS STUDIO"; font.pixelSize: 20; font.bold: true; color: window.accent }
@@ -1105,6 +1130,28 @@ ApplicationWindow {
                                                 exportAllowed: false
                                                 ink: window.textMain; accent: window.accent
                                                 surface: window.surface; borderInk: window.panelBorder
+                                            }
+                                            ScientificPlot {
+                                                visible: resultStudio.resultTab === 0 && (actionLayout.scientificView.density || []).length > 0
+                                                Layout.fillWidth: true; Layout.preferredHeight: visible ? 300 : 0
+                                                points: actionLayout.scientificView.density || []
+                                                provenance: actionLayout.scientificView.sha256 || ""
+                                                numericX: true; scatter: false
+                                                xLabel: "Training feature value"; yLabel: "Density"
+                                                caption: "Gaussian KDE"; sourceLabel: "Train-only receipt"
+                                                exportAllowed: false
+                                                ink: window.textMain; accent: window.accent; surface: window.surface; borderInk: window.panelBorder
+                                            }
+                                            ScientificPlot {
+                                                visible: resultStudio.resultTab === 0 && (actionLayout.scientificView.pp || []).length > 0
+                                                Layout.fillWidth: true; Layout.preferredHeight: visible ? 300 : 0
+                                                points: actionLayout.scientificView.pp || []
+                                                provenance: actionLayout.scientificView.sha256 || ""
+                                                numericX: true; scatter: true
+                                                xLabel: "Fitted normal probability"; yLabel: "Empirical plotting position"
+                                                caption: "Normal P-P (descriptive)"; sourceLabel: "Train-only receipt"
+                                                exportAllowed: false
+                                                ink: window.textMain; accent: window.accent; surface: window.surface; borderInk: window.panelBorder
                                             }
                                             Rectangle {
                                                 id: verifiedBoxPlot

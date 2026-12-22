@@ -17,7 +17,7 @@ def presentation(receipt):
                 if len(rows)>=200: break
                 flatten(v, f'{path}[{i}]')
         else: rows.append({'label':path or 'Result','value':str(value) if value is not None else 'Unavailable'})
-    flatten({k:v for k,v in result.items() if k not in ('histogram','boxplot')} if method=='summary' and isinstance(result,dict) else result)
+    flatten({k:v for k,v in result.items() if k not in ('histogram','boxplot','density')} if method=='summary' and isinstance(result,dict) else result)
     pairs=[]; xlabel=''; ylabel=''; style='line'
     if method=='summary' and 'histogram' in result:
         h=result['histogram']; edges=h['edges']; counts=h['counts']
@@ -77,6 +77,21 @@ def presentation(receipt):
             raise ValueError('Invalid box plot')
         view['rows'].extend({'label': 'Box plot: '+k, 'value': str(box[k])} for k in (*keys,'outlier_count'))
     view['boxplot'] = box
+    density = result.get('density', {}).get('points', []) if method == 'summary' else []
+    if len(density)>256 or any(len(pair)!=2 or any(type(v) not in (int,float) or not math.isfinite(v) for v in pair) or pair[1]<0 for pair in density) or any(b[0]<=a[0] for a,b in zip(density,density[1:])):
+        raise ValueError('Invalid density grid')
+    view['density'] = [{'x':float(x),'y':float(y)} for x,y in density]
+    # Q-Q receipt contains normal quantiles at empirical plotting positions.
+    # Fit location/scale to observed quantiles for a descriptive normal P-P plot.
+    view['pp'] = []
+    if method == 'normal_qq' and len(result)>1:
+        from statistics import mean, stdev, NormalDist
+        observed=[y for _,y in result]
+        sd=stdev(observed)
+        if sd>0 and math.isfinite(sd):
+            normal=NormalDist(mean(observed),sd)
+            pp=[{'x':normal.cdf(y),'y':(i+.5)/len(observed)} for i,y in enumerate(observed)]
+            view['pp']=pp if len(pp)<=512 else [pp[round(i*(len(pp)-1)/511)] for i in range(512)]
     from xtrust.application.scientific_advisor import details
     view['advisor_details']=details(method,view)
     return view
