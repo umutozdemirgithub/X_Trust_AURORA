@@ -23,3 +23,13 @@ def test_preview_reject(name):
 def test_preview_integrity():
     raw,sha,_=CapsuleCVTests().fixture()
     with pytest.raises(ValueError): preview_feature(raw+b' ',sha,'x')
+
+@pytest.mark.parametrize('policy',[None,{'scaling':'minmax'}])
+def test_histogram_counts(policy):
+    raw,sha,_=CapsuleCVTests().fixture()
+    p=preview_feature(raw,sha,'x',policy)
+    for stage in ('before','after'):
+        points=p['histograms'][stage]
+        assert sum(v['y'] for v in points)==p[stage]['count']
+        assert all(v['y']>=0 for v in points)
+        assert len(points)<=20

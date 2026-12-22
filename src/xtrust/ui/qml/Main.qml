@@ -1484,6 +1484,28 @@ ApplicationWindow {
                                         Label { text:"After: "+Number(prep.transformPreview.after[modelData]).toPrecision(5); color:window.textMain; Layout.fillWidth:true }
                                     }
                                 }
+                                GridLayout {
+                                    visible: prep.transformPreview.status === "READY"
+                                    Layout.fillWidth: true
+                                    columns: width >= 720 ? 2 : 1
+                                    Repeater {
+                                        model: ["before", "after"]
+                                        delegate: ScientificPlot {
+                                            required property string modelData
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 300
+                                            points: (prep.transformPreview.histograms || {})[modelData] || []
+                                            provenance: prep.transformPreview.pipeline || ""
+                                            numericX: true; bars: true; exportAllowed: false
+                                            caption: (modelData === "before" ? "Before · " : "After · ") + (prep.transformPreview.feature || "")
+                                            xLabel: modelData === "before" ? "Original feature value" : "Transformed feature value"
+                                            yLabel: "Training observations"
+                                            sourceLabel: "Descriptive training-only preview"
+                                            ink: window.textMain; accent: window.accent
+                                            surface: window.surface; borderInk: window.panelBorder
+                                        }
+                                    }
+                                }
                                 CheckBox { id: showFeatureAudit; text: "Show individual feature audit"; checked: false }
                                 Repeater {
                                     model:showFeatureAudit.checked ? (prep.audit.features||[]) : []

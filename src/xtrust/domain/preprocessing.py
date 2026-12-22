@@ -147,4 +147,9 @@ def preview_feature(raw, sha, name, policy=None):
     def stats(a):
         a = np.asarray(a,dtype=float).ravel(); valid=a[np.isfinite(a)]
         return {'count':int(valid.size),'missing':int(a.size-valid.size),'mean':float(valid.mean()),'std':float(valid.std()),'min':float(valid.min()),'max':float(valid.max())}
-    return {'scope':'TRAIN_ONLY_DESCRIPTIVE_PREVIEW','feature':name,'before':stats(x),'after':stats(y),'pipeline':pipeline_id({'preprocessing':policy}),'holdout_access':'BLOCKED','gate_approval':False}
+    def histogram(a):
+        valid = np.asarray(a, dtype=float).ravel()
+        valid = valid[np.isfinite(valid)]
+        counts, edges = np.histogram(valid, bins=min(20, max(1, int(np.sqrt(valid.size)))))
+        return [{'x':float(lo+(hi-lo)/2), 'y':int(count)} for lo,hi,count in zip(edges[:-1],edges[1:],counts)]
+    return {'histograms':{'before':histogram(x),'after':histogram(y)},'scope':'TRAIN_ONLY_DESCRIPTIVE_PREVIEW','feature':name,'before':stats(x),'after':stats(y),'pipeline':pipeline_id({'preprocessing':policy}),'holdout_access':'BLOCKED','gate_approval':False}
