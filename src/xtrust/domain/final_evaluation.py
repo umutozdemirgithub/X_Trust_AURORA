@@ -8,9 +8,7 @@ from .schema import Kind
 
 def evaluate_final(raw, vault_sha, capsule, capsule_sha, options, model, private_key):
     import numpy as np
-    from sklearn.compose import ColumnTransformer
-    from sklearn.preprocessing import OneHotEncoder, StandardScaler
-    from sklearn.impute import SimpleImputer
+    from .preprocessing import build_transformer
     from sklearn.pipeline import Pipeline
     from sklearn.dummy import DummyRegressor, DummyClassifier
     from sklearn.linear_model import Ridge, LogisticRegression
@@ -35,11 +33,6 @@ def evaluate_final(raw, vault_sha, capsule, capsule_sha, options, model, private
     x, z, y, t = matrix(train), matrix(test), labels(train), labels(test)
     if len(t) < 2 or (not reg and set(t) != set(y)):
         raise ValueError('Insufficient test support')
-    transforms = []
-    if numeric:
-        transforms.append(('numeric', Pipeline([('impute',SimpleImputer(strategy='median')), ('scale',StandardScaler())]), numeric))
-    if categorical:
-        transforms.append(('categorical', Pipeline([('impute',SimpleImputer(strategy='most_frequent')), ('encode',OneHotEncoder(handle_unknown='ignore'))]), categorical))
     if model == 'dummy':
         estimator = DummyRegressor() if reg else DummyClassifier(strategy='prior')
     elif model == 'ridge':
@@ -49,7 +42,7 @@ def evaluate_final(raw, vault_sha, capsule, capsule_sha, options, model, private
     else:
         cls = RandomForestRegressor if reg else RandomForestClassifier
         estimator = cls(n_estimators=32,max_depth=8,random_state=p['seed'],n_jobs=1)
-    pipe = Pipeline([('preprocess',ColumnTransformer(transforms)), ('model',estimator)])
+    pipe = Pipeline([('preprocess',build_transformer(numeric, categorical)), ('model',estimator)])
     scores = {}
     with threadpool_limits(limits=1):
         pipe.fit(x,y)

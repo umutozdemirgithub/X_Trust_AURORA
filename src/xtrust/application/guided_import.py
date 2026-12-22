@@ -62,31 +62,7 @@ def train_preview(raw, expected):
             'features': sum(getattr(r, 'value', r) == 'feature' for r in data.roles)}
 
 
-def create_local_custodian_keys(directory):
-    """Create separate local research keys, never overwrite existing files."""
-    import tempfile
-    import shutil
-    from cryptography.hazmat.primitives.asymmetric import rsa
-    from cryptography.hazmat.primitives import serialization as s
-    from xtrust.infrastructure.sandbox_launcher import _plain
-    parent = Path(directory)
-    _plain(parent, True)
-    root = Path(tempfile.mkdtemp(prefix='xtrust-custodian-', dir=parent))
-    try:
-        result = {}
-        for role in ('validation', 'test'):
-            key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
-            for kind, payload in (
-                ('private', key.private_bytes(s.Encoding.PEM, s.PrivateFormat.PKCS8, s.NoEncryption())),
-                ('public', key.public_key().public_bytes(s.Encoding.PEM, s.PublicFormat.SubjectPublicKeyInfo)),
-            ):
-                path = root / f'{role}_{kind}.pem'
-                import os
-                with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as stream:
-                    stream.write(payload)
-                if kind == 'public':
-                    result[role] = str(path)
-        return {**result, 'directory': str(root)}
-    except Exception:
-        shutil.rmtree(root)
-        raise
+def create_local_custodian_keys(directory, validation_password, test_password):
+    """Compatibility name; all newly generated local keys are encrypted."""
+    from .custodian_keys import create_protected_keys
+    return create_protected_keys(directory, validation_password, test_password)

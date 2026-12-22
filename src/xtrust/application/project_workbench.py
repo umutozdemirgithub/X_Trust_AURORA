@@ -754,6 +754,58 @@ class ProjectWorkbench:
         if self._core is not None:
             self._core.close();self._core=None
 
+    def _local_core(self, projects, project, revision):
+        from .execution_policy import authorize_local_route
+        authorize_local_route('Local & File Upload', 'import_sealed_csv', trusted_local=self.trusted_local)
+        if self._core is None or (self._core.projects,self._core.project,self._core.revision)!=(projects,project,revision):
+            self.close()
+            self._core = _ProjectWorkbenchCore(projects,project,revision)
+        return self._core
+
+    def list_sealed(self, projects, project, revision):
+        """List scoped identifiers, without opening any capsule or holdout."""
+        core = self._local_core(projects,project,revision)
+        with closing(core.store.connect()) as db, db:
+            db.execute('BEGIN')
+            projects._expect(db,project,revision)
+            return [row[0] for row in db.execute(
+                "SELECT artifact FROM workbench_artifacts WHERE project=? AND revision=? AND kind='sealed_vault' ORDER BY artifact LIMIT 200",
+                (project,revision))]
+
+    def preprocessing_audit(self, projects, project, revision, vault):
+        from xtrust.domain.preprocessing import audit
+        core = self._local_core(projects,project,revision)
+        raw, info = core._sealed_capsule(vault)
+        return {**audit(raw,info['capsule_sha256']), 'vault':vault,
+                'validation_rows':info['validation_rows'], 'test_rows':info['test_rows'],
+                'custodians':info['custodians']}
+
+    def preprocessing_draft(self, projects, project, revision, vault, *, problem, method, folds, metrics, seed, gap):
+        from xtrust.domain.cv_preregistration import draft_protocol
+        from xtrust.domain.preprocessing import preview_protocol
+        from xtrust.domain.capsule_cv import MODELS
+        core = self._local_core(projects,project,revision)
+        raw, info = core._sealed_capsule(vault)
+        receipt = draft_protocol(raw,info['capsule_sha256'], problem=problem,method=method,folds=folds,metrics=metrics,seed=seed,gap=gap)
+        preview = preview_protocol(raw,info['capsule_sha256'],receipt,list(MODELS[problem]))
+        # Persist only after full validation; use exactly the existing scientific draft format.
+        protocol = core._save_cv('sealed_protocol',vault,receipt)
+        return {**preview,'protocol':protocol,'sha256':receipt['sha256'],'problem':problem,
+                'method':method,'metrics':list(metrics)}
+
+    def protected_final(self, projects, project, revision, approval, key_path, password, confirm):
+        from .execution_policy import authorize_local_route
+        authorize_local_route('Artifact & Run Binding','sealed_final_evaluate',trusted_local=self.trusted_local)
+        if confirm is not True:
+            raise ValueError('Explicit final evaluation confirmation required')
+        core = self._local_core(projects,project,revision)
+        core._read_cv('sealed_prefix_approval',approval)
+        from .custodian_keys import load_custodian_private
+        if not Path(key_path).is_absolute():
+            raise ValueError('Absolute key path required')
+        key = load_custodian_private(key_path,password)
+        return core._sealed_final_evaluate(approval,key,confirm)
+
     def train_preview(self, projects, project, revision, vault):
         from .execution_policy import authorize_local_route
         from .guided_import import train_preview

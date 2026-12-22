@@ -29,3 +29,12 @@ def test_empty_vault():
 
 def test_unknown_method_not_ready():
     assert plan_batch([route('sealed_unknown')], 'vault',['x'])[0]['status'] == 'NEEDS_SETTINGS'
+
+
+def test_schema_preflight_and_target_order():
+    schema=[{'name':'target','role':'target','kind':'integer'},
+            {'name':'x','role':'feature','kind':'float'}]
+    rows=plan_batch([route('sealed_feature_target'),route('sealed_pca'),route('sealed_acf')],
+                    'vault',['target','x'],schema=schema,split_method='random')
+    assert rows[0]['parameters']['columns']==['x','target']
+    assert rows[1]['status']==rows[2]['status']=='NEEDS_SETTINGS'

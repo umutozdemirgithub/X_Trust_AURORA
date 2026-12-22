@@ -76,15 +76,18 @@ def test_local_custodian_keys(tmp_path):
     from pathlib import Path
     from cryptography.hazmat.primitives import serialization as s
     from xtrust.application.guided_import import create_local_custodian_keys
-    result = create_local_custodian_keys(tmp_path)
+    passwords = {'validation':'validation password 123', 'test':'test password 456'}
+    result = create_local_custodian_keys(tmp_path, **{r+'_password':v for r,v in passwords.items()})
     keys = []
     for role in ('validation', 'test'):
-        pub = Path(result[role])
-        private = pub.with_name(f'{role}_private.pem')
-        key = s.load_pem_private_key(private.read_bytes(), password=None)
+        entry = result['keys'][role]
+        pub = Path(entry['public'])
+        private = Path(entry['private'])
+        key = s.load_pem_private_key(private.read_bytes(), password=passwords[role].encode())
         public = s.load_pem_public_key(pub.read_bytes())
         assert public.key_size == 3072
         assert public.public_numbers() == key.public_key().public_numbers()
+        assert private.read_bytes().startswith(b'-----BEGIN ENCRYPTED PRIVATE KEY-----')
         keys.append(public.public_numbers())
     assert keys[0] != keys[1]
-    assert create_local_custodian_keys(tmp_path)['directory'] != result['directory']
+    assert create_local_custodian_keys(tmp_path, **{r+'_password':v for r,v in passwords.items()})['directory'] != result['directory']

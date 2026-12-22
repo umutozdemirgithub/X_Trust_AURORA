@@ -10,6 +10,28 @@ class ScientificBridge(QObject):
         from xtrust.application.project_workbench import ProjectWorkbench
         import os
         self.workbench=ProjectWorkbench(trusted_local=os.environ.get("XTRUST_TRUSTED_LOCAL_RESEARCH") == "1")
+        self._batch = None
+        self._batch_context = None
+        self._scope = self._context()
+        if project_bridge is not None:
+            project_bridge.changed.connect(self._project_changed)
+
+    def _context(self):
+        current = self.project_bridge.current if self.project_bridge is not None else {}
+        return current.get('project'), current.get('revision')
+
+    def _project_changed(self):
+        scope = self._context()
+        if scope != self._scope:
+            self.workbench.close()
+            self._batch = None
+            self._scope = scope
+
+    def _project_args(self):
+        if not self.trustedLocal or self.project_bridge is None or not self.project_bridge.loaded:
+            raise PermissionError('Trusted project required')
+        return self.project_bridge.service, *self._context()
+
 
     profileChanged = Signal()
 
@@ -20,20 +42,73 @@ class ScientificBridge(QObject):
     @Slot(bool)
     def setTrustedLocal(self, enabled):
         self.workbench.close()
+        self._batch = None
         self.workbench.trusted_local = enabled is True
         self.profileChanged.emit()
 
-    @Slot(QUrl, bool, result='QVariantMap')
-    def createLocalKeys(self, directory, confirmed):
+    @Slot(QUrl, str, str, bool, result='QVariantMap')
+    def createProtectedKeys(self, directory, validation_password, test_password, confirmed):
         if not self.trustedLocal or not directory.isLocalFile() or confirmed is not True:
             return {'status': 'BLOCKED'}
         try:
-            from xtrust.application.guided_import import create_local_custodian_keys
-            result = create_local_custodian_keys(directory.toLocalFile())
-            return {'status': 'READY', 'validation': QUrl.fromLocalFile(result['validation']),
-                    'test': QUrl.fromLocalFile(result['test']), 'directory': result['directory']}
-        except (ValueError, OSError, RuntimeError):
-            return {'status': 'REJECTED', 'message': 'Unable to create keys in selected folder.'}
+            from xtrust.application.custodian_keys import create_protected_keys
+            result = create_protected_keys(directory.toLocalFile(), validation_password, test_password)
+            return {'status':'READY','directory':result['directory'],'protection':result['protection'],
+                    **{role:QUrl.fromLocalFile(result['keys'][role]['public']) for role in ('validation','test')}}
+        except (ValueError, OSError, RuntimeError, ImportError, KeyError):
+            return {'status':'REJECTED','message':'Check separate passphrases, local storage and access permissions. No existing key files were overwritten.'}
+
+    @Slot(QUrl, result='QVariantMap')
+    def publicKeyInfo(self, url):
+        if not self.trustedLocal or not url.isLocalFile():
+            return {'status':'BLOCKED'}
+        try:
+            from xtrust.application.custodian_keys import public_key_info
+            return {'status':'READY', **public_key_info(url.toLocalFile())}
+        except (ValueError, OSError, RuntimeError, ImportError):
+            return {'status':'REJECTED','message':'Select an RSA 3072–4096 public PEM file.'}
+
+    @Slot(QUrl,QUrl,str,result='QVariantMap')
+    def verifyCustodyPair(self, private, public, password):
+        if not self.trustedLocal or not private.isLocalFile() or not public.isLocalFile():
+            return {'status':'BLOCKED'}
+        try:
+            from xtrust.application.custodian_keys import verify_key_pair
+            return verify_key_pair(private.toLocalFile(),public.toLocalFile(),password or None)
+        except (ValueError, TypeError, OSError, RuntimeError, ImportError):
+            return {'status':'REJECTED','message':'Key or passphrase mismatch. No holdout was opened.'}
+
+    @Slot(result='QVariantList')
+    def sealedVaults(self):
+        try:
+            return self.workbench.list_sealed(*self._project_args())
+        except (ValueError, PermissionError, OSError, RuntimeError, KeyError):
+            return []
+
+    @Slot(str,result='QVariantMap')
+    def preprocessingAudit(self,vault):
+        try:
+            return {'status':'READY',**self.workbench.preprocessing_audit(*self._project_args(),vault)}
+        except (ValueError, PermissionError, OSError, RuntimeError, KeyError):
+            return {'status':'REJECTED','message':'Select a verified sealed dataset for this project revision.'}
+
+    @Slot(str,str,str,int,'QVariantList',int,int,result='QVariantMap')
+    def preprocessingDraft(self,vault,problem,method,folds,metrics,seed,gap):
+        try:
+            return {'status':'READY',**self.workbench.preprocessing_draft(*self._project_args(),vault,
+              problem=problem,method=method,folds=folds,metrics=metrics,seed=seed,gap=gap)}
+        except (ValueError, PermissionError, OSError, RuntimeError, KeyError, TypeError, ImportError):
+            return {'status':'REJECTED','message':'CV plan rejected: check target type, class/group support, duplicate features, fold size and temporal order.'}
+
+    @Slot(str,QUrl,str,bool,result='QVariantMap')
+    def protectedFinal(self,approval,url,password,confirmed):
+        if not url.isLocalFile() or confirmed is not True:
+            return {'status':'BLOCKED'}
+        try:
+            result = self.workbench.protected_final(*self._project_args(),approval,url.toLocalFile(),password or None,confirmed)
+            return {'status':'COMPLETED','result':result}
+        except (ValueError, PermissionError, TypeError, OSError, RuntimeError, KeyError, ImportError):
+            return {'status':'REJECTED','message':'Approval, custody or final scoring rejected. A consumed test cannot be retried.'}
 
     @Slot(QUrl, str, str, result='QVariantMap')
     def inspectCsv(self, url, delimiter, sheet):
@@ -45,8 +120,8 @@ class ScientificBridge(QObject):
         except (ValueError, OSError, UnicodeError, RuntimeError):
             return {'status': 'REJECTED', 'message': 'Invalid dataset, worksheet or unavailable backend.'}
 
-    @Slot(QUrl, str, str, str, QUrl, QUrl, str, str, str, int, int, int, result='QVariantMap')
-    def guidedImport(self, url, sha, roles, kinds, validation, test, delimiter, sheet, method, validation_pct, test_pct, seed):
+    @Slot(QUrl, str, str, str, QUrl, QUrl, str, str, str, int, int, int, str, str, result='QVariantMap')
+    def guidedImport(self, url, sha, roles, kinds, validation, test, delimiter, sheet, method, validation_pct, test_pct, seed, validation_fp, test_fp):
         if not self.trustedLocal or not all(u.isLocalFile() for u in (url, validation, test)):
             return {'status': 'BLOCKED'}
         if not self.project_bridge.loaded:
@@ -56,6 +131,12 @@ class ScientificBridge(QObject):
             from xtrust.application.guided_import import import_parameters
             args = import_parameters(url.toLocalFile(), sha, json.loads(roles), json.loads(kinds),
                                      validation.toLocalFile(), test.toLocalFile(), delimiter, method=method, validation=validation_pct/100, test=test_pct/100, seed=seed, sheet=sheet)
+            from xtrust.domain.vault_package import _key
+            actual = (_key(args['validation_public_pem'])[1], _key(args['test_public_pem'])[1])
+            if actual[0] == actual[1]:
+                return {'status':'REJECTED','message':'Validation and test require different public keys.'}
+            if actual != (validation_fp,test_fp):
+                return {'status':'REJECTED','message':'A public key changed after selection. Re-select both public files.'}
             return self.workbenchExecute('Local & File Upload', 'import_sealed_csv', json.dumps(args))
         except (ValueError, OSError, UnicodeError, RuntimeError):
             return {'status': 'REJECTED', 'message': 'Check dataset configuration and public key files.'}
@@ -75,7 +156,15 @@ class ScientificBridge(QObject):
     def batchPlan(self, tab, vault, columns):
         from xtrust.application.analysis_batch import plan_batch
         try:
-            return plan_batch(self.workbenchStatus(tab)['routes'], vault, columns)
+            import json
+            schema = self.workbenchExecute('Strict Schema Definition','sealed_schema',json.dumps({'vault':vault}))
+            if schema.get('status') != 'COMPLETED':
+                return []
+            report = self.preprocessingAudit(vault)
+            if report.get('status') != 'READY':
+                return []
+            return plan_batch(self.workbenchStatus(tab)['routes'], vault, columns,
+                              schema=schema['result']['columns'], split_method=report['split_method'])
         except (ValueError, TypeError):
             return []
 
@@ -83,7 +172,9 @@ class ScientificBridge(QObject):
     def startBatch(self, tab, vault, columns):
         import json
         from xtrust.application.batch_runner import BatchRunner
-        if getattr(self, '_batch', None) and self._batch.running:
+        if not self.trustedLocal or not self.project_bridge.loaded:
+            return {'running':False,'rows':[]}
+        if self._batch and self._batch.running:
             return self._batch.snapshot()
         self._batch_context = (self.project_bridge.current.get('project'), self.project_bridge.current.get('revision'))
         self._batch = BatchRunner(lambda t, a, p: self.workbenchExecute(t, a, json.dumps(p)), self.analysisStatus)
@@ -91,11 +182,28 @@ class ScientificBridge(QObject):
 
     @Slot(result='QVariantMap')
     def pollBatch(self):
-        current = self.project_bridge.current
-        if not self.trustedLocal or (current.get('project'), current.get('revision')) != self._batch_context:
+        if not self.trustedLocal or self._context() != self._batch_context:
             self._batch = None
             return {'running': False, 'rows': []}
         return self._batch.tick() if self._batch else {'running': False, 'rows': []}
+
+    @Slot(result='QVariantMap')
+    def stopBatch(self):
+        return self._batch.stop_pending() if self._batch else {'running':False,'rows':[]}
+
+    @Slot()
+    def detachBatch(self):
+        if self._batch:
+            self._batch.stop_pending()
+        self._batch = None
+
+    @Slot(str,'QVariantList',result='QVariantMap')
+    def suggestAnalysisColumns(self,action,schema):
+        from xtrust.application.guided_analysis import suggest_columns
+        try:
+            return suggest_columns(action,schema)
+        except (KeyError,TypeError,ValueError):
+            return {'columns':[],'note':'Select a verified dataset.'}
 
     @Slot(str, result='QVariantList')
     def analysisFields(self, action):
@@ -107,8 +215,16 @@ class ScientificBridge(QObject):
         import json
         from xtrust.application.guided_analysis import parameters
         try:
-            args = parameters(action, vault, columns, values)
+            from xtrust.application.execution_policy import authorize_local_route
+            authorize_local_route(tab,action,trusted_local=self.trustedLocal)
+            from xtrust.application.guided_analysis import order_columns
+            schema = self.workbenchExecute('Strict Schema Definition','sealed_schema',json.dumps({'vault':vault}))
+            if schema.get('status') != 'COMPLETED':
+                return schema
+            args = parameters(action, vault, order_columns(action,columns,schema['result']['columns']), values)
             return self.workbenchExecute(tab, action, json.dumps(args))
+        except PermissionError:
+            return {'status':'BLOCKED','message':'Research access unavailable.'}
         except (ValueError, TypeError, OverflowError):
             return {'status':'REJECTED','message':'Select columns and enter valid numeric parameters.'}
 

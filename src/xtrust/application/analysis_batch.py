@@ -1,8 +1,8 @@
 """Conservative batch planning; execution must still use authorized workbench routes."""
-from xtrust.application.guided_analysis import parameters
+from xtrust.application.guided_analysis import parameters, order_columns, check_column_selection
 
 
-def plan_batch(routes, vault, columns, overrides=None):
+def plan_batch(routes, vault, columns, overrides=None, *, schema=None, split_method=None):
     """Plan available sealed analyses, reporting missing settings explicitly.
 
     READY means form validation only, not scientific compatibility or execution.
@@ -26,7 +26,10 @@ def plan_batch(routes, vault, columns, overrides=None):
             entry.update(status='BLOCKED', message='Research access unavailable')
         else:
             try:
-                entry.update(status='READY', parameters=parameters(action, vault, columns, overrides.get(action, {})))
+                selected=order_columns(action,columns,schema) if schema is not None else columns
+                if schema is not None:
+                    check_column_selection(action,selected,schema,split_method)
+                entry.update(status='READY', parameters=parameters(action, vault, selected, overrides.get(action, {})))
             except (ValueError, TypeError, OverflowError) as exc:
                 entry.update(status='NEEDS_SETTINGS', message=str(exc))
         result.append(entry)

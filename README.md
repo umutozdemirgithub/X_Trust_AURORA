@@ -2,7 +2,17 @@
 
 **X-TRUST v1.0.0 PREMIUM — FINAL** · Native Windows Scientific Research Studio
 
-## Status
+## Current candidate — S002 HF02 integrated
+Professional encrypted local-custodian workflow, sealed train-only Preprocessing,
+inner-CV planning/execution and guided AURORA screens. See
+[HF02 integrated acceptance](docs/S002_HF02_INTEGRATED_ACCEPTANCE.md).
+The historical S000 status and canonical AURORA links below are retained for
+provenance. This delivery follows the user's explicit synchronization targets
+`X_Trust_FINAL` and Drive folder `1iAwE7UXhqkZ57tj1UQmy0ECnfcTAnqhR`;
+verify repository ancestry and authorization before publishing. No sync is
+claimed before physical Windows acceptance.
+
+## Historical status
 - **S000**: Master Specification v2.0 prepared, final baseline freeze not yet executed.
 - Clean repository: implementation is not started; old X-Trust repositories are references, not dependencies.
 - Master PDF: `X_TRUST_FINAL_S000_Master_Specification_v2.0.pdf` (56 pages, 2026-12-21).

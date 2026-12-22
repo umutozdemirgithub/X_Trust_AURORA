@@ -177,8 +177,8 @@ Rectangle {
         }
         Label {
             visible: plot.verified && plot.hoverIndex >= 0
-            text: "Point " + (plot.hoverIndex+1) + " · x=" + Number(plot.points[plot.hoverIndex].x).toPrecision(5)
-                  + " · y=" + Number(plot.points[plot.hoverIndex].y).toPrecision(5)
+            text: plot.hoverIndex >= 0 && plot.hoverIndex < plot.points.length ? "Point " + (plot.hoverIndex+1) + " · x=" + Number(plot.points[plot.hoverIndex].x).toPrecision(5)
+                  + " · y=" + Number(plot.points[plot.hoverIndex].y).toPrecision(5) : ""
             color: plot.ink
             font.pixelSize: 11
         }

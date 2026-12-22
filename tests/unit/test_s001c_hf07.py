@@ -8,4 +8,4 @@ class UltimateContracts(unittest.TestCase):
         self.assertIn('if (!plot.verified) return',s)
         self.assertIn('result.saveToFile(target)',s)
     def test_reset(self):
-        self.assertIn('onClicked: plot.zoom = 1',Path('src/xtrust/ui/qml/ScientificPlot.qml').read_text())
+        self.assertIn('onClicked: { plot.zoom = 1; plot.panX = 0; plot.panY = 0 }',Path('src/xtrust/ui/qml/ScientificPlot.qml').read_text())

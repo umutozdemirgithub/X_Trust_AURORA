@@ -23,6 +23,15 @@ class BatchRunner:
     def snapshot(self):
         return {'running': self.running, 'rows': deepcopy(self.rows)}
 
+    def stop_pending(self):
+        """Stop future submissions; an already running child finishes normally."""
+        for row in self.rows[self.index:]:
+            if row['status'] == 'PENDING':
+                row.update(status='NOT_RUN', message='Stopped by user before submission')
+        if self.job is None:
+            self.index = len(self.rows)
+        return self.snapshot()
+
     def tick(self):
         if not self.running:
             return self.snapshot()
@@ -41,6 +50,8 @@ class BatchRunner:
             response = self.status(self.job)
             result = response.get('result') or {}
             state = result.get('state') if response.get('status') == 'COMPLETED' else 'FAILED'
+            if state not in ('READY', 'QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'):
+                state = 'FAILED'
             if state in ('COMPLETED', 'FAILED', 'CANCELLED'):
                 row.update(status=state, result=result.get('result'), message=result.get('error') or response.get('message', ''))
                 self.job = None
