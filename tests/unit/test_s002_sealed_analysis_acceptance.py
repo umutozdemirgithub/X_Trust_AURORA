@@ -9,9 +9,10 @@ from xtrust.application.project_workbench import ProjectWorkbench
 from xtrust.infrastructure.projects import Projects
 from xtrust.domain.artifacts import digest
 from xtrust.domain.engine_inventory import METHODS
+from xtrust.application.verified_exports import verified_view, table_text
 
 class SealedAnalysisAcceptance(unittest.TestCase):
-    def test_all_analysis_routes(self):
+    def check_route(self, selected_tab, selected_method):
         with tempfile.TemporaryDirectory() as tmp:
             projects = Projects(Path(tmp)/'p.db')
             project = projects.create('Analysis acceptance')
@@ -27,6 +28,8 @@ class SealedAnalysisAcceptance(unittest.TestCase):
                 multi={'embedding_shift','isolation_forest','lof','pearson','spearman','kendall','histogram_mi','vif','pca','tsne','silhouette'}
                 for tab, methods in METHODS.items():
                     for method in methods:
+                        if (tab, method) != (selected_tab, selected_method):
+                            continue
                         with self.subTest(tab=tab,method=method):
                             cols=['x','z'] if method in multi else ['x']
                             if method in {'fuzzy_duplicates','format_audit','text_profile'}: cols=['text']
@@ -40,5 +43,20 @@ class SealedAnalysisAcceptance(unittest.TestCase):
                             self.assertEqual(result['state'],'COMPLETED',str(result))
                             self.assertEqual(result['result']['payload']['method'],method)
                             self.assertEqual(result['result']['payload']['scope'],'TRAIN_CAPSULE_INTERNAL')
+                            view=verified_view(result['result'])
+                            self.assertEqual(view['method'],method)
+                            self.assertTrue(view['rows'])
+                            self.assertIn(view['plot_status'], ('AVAILABLE','TABLE_ONLY'))
+                            self.assertTrue(table_text(result['result']))
             finally:
                 wb.close()
+
+
+def _route_test(tab, method):
+    def test(self):
+        self.check_route(tab, method)
+    return test
+
+for _tab, _methods in METHODS.items():
+    for _method in _methods:
+        setattr(SealedAnalysisAcceptance, 'test_route_' + _method, _route_test(_tab, _method))
