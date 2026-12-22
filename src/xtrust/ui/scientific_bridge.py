@@ -98,6 +98,13 @@ class ScientificBridge(QObject):
         except (ValueError, PermissionError, OSError, RuntimeError, KeyError):
             return {'status':'REJECTED','message':'Select a verified sealed dataset for this project revision.'}
 
+    @Slot(str,str,'QVariantMap',result='QVariantMap')
+    def preprocessingPreview(self,vault,feature,policy):
+        try:
+            return {'status':'READY',**self.workbench.preprocessing_preview(*self._project_args(),vault,feature,policy)}
+        except (ValueError, PermissionError, OSError, RuntimeError, KeyError, TypeError, ImportError):
+            return {'status':'REJECTED','message':'Preview requires a verified numeric training feature and valid policy.'}
+
     @Slot(str,str,str,int,'QVariantList',int,int,result='QVariantMap')
     @Slot(str,str,str,int,'QVariantList',int,int,'QVariantMap',result='QVariantMap')
     def preprocessingDraft(self,vault,problem,method,folds,metrics,seed,gap,preprocessing=None):

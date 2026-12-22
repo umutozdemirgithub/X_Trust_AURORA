@@ -1392,6 +1392,7 @@ ApplicationWindow {
                             property var report:({})
                             property var audit:window.activeAudit
                             property var columnOverrides: ({})
+                            property var transformPreview: ({})
                             function setColumnOption(name, key, value) {
                                 var next = JSON.parse(JSON.stringify(columnOverrides))
                                 var entry = Object.prototype.hasOwnProperty.call(next, name) ? next[name] : Object.create(null)
@@ -1403,7 +1404,7 @@ ApplicationWindow {
                                 return Object.prototype.hasOwnProperty.call(columnOverrides,name) ? (columnOverrides[name][key] || "inherit") : "inherit"
                             }
                             property var models: problem.currentText==="regression" ? ["dummy","ridge","random_forest"] : ["dummy","logistic","random_forest"]
-                            function invalidate() { draft=({}); registration=({}); cvOutcome=({}); cvJob=""; report=({}); preregConfirm.checked=false }
+                            function invalidate() { transformPreview=({}); draft=({}); registration=({}); cvOutcome=({}); cvJob=""; report=({}); preregConfirm.checked=false }
                             Connections { target:window; function onActiveVaultChanged(){ prep.columnOverrides=({}); prep.invalidate() } }
                             Label { text:"Preprocessing & validation planning"; color:window.accent; font.bold:true; font.pixelSize:18; Layout.fillWidth:true; wrapMode:Text.Wrap }
                             Label { text:"Split and seal first. All transformations are fitted inside the inner training folds, never on validation/test data. The outer holdouts remain locked."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
@@ -1466,6 +1467,21 @@ ApplicationWindow {
                                                 }
                                             }
                                         }
+                                    }
+                                }
+                                Label { text:"Before / after · training-only descriptive preview"; color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
+                                ProjectCombo { id:previewFeature; Layout.fillWidth:true; model:(prep.audit.features||[]).filter(function(f){return f.kind==="integer" || f.kind==="float"}).map(function(f){return f.name}); onActivated:prep.transformPreview=({}) }
+                                PremiumButton { text:"Preview selected feature"; Layout.fillWidth:true; enabled:previewFeature.count>0 && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running; onClicked:prep.transformPreview=scientificBridge.preprocessingPreview(window.activeVault,previewFeature.currentText,{numeric_imputation:numImpute.currentText,scaling:numScale.currentText,categorical_imputation:catImpute.currentText,outliers:numClip.currentText,transformation:numTransform.currentText,columns:prep.columnOverrides}) }
+                                Label { text:"Descriptive fit on outer training only; CV refits independently in each fold."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
+                                Label { visible:prep.transformPreview.status==="REJECTED"; text:prep.transformPreview.message||""; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
+                                Repeater {
+                                    model:prep.transformPreview.status==="READY"?["count","missing","mean","std","min","max"]:[]
+                                    delegate:RowLayout {
+                                        required property string modelData
+                                        Layout.fillWidth:true
+                                        Label { text:modelData; color:window.textMuted; Layout.fillWidth:true }
+                                        Label { text:"Before: "+Number(prep.transformPreview.before[modelData]).toPrecision(5); color:window.textMain; Layout.fillWidth:true }
+                                        Label { text:"After: "+Number(prep.transformPreview.after[modelData]).toPrecision(5); color:window.textMain; Layout.fillWidth:true }
                                     }
                                 }
                                 CheckBox { id: showFeatureAudit; text: "Show individual feature audit"; checked: false }

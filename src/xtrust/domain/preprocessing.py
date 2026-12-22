@@ -125,3 +125,26 @@ def preview_protocol(raw, sha, receipt, models):
     return {'scope':'INNER_CV_PLAN_ONLY','folds':[{'fold':i+1,'fit_rows':len(f['train']),
             'validation_rows':len(f['validation'])} for i,f in enumerate(p['folds'])],
             'pipeline':pipeline_id(p),'g03':'DRAFT_NOT_APPROVED','holdout_access':'BLOCKED'}
+
+
+def preview_feature(raw, sha, name, policy=None):
+    """Descriptive train-only preview, never a fitted CV artifact."""
+    import numpy as np
+    data, kinds, _ = decode_capsule(raw, sha)
+    policy = normalize_policy(policy)
+    features = {n for n,r in zip(data.columns,data.roles) if r is Role.FEATURE}
+    if name not in features or not set(policy.get('columns',{})) <= features:
+        raise ValueError('Unknown preview feature')
+    i = data.columns.index(name)
+    if kinds[i] not in (Kind.INTEGER, Kind.FLOAT):
+        raise ValueError('Numeric preview only')
+    x = np.array([float(r[i]) if r[i] is not None else np.nan for r in data.rows]).reshape(-1,1)
+    if not np.isfinite(x).any(): raise ValueError('No observed numeric values')
+    local = {k:v for k,v in policy.items() if k != 'columns'}
+    local.update(policy.get('columns',{}).get(name,{}))
+    if 'categorical_imputation' in policy.get('columns',{}).get(name,{}): raise ValueError('Incompatible feature policy')
+    y = build_transformer([0],[],local).fit_transform(x)
+    def stats(a):
+        a = np.asarray(a,dtype=float).ravel(); valid=a[np.isfinite(a)]
+        return {'count':int(valid.size),'missing':int(a.size-valid.size),'mean':float(valid.mean()),'std':float(valid.std()),'min':float(valid.min()),'max':float(valid.max())}
+    return {'scope':'TRAIN_ONLY_DESCRIPTIVE_PREVIEW','feature':name,'before':stats(x),'after':stats(y),'pipeline':pipeline_id({'preprocessing':policy}),'holdout_access':'BLOCKED','gate_approval':False}

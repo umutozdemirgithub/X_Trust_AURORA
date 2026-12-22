@@ -782,6 +782,12 @@ class ProjectWorkbench:
                 'validation_rows':info['validation_rows'], 'test_rows':info['test_rows'],
                 'custodians':info['custodians']}
 
+    def preprocessing_preview(self, projects, project, revision, vault, feature, policy):
+        from xtrust.domain.preprocessing import preview_feature
+        core = self._local_core(projects,project,revision)
+        raw, info = core._sealed_capsule(vault)
+        return preview_feature(raw,info['capsule_sha256'],feature,policy)
+
     def preprocessing_draft(self, projects, project, revision, vault, *, problem, method, folds, metrics, seed, gap, preprocessing=None):
         from xtrust.domain.cv_preregistration import draft_protocol
         from xtrust.domain.preprocessing import preview_protocol
