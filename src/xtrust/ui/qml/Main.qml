@@ -554,6 +554,7 @@ ApplicationWindow {
                                     PremiumButton { text: "Select numeric features"; onClicked: { for (var i=0;i<schemaRows.count;i++) { var r=schemaRows.itemAt(i); if(r.roleValue === "ignore" && ["integer","float"].indexOf(r.kindValue)>=0) r.setRole("feature") } } }
                                     PremiumButton { text: "Clear features"; onClicked: { for(var i=0;i<schemaRows.count;i++) { var r=schemaRows.itemAt(i); if(r.roleValue === "feature") r.setRole("ignore") } } }
                                 }
+                                TextField { id: roleSearch; visible: guided.step === 1; Layout.fillWidth: true; placeholderText: "Find column by name" }
                                 Repeater {
                                     id: schemaRows
                                     onCountChanged: guided.roleVersion++
@@ -562,7 +563,7 @@ ApplicationWindow {
                                         required property int index
                                         required property string modelData
                                         columns: width<480?2:4
-                                        visible: guided.step === 1
+                                        visible: guided.step === 1 && modelData.toLowerCase().indexOf(roleSearch.text.toLowerCase()) >= 0
                                         property string roleValue: rolePicker.currentText
                                         onRoleValueChanged: guided.roleVersion++
                                         function setRole(value) { rolePicker.currentIndex = rolePicker.model.indexOf(value) }
@@ -604,6 +605,19 @@ ApplicationWindow {
                                     SpinBox { id: splitSeed; from: 0; to: 2147483647; value: 42; editable: true }
                                 }
                                 Label { visible: guided.step === 2; text: "Train: " + (100-validationPct.value-testPct.value) + "%. Use independent custodian public keys. Temporal requires sorted numeric timestamps. No private keys here."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                RowLayout {
+                                    visible: guided.step === 2 && validationPct.value + testPct.value < 100
+                                    Layout.fillWidth: true; spacing: 2
+                                    Repeater {
+                                        model: [{name:"Train",pct:100-validationPct.value-testPct.value,ink:window.positive},{name:"Validation",pct:validationPct.value,ink:window.purple},{name:"Test",pct:testPct.value,ink:window.accent}]
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            Layout.fillWidth: true; Layout.preferredWidth: modelData.pct * 8; Layout.preferredHeight: 28; radius: 5
+                                            color: window.raised; border.color: modelData.ink
+                                            Label { anchors.centerIn: parent; text: modelData.pct+"%"; color: window.textMain }
+                                        }
+                                    }
+                                }
                                 PremiumButton {
                                     visible: guided.step === 2
                                     objectName:"sealDataset"
@@ -801,7 +815,7 @@ ApplicationWindow {
                                                     var cols = [], opts = {}
                                                     for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) cols.push(c.modelData) }
                                                     for (var j=0; j<analysisOptions.count; j++) { var o=analysisOptions.itemAt(j); if (!o || !o.validInput) { actionLayout.outcome = {status: "REJECTED", message: "Enter valid numeric values in the analysis settings."}; return }; opts[o.modelData.name]=o.entered }
-                                                    if (!cols.length) { actionLayout.outcome = {status: "REJECTED", message: "Select at least one column below."}; return }
+                                                    if (!cols.length) { actionLayout.outcome = {status: "REJECTED", message: "Select at least one column."}; return }
                                                     actionLayout.outcome = scientificBridge.guidedAnalysis(closureTab.currentText, actionPicker.currentText, window.activeVault, cols, opts)
                                                     if (actionLayout.outcome.status === "COMPLETED" && actionLayout.outcome.result.job) { actionLayout.analysisJob=actionLayout.outcome.result.job; analysisPoll.start() }
                                                 
@@ -815,27 +829,6 @@ ApplicationWindow {
                                                 if (r.status !== "COMPLETED") { actionLayout.outcome = r; stop(); return }
                                                 actionLayout.outcome = {status: r.result.state, result: r.result.result, message: r.result.error || ""}
                                                 if (["COMPLETED", "FAILED", "CANCELLED"].indexOf(r.result.state) >= 0) stop()
-                                            }
-                                        }
-                                        PremiumButton {
-                                            objectName: "guidedRunAnalysis"
-                                            highlighted: true
-                                            visible: actionLayout.guidedAnalysisMode
-                                            Layout.fillWidth: true
-                                            text: analysisPoll.running ? "Analysis running…" : "Run Analysis (training data only)"
-                                            enabled: !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running && actionLayout.selected.execution_status === "TRUSTED_LOCAL_AVAILABLE"
-                                            onClicked: actionLayout.runGuided()
-                                        }
-                                        PremiumButton {
-                                            objectName:"batchPreviewButton"
-                                            text: "Check available analyses"
-                                            visible: actionLayout.guidedAnalysisMode
-                                            enabled: !analysisPoll.running && !actionLayout.batchRun.running
-                                            onClicked: {
-                                                var cols = []
-                                                for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) cols.push(c.modelData) }
-                                                actionLayout.batchRows = cols.length ? scientificBridge.batchPlan(closureTab.currentText, window.activeVault, cols) : []
-                                                actionLayout.batchChecked = true
                                             }
                                         }
                                         property var batchRun: ({running:false, rows:[]})
@@ -930,6 +923,27 @@ ApplicationWindow {
                                                 }
                                             }
 
+                                        }
+                                        PremiumButton {
+                                            objectName: "guidedRunAnalysis"
+                                            highlighted: true
+                                            visible: actionLayout.guidedAnalysisMode
+                                            Layout.fillWidth: true
+                                            text: analysisPoll.running ? "Analysis running…" : "Run Analysis (training data only)"
+                                            enabled: !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running && actionLayout.selected.execution_status === "TRUSTED_LOCAL_AVAILABLE"
+                                            onClicked: actionLayout.runGuided()
+                                        }
+                                        PremiumButton {
+                                            objectName:"batchPreviewButton"
+                                            text: "Check available analyses"
+                                            visible: actionLayout.guidedAnalysisMode
+                                            enabled: !analysisPoll.running && !actionLayout.batchRun.running
+                                            onClicked: {
+                                                var cols = []
+                                                for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) cols.push(c.modelData) }
+                                                actionLayout.batchRows = cols.length ? scientificBridge.batchPlan(closureTab.currentText, window.activeVault, cols) : []
+                                                actionLayout.batchChecked = true
+                                            }
                                         }
                                         TextArea {
                                             id: actionParameters
@@ -1264,8 +1278,9 @@ ApplicationWindow {
                                 Label { text:"1 · Train-only pipeline audit"; color:window.accent; font.bold:true; font.pixelSize:16 }
                                 Label { text:"Target: "+(prep.audit.target?prep.audit.target.name+" ("+prep.audit.target.kind+")":"—")+"   ·   Outer split: "+(prep.audit.split_method||"—"); color:window.textMain; Layout.fillWidth:true; wrapMode:Text.Wrap; textFormat:Text.PlainText }
                                 Label { text:"Numeric: median imputation → standard scaling. Categorical: most frequent → one-hot encoding (unknown categories ignored). This is the existing validated pipeline policy, not a user-editable transformer."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
+                                CheckBox { id: showFeatureAudit; text: "Show individual feature audit"; checked: false }
                                 Repeater {
-                                    model:prep.audit.features||[]
+                                    model:showFeatureAudit.checked ? (prep.audit.features||[]) : []
                                     delegate:Rectangle {
                                         required property var modelData
                                         Layout.fillWidth:true; implicitHeight:detail.implicitHeight+16; radius:8
