@@ -234,6 +234,7 @@ ApplicationWindow {
             }
             ComboBox {
                 id: mode
+                enabled: !analysisPoll.running && !actionLayout.batchRun.running && !prep.cvJob
                 objectName:"workingModePicker"
                 model: appBridge.modes
                 currentIndex: appBridge.modeIndex
@@ -798,6 +799,7 @@ ApplicationWindow {
                                             target: scientificBridge
                                             function onProfileChanged() { actionLayout.batchRun=({running:false,rows:[]}); actionLayout.outcome=({}); analysisPoll.stop() }
                                         }
+                                        property bool automaticMode: mode.currentText === "Automatic"
                                         property int selectedCount: 0
                                         function recountColumns() {
                                             var n=0; for(var i=0;i<analysisColumns.count;i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) n++ }
@@ -812,6 +814,7 @@ ApplicationWindow {
                                             }
                                         }
                                         onSuggestionChanged: Qt.callLater(applySuggestion)
+                                        onAutomaticModeChanged: if (automaticMode) Qt.callLater(applySuggestion)
                                         property var cvRows: {
                                             var r = outcome.status === "COMPLETED" ? outcome.result : null
                                             var p = r && r.payload ? r.payload : null
@@ -851,7 +854,7 @@ ApplicationWindow {
                                         function runGuided() {
                                                     var cols = [], opts = {}
                                                     for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) cols.push(c.modelData) }
-                                                    for (var j=0; j<analysisOptions.count; j++) { var o=analysisOptions.itemAt(j); if (!o || !o.validInput) { actionLayout.outcome = {status: "REJECTED", message: "Enter valid numeric values in the analysis settings."}; return }; opts[o.modelData.name]=o.entered }
+                                                    for (var j=0; j<analysisOptions.count; j++) { var o=analysisOptions.itemAt(j); if (!o || (!(actionLayout.automaticMode && o.modelData.default !== "") && !o.validInput)) { actionLayout.outcome = {status: "REJECTED", message: "Enter valid numeric values in the analysis settings."}; return }; opts[o.modelData.name]=actionLayout.automaticMode && o.modelData.default !== "" ? o.modelData.default : o.entered }
                                                     if (!cols.length) { actionLayout.outcome = {status: "REJECTED", message: "Select at least one column."}; return }
                                                     actionLayout.outcome = scientificBridge.guidedAnalysis(closureTab.currentText, actionPicker.currentText, window.activeVault, cols, opts)
                                                     if (actionLayout.outcome.status === "COMPLETED" && actionLayout.outcome.result.job) { actionLayout.analysisJob=actionLayout.outcome.result.job; analysisPoll.start() }
@@ -927,8 +930,9 @@ ApplicationWindow {
                                         ColumnLayout {
                                             visible: actionLayout.guidedAnalysisMode
                                             Layout.fillWidth: true
-                                            Label { text: actionLayout.suggestion.note || "Select columns"; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                            Label { text: actionLayout.automaticMode ? "Automatic: suggested columns and default settings. Switch to Smart Guided to customize." : actionLayout.suggestion.note || "Select columns"; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                             RowLayout {
+                                                visible: !actionLayout.automaticMode
                                                 PremiumButton { text:"Suggested"; enabled:!analysisPoll.running && !actionLayout.batchRun.running; onClicked:actionLayout.applySuggestion() }
                                                 PremiumButton { text: "Select All"; visible: !actionLayout.suggestion.single; enabled: !analysisPoll.running && !actionLayout.batchRun.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=true } }
                                                 PremiumButton { text: "Clear All"; enabled: !analysisPoll.running && !actionLayout.batchRun.running; onClicked: { for(var i=0;i<analysisColumns.count;i++) analysisColumns.itemAt(i).checked=false } }
@@ -950,7 +954,7 @@ ApplicationWindow {
                                                     onItemAdded: Qt.callLater(actionLayout.recountColumns)
                                                     onItemRemoved: Qt.callLater(actionLayout.recountColumns)
                                                     model: window.activeAnalysisColumns
-                                                    delegate: CheckBox { id: analysisColumnChoice; onCheckedChanged: Qt.callLater(actionLayout.recountColumns); required property string modelData; text: modelData; checked: (actionLayout.suggestion.columns || []).indexOf(modelData) >= 0; onToggled: { if (checked && actionLayout.suggestion.single) { for(var i=0;i<analysisColumns.count;i++) { var other=analysisColumns.itemAt(i); if(other && other!==analysisColumnChoice) other.checked=false } } actionLayout.batchRows = []; actionLayout.batchChecked = false } enabled: !analysisPoll.running && !actionLayout.batchRun.running; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
+                                                    delegate: CheckBox { id: analysisColumnChoice; onCheckedChanged: Qt.callLater(actionLayout.recountColumns); required property string modelData; text: modelData; checked: (actionLayout.suggestion.columns || []).indexOf(modelData) >= 0; onToggled: { if (checked && actionLayout.suggestion.single) { for(var i=0;i<analysisColumns.count;i++) { var other=analysisColumns.itemAt(i); if(other && other!==analysisColumnChoice) other.checked=false } } actionLayout.batchRows = []; actionLayout.batchChecked = false } enabled: !actionLayout.automaticMode && !analysisPoll.running && !actionLayout.batchRun.running; visible: modelData.toLowerCase().indexOf(columnSearch.text.toLowerCase()) >= 0; Layout.fillWidth: true }
                                                 }
                                             }
                                             }
@@ -964,7 +968,7 @@ ApplicationWindow {
                                                     Label { text: modelData.label || modelData.name; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                                     TextField {
                                                         id: optionValue; objectName:"analysisOption_"+modelData.name; text: modelData.default; Layout.fillWidth: true
-                                                        enabled: !analysisPoll.running && !actionLayout.batchRun.running
+                                                        enabled: !analysisPoll.running && !actionLayout.batchRun.running && (!actionLayout.automaticMode || modelData.default === "")
                                                         placeholderText: modelData.kind === "int" ? "Whole number" : "Numeric value"
                                                         validator: RegularExpressionValidator { regularExpression: modelData.kind === "int" ? /[+-]?[0-9]+/ : /[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/ }
                                                     }
