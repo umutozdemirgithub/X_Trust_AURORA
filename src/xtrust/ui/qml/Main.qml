@@ -1441,9 +1441,9 @@ ApplicationWindow {
                                     Label { text:"Numeric transformation"; color:window.textMuted }
                                     ProjectCombo { id:numTransform; model:["none","signed_log1p"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Feature engineering (numeric squares)"; color:window.textMuted }
-                                    ProjectCombo { id:featureEngineering; model:["none","quadratic"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
+                                    ProjectCombo { id:featureEngineering; model:["none","quadratic","interaction"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Feature selection (constant removal)"; color:window.textMuted }
-                                    ProjectCombo { id:featureSelection; model:["none","variance_zero"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
+                                    ProjectCombo { id:featureSelection; model:["none","variance_zero","variance_001"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Categorical imputation"; color:window.textMuted }
                                     ProjectCombo { id:catImpute; model:["most_frequent","constant"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                 }

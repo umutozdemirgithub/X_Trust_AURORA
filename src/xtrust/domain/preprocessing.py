@@ -27,7 +27,7 @@ def normalize_policy(policy):
         if any(type(v) is not str or v not in allowed[k] for k,v in options.items()):
             raise ValueError('Unsupported column strategy')
         clean[name] = dict(options)
-    for key, choices in {'engineering':('none','quadratic'),'selection':('none','variance_zero')}.items():
+    for key, choices in {'engineering':('none','quadratic','interaction'),'selection':('none','variance_zero','variance_001')}.items():
         value = policy.get(key,'none')
         if type(value) is not str or value not in choices: raise ValueError('Unsupported '+key)
         if value != 'none': result[key] = value
@@ -55,14 +55,24 @@ def build_transformer(numeric, categorical, policy=None, feature_names=None):
     if engineering != 'none' or selection != 'none':
         from sklearn.feature_selection import VarianceThreshold
         from sklearn.preprocessing import PolynomialFeatures
+        if engineering == 'interaction' and len(numeric)<2:
+            raise ValueError('Interaction requires at least two numeric features')
         if engineering != 'none' and (not numeric or len(numeric)>32):
-            raise ValueError('Quadratic engineering requires 1–32 numeric features')
+            raise ValueError('Numeric engineering requires 1–32 numeric features')
         if engineering != 'none' and not policy.get('columns'):
             names = feature_names or [str(i) for i in range(len(numeric)+len(categorical))]
             policy = {**policy,'columns':{names[numeric[0]]:{'scaling':policy['scaling']}}}
             feature_names = names
         base = build_transformer(numeric,categorical,policy,feature_names)
-        if engineering != 'none':
+        if engineering == 'interaction':
+            numeric_branches = [(name, branch, indices) for name, branch, indices in base.transformers if all(i in numeric for i in indices)]
+            categorical_branches = [(name, branch, indices) for name, branch, indices in base.transformers if not all(i in numeric for i in indices)]
+            # Remap indices into the numeric-only projection, preserving branch order.
+            positions = {i:j for j,i in enumerate(numeric)}
+            numeric_base = ColumnTransformer([(name, branch, [positions[i] for i in indices]) for name,branch,indices in numeric_branches])
+            interaction = Pipeline([('numeric',numeric_base),('interaction',PolynomialFeatures(degree=2,interaction_only=True,include_bias=False))])
+            base = ColumnTransformer([('interactions',interaction,numeric), *categorical_branches])
+        elif engineering != 'none':
             # Expand numeric branches only, after scaling; never expand one-hot categories.
             branches = []
             for name, branch, indices in base.transformers:
@@ -70,7 +80,7 @@ def build_transformer(numeric, categorical, policy=None, feature_names=None):
                     branch = Pipeline([*branch.steps, ('quadratic',PolynomialFeatures(degree=2,include_bias=False))])
                 branches.append((name,branch,indices))
             base = ColumnTransformer(branches)
-        return Pipeline([('columns',base),('selection',VarianceThreshold(0.0))]) if selection != 'none' else base
+        return Pipeline([('columns',base),('selection',VarianceThreshold(0.01 if selection == 'variance_001' else 0.0))]) if selection != 'none' else base
     overrides = policy.get('columns', {})
     if overrides:
         if feature_names is None or len(set(feature_names)) != len(feature_names) or not set(overrides) <= set(feature_names):
