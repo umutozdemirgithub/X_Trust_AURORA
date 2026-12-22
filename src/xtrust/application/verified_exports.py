@@ -42,7 +42,7 @@ def table_text(receipt, *, visible_limit=200):
 def _plot(view):
     from matplotlib.figure import Figure
     fig = Figure(figsize=(9.1, 5.3), dpi=150, facecolor='white')
-    extra = int(bool(view.get('boxplot'))) + int(bool(view.get('density'))) + int(bool(view.get('pp')))
+    extra = int(bool(view.get('boxplot'))) + 2 * int(bool(view.get('density'))) + int(bool(view.get('pp')))
     fig.set_size_inches(9.1, 5.3 + 2.5*extra)
     ax = fig.add_subplot(1+extra,1,1)
     if view['matrix']:
@@ -75,6 +75,10 @@ def _plot(view):
     if view.get('density'):
         dx=fig.add_subplot(1+extra,1,2+int(bool(view.get('boxplot'))))
         dx.plot([p['x'] for p in view['density']],[p['y'] for p in view['density']]); dx.set(xlabel='Training feature value',ylabel='Density',title='Gaussian KDE (Scott bandwidth)')
+        vx=fig.add_subplot(1+extra,1,3+int(bool(view.get('boxplot'))))
+        values=[p['x'] for p in view['density']]; widths=[p['y'] for p in view['density']]
+        vx.fill_betweenx(values, [-v for v in widths], widths, alpha=.55)
+        vx.set(xticks=[], ylabel='Training feature value', title='Violin plot — mirrored Gaussian KDE')
     if view.get('pp'):
         px=fig.add_subplot(1+extra,1,1+extra)
         px.scatter([p['x'] for p in view['pp']],[p['y'] for p in view['pp']],s=12); px.plot([0,1],[0,1],linestyle='--'); px.set(xlabel='Fitted normal probability',ylabel='Empirical plotting position',title='Normal P-P (descriptive)')

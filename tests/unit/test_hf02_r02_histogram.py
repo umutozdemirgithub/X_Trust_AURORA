@@ -43,3 +43,14 @@ def test_density_and_pp_train_receipts():
     assert len(pp)==len(plan.train)
     assert all(0<=p['x']<=1 and 0<p['y']<1 for p in pp)
     assert render(r,'png').startswith(b'\x89PNG')
+
+def test_violin_export_uses_verified_density():
+    from xtrust.application.verified_exports import _plot
+    data=Dataset(('x','y','time'),tuple((i,i*2,i) for i in range(120)),(Role.FEATURE,Role.TARGET,Role.TIME))
+    kinds=(Kind.INTEGER,)*3
+    raw,sha=create_capsule(data,kinds,generate_split(data,kinds,method='temporal'))
+    r=analyze_capsule(raw,sha,method='summary',columns=['x'])
+    fig=_plot(verified_view(r))
+    ax=next(a for a in fig.axes if 'Violin plot' in a.get_title())
+    assert len(ax.collections)==1
+    assert render(r,'svg').startswith(b'<?xml')

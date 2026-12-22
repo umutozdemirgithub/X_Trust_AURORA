@@ -1154,6 +1154,39 @@ ApplicationWindow {
                                                 ink: window.textMain; accent: window.accent; surface: window.surface; borderInk: window.panelBorder
                                             }
                                             Rectangle {
+                                                id: verifiedViolin
+                                                visible: resultStudio.resultTab === 0 && density.length > 1
+                                                Layout.fillWidth: true
+                                                Layout.preferredHeight: visible ? 300 : 0
+                                                color: window.surface; border.color: window.panelBorder; radius: 8
+                                                property var density: actionLayout.scientificView.density || []
+                                                Label { anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter; anchors.topMargin: 8; text: "Violin plot · mirrored Gaussian KDE"; color: window.textMain }
+                                                Canvas {
+                                                    id: violinCanvas
+                                                    anchors.fill: parent; anchors.margins: 32
+                                                    onWidthChanged: requestPaint()
+                                                    onHeightChanged: requestPaint()
+                                                    Connections { target: verifiedViolin; function onDensityChanged() { violinCanvas.requestPaint() } }
+                                                    onPaint: {
+                                                        var ctx = getContext("2d"); ctx.clearRect(0,0,width,height)
+                                                        var d = verifiedViolin.density
+                                                        if (d.length < 2) return
+                                                        var lo=d[0].x, hi=d[d.length-1].x, peak=0
+                                                        for (var i=0;i<d.length;i++) peak=Math.max(peak,d[i].y)
+                                                        if (peak<=0 || hi<=lo) return
+                                                        ctx.beginPath()
+                                                        for (var j=0;j<d.length;j++) {
+                                                            var x=width/2 + d[j].y/peak*width*.4
+                                                            var y=height*(1-(d[j].x-lo)/(hi-lo))
+                                                            if(j===0) ctx.moveTo(x,y); else ctx.lineTo(x,y)
+                                                        }
+                                                        for(var k=d.length-1;k>=0;k--) ctx.lineTo(width/2-d[k].y/peak*width*.4,height*(1-(d[k].x-lo)/(hi-lo)))
+                                                        ctx.closePath(); ctx.fillStyle=window.accent; ctx.globalAlpha=.65; ctx.fill(); ctx.globalAlpha=1
+                                                    }
+                                                }
+                                                Label { anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; text: "Training feature value · width proportional to density"; color: window.textMain }
+                                            }
+                                            Rectangle {
                                                 id: verifiedBoxPlot
                                                 visible: resultStudio.resultTab === 0 && (actionLayout.scientificView.boxplot || {}).q1 !== undefined
                                                 Layout.fillWidth: true
