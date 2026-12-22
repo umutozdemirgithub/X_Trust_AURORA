@@ -741,6 +741,18 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             Label { text: "TRAIN ONLY · " + (actionLayout.scientificView.method || ""); color: window.accent; font.bold: true }
                                             Label { text: "Complete cases: " + (actionLayout.scientificView.complete_cases || 0) + " / " + (actionLayout.scientificView.train_rows || 0); color: window.textMain }
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                PremiumButton { text: "Copy table"; onClicked: exportNotice.text = scientificBridge.copyVerifiedTable(actionLayout.outcome.result) ? "Verified table copied" : "Copy rejected" }
+                                                PremiumButton { text: "CSV"; onClicked: exportCSVDialog.open() }
+                                                PremiumButton { text: "PNG"; onClicked: exportPNGDialog.open() }
+                                                PremiumButton { text: "SVG"; onClicked: exportSVGDialog.open() }
+                                                PremiumButton { text: "PDF"; onClicked: exportPDFDialog.open() }
+                                            }
+                                            PremiumButton { text: "Export verified scientific receipt (JSON)"; onClicked: analysisExport.open() }
+                                            Label { id: exportNotice; color: window.textMain }
+                                            Label { text: "Charts and visual evidence"; color: window.accent; font.bold: true; visible: scientificPlot.visible || (actionLayout.scientificView.matrix || []).length > 0 }
                                             ScientificPlot {
                                                 id: scientificPlot
                                                 objectName: "verifiedScientificPlot"
@@ -779,6 +791,7 @@ ApplicationWindow {
                                                     }
                                                 }
                                             }
+                                            Label { text: "Numerical results"; color: window.accent; font.bold: true; visible: (actionLayout.scientificView.rows || []).length > 0 }
                                             Repeater { model: actionLayout.scientificView.rows || []; delegate: RowLayout { required property var modelData; Layout.fillWidth: true; Label { text: modelData.label; textFormat: Text.PlainText; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap } Label { text: modelData.value; textFormat: Text.PlainText; color: window.textMain; Layout.maximumWidth: 280; wrapMode: Text.Wrap } } }
                                             Label { text: "Scientific interpretation limits"; color: window.accent; font.bold: true }
                                             Repeater { model: actionLayout.scientificView.advice || []; delegate: Label { required property string modelData; text: modelData; textFormat: Text.PlainText; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap } }
@@ -791,19 +804,9 @@ ApplicationWindow {
                                                     color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap
                                                 }
                                             }
-                                            RowLayout {
-                                                Layout.fillWidth: true
-                                                PremiumButton { text: "Copy table"; onClicked: exportNotice.text = scientificBridge.copyVerifiedTable(actionLayout.outcome.result) ? "Verified table copied" : "Copy rejected" }
-                                                PremiumButton { text: "CSV"; onClicked: exportCSVDialog.open() }
-                                                PremiumButton { text: "PNG"; onClicked: exportPNGDialog.open() }
-                                                PremiumButton { text: "SVG"; onClicked: exportSVGDialog.open() }
-                                                PremiumButton { text: "PDF"; onClicked: exportPDFDialog.open() }
-                                            }
-                                            PremiumButton { text: "Export verified scientific receipt (JSON)"; onClicked: analysisExport.open() }
-                                            Label { id: exportNotice; color: window.textMain }
                                         }
                                         ScrollView {
-                                            visible: actionLayout.outcome.status === "COMPLETED" && !actionLayout.scientificView.method
+                                            visible: mode.currentText === "Expert" && actionLayout.outcome.status === "COMPLETED" && !actionLayout.scientificView.method
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: visible ? 160 : 0
                                             clip: true
