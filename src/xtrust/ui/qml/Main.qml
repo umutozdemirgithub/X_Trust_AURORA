@@ -1405,7 +1405,7 @@ ApplicationWindow {
                                     transformation:numTransform.currentText,columns:prep.columnOverrides,
                                     numeric_order:numOrder.currentText,engineering:featureEngineering.currentText,
                                     selection:featureSelection.currentText}
-                                if (temporalEnabled.checked) {
+                                if (temporalEnabled.checked && (prep.audit.split_method==="temporal" || prep.audit.split_method==="rolling")) {
                                     function offsets(s) { return s.split(",").map(function(v){
                                         v=v.trim(); return /^[1-9][0-9]*$/.test(v)?Number(v):0 }) }
                                     result.temporal={features:[temporalFeature.currentText],lags:offsets(temporalLags.text),
@@ -1425,7 +1425,7 @@ ApplicationWindow {
                             }
                             property var models: problem.currentText==="regression" ? ["dummy","ridge","random_forest"] : ["dummy","logistic","random_forest"]
                             function invalidate() { studioValidation=({}); transformPreview=({}); draft=({}); registration=({}); cvOutcome=({}); cvJob=""; report=({}); preregConfirm.checked=false }
-                            Connections { target:window; function onActiveVaultChanged(){ prep.columnOverrides=({}); prep.invalidate() } }
+                            Connections { target:window; function onActiveVaultChanged(){ temporalEnabled.checked=false; prep.columnOverrides=({}); prep.invalidate() } }
                             Label { text:"Preprocessing & validation planning"; color:window.accent; font.bold:true; font.pixelSize:18; Layout.fillWidth:true; wrapMode:Text.Wrap }
                             Label { text:"Split and seal first. All transformations are fitted inside the inner training folds, never on validation/test data. The outer holdouts remain locked."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                             PremiumButton { visible:!window.activeVault; text:"Go to Data Hub · protect dataset"; Layout.fillWidth:true; onClicked:appBridge.navigate("Data Hub") }
