@@ -110,20 +110,32 @@ Rectangle {
                     }
                     if (plot.bars) min = Math.min(0,min)
                     if (max === min) { max = min + 1; min = min - 1 }
+                    if (xmin === xmax) { xmin -= 1; xmax += 1 }
+                    else if (plot.bars) { var pad=(xmax-xmin)/Math.max(1,plot.points.length-1)/2; xmin-=pad; xmax+=pad }
                     var baseline = min + (max - min) / 2
                     var range = (max - min) / plot.zoom
                     min = baseline - range / 2; max = baseline + range / 2
-                    ctx.strokeStyle = plot.borderInk; ctx.lineWidth = 1
-                    ctx.beginPath(); ctx.moveTo(14, 7); ctx.lineTo(14, height-16)
-                    ctx.lineTo(width-8, height-16); ctx.stroke()
+                    var left=78, top=12, pw=width-left-24, ph=height-top-30
+                    if (pw<20 || ph<20) return
+                    function fmt(v) { return Number(v.toPrecision(4)).toString() }
+                    ctx.font = "11px sans-serif"; ctx.fillStyle=plot.ink
+                    ctx.strokeStyle=plot.borderInk; ctx.lineWidth=1
+                    for (var t=0;t<=4;t++) {
+                        var yy=top+ph*t/4, xx=left+pw*t/4
+                        ctx.globalAlpha=.35; ctx.beginPath(); ctx.moveTo(left,yy); ctx.lineTo(left+pw,yy); ctx.moveTo(xx,top); ctx.lineTo(xx,top+ph); ctx.stroke(); ctx.globalAlpha=1
+                        ctx.textAlign="right"; ctx.fillText(fmt(max-(max-min)*t/4),left-6,yy+4)
+                        ctx.textAlign="center"; ctx.fillText(fmt(xmin+(xmax-xmin)*t/4),xx,top+ph+17)
+                    }
+                    ctx.beginPath(); ctx.moveTo(left,top); ctx.lineTo(left,top+ph); ctx.lineTo(left+pw,top+ph); ctx.stroke()
+                    ctx.save(); ctx.beginPath(); ctx.rect(left,top,pw,ph); ctx.clip()
                     ctx.strokeStyle = plot.accent; ctx.lineWidth = 2
                     ctx.beginPath()
                     for (var j = 0; j < plot.points.length; ++j) {
                         var val = Number(plot.points[j].y)
                         var xv = plot.numericX ? Number(plot.points[j].x) : j
-                        var px = 14 + (xmax === xmin ? 0.5 : (xv-xmin)/(xmax-xmin)) * (width-24) + plot.panX
-                        var py = 7 + (1 - (val-min)/(max-min)) * (height-23) + plot.panY
-                        if (plot.bars) { var bw=(width-24)/Math.max(1,plot.points.length)*0.85; var zero=7+(1-(0-min)/(max-min))*(height-23)+plot.panY; ctx.fillStyle=plot.accent; ctx.fillRect(px-bw/2,Math.min(py,zero),bw,Math.abs(zero-py)) }
+                        var px = left + (xv-xmin)/(xmax-xmin) * pw + plot.panX
+                        var py = top + (1 - (val-min)/(max-min)) * ph + plot.panY
+                        if (plot.bars) { var bw=pw/Math.max(1,plot.points.length)*0.85; var zero=top+(1-(0-min)/(max-min))*ph+plot.panY; ctx.fillStyle=plot.accent; ctx.fillRect(px-bw/2,Math.min(py,zero),bw,Math.abs(zero-py)) }
                         else if (plot.scatter) { ctx.moveTo(px+2,py); ctx.arc(px,py,2,0,2*Math.PI) }
                         else if (j === 0) ctx.moveTo(px,py); else ctx.lineTo(px,py)
                     }
@@ -131,13 +143,17 @@ Rectangle {
                     if (plot.hoverIndex >= 0 && plot.hoverIndex < plot.points.length) {
                         var h = plot.points[plot.hoverIndex]
                         var hx = plot.numericX ? Number(h.x) : plot.hoverIndex
-                        var hpX = 14 + (xmax === xmin ? .5 : (hx-xmin)/(xmax-xmin)) * (width-24) + plot.panX
-                        var hpY = 7 + (1 - (Number(h.y)-min)/(max-min)) * (height-23) + plot.panY
+                        var hpX = left + (hx-xmin)/(xmax-xmin) * pw + plot.panX
+                        var hpY = top + (1 - (Number(h.y)-min)/(max-min)) * ph + plot.panY
                         ctx.beginPath(); ctx.arc(hpX, hpY, 5, 0, 2*Math.PI); ctx.stroke()
                     }
+                    ctx.restore()
                 }
                 Connections {
                     target: plot
+                    function onInkChanged() { canvas.requestPaint() }
+                    function onBorderInkChanged() { canvas.requestPaint() }
+                    function onAccentChanged() { canvas.requestPaint() }
                     function onPointsChanged() { canvas.requestPaint() }
                     function onProvenanceChanged() { canvas.requestPaint() }
                     function onZoomChanged() { canvas.requestPaint() }
@@ -168,8 +184,9 @@ Rectangle {
                     var best = -1, gap = Infinity
                     var xs = plot.points.map(function(p,i){return plot.numericX ? Number(p.x) : i})
                     var xmin = Math.min.apply(null,xs), xmax = Math.max.apply(null,xs)
+                    if (plot.bars && xmax!==xmin) { var pad=(xmax-xmin)/Math.max(1,xs.length-1)/2; xmin-=pad; xmax+=pad }
                     for(var i=0;i<xs.length;i++) {
-                        var pixel = 14 + (xmax===xmin ? .5 : (xs[i]-xmin)/(xmax-xmin))*(canvas.width-24)+plot.panX
+                        var pixel = 78 + (xmax===xmin ? .5 : (xs[i]-xmin)/(xmax-xmin))*(canvas.width-102)+plot.panX
                         var d = Math.abs(pixel-mouse.x)
                         if(d<gap){gap=d;best=i}
                     }

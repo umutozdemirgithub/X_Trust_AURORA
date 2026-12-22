@@ -11,17 +11,29 @@ from .train_capsule import decode_capsule
 PIPELINE_ID = 'fold_local_median_scale_mode_onehot_v1'
 
 
-def build_transformer(numeric, categorical):
+def build_transformer(numeric, categorical, policy=None):
+    """Construct an unfitted transformer. Custom policies are opt-in; callers
+    must bind them to their protocol before using them for scientific scoring."""
     from sklearn.compose import ColumnTransformer
-    from sklearn.preprocessing import OneHotEncoder, StandardScaler
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler, RobustScaler, MinMaxScaler
     from sklearn.impute import SimpleImputer
     from sklearn.pipeline import Pipeline
+    policy = {} if policy is None else policy
+    if not isinstance(policy, dict) or set(policy)-{'numeric_imputation','scaling','categorical_imputation'}:
+        raise ValueError('Unsupported preprocessing policy')
+    impute=policy.get('numeric_imputation','median')
+    scale=policy.get('scaling','standard')
+    cat=policy.get('categorical_imputation','most_frequent')
+    scalers={'standard':StandardScaler,'robust':RobustScaler,'minmax':MinMaxScaler,'none':None}
+    if impute not in ('median','mean','most_frequent') or scale not in scalers or cat not in ('most_frequent','constant'):
+        raise ValueError('Unsupported preprocessing strategy')
     transforms = []
     if numeric:
-        transforms.append(('numeric', Pipeline([('impute', SimpleImputer(strategy='median')),
-                                                 ('scale', StandardScaler())]), numeric))
+        steps=[('impute',SimpleImputer(strategy=impute))]
+        if scalers[scale] is not None: steps.append(('scale',scalers[scale]()))
+        transforms.append(('numeric',Pipeline(steps),numeric))
     if categorical:
-        transforms.append(('categorical', Pipeline([('impute', SimpleImputer(strategy='most_frequent')),
+        transforms.append(('categorical', Pipeline([('impute', SimpleImputer(strategy=cat,fill_value='__XTRUST_MISSING__')),
                                                      ('encode', OneHotEncoder(handle_unknown='ignore'))]), categorical))
     return ColumnTransformer(transforms)
 
