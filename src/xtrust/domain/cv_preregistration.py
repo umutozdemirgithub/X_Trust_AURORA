@@ -52,7 +52,7 @@ def draft_protocol(raw,sha,*,problem,method,folds,metrics,seed=42,gap=0,preproce
     from .preprocessing import normalize_policy
     policy = normalize_policy(preprocessing)
     selection = policy.get("selection")
-    if selection in ("f_regression_50", "f_classification_50") and selection != f"f_{problem}_50":
+    if selection and selection.startswith(("f_", "mi_", "embedded_", "rfe_")) and selection.split("_")[1] != problem:
         raise ValueError("Feature selection incompatible with declared problem")
     if any(policy.get(k) for k in ('columns','engineering','selection')):
         from .schema import Kind

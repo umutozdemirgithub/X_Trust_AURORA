@@ -27,7 +27,7 @@ def normalize_policy(policy):
         if any(type(v) is not str or v not in allowed[k] for k,v in options.items()):
             raise ValueError('Unsupported column strategy')
         clean[name] = dict(options)
-    for key, choices in {'engineering':('none','quadratic','interaction'),'selection':('none','variance_zero','variance_001','f_regression_50','f_classification_50')}.items():
+    for key, choices in {'engineering':('none','quadratic','interaction'),'selection':('none','variance_zero','variance_001','f_regression_50','f_classification_50','mi_regression_50','mi_classification_50','embedded_regression','embedded_classification','rfe_regression_50','rfe_classification_50')}.items():
         value = policy.get(key,'none')
         if type(value) is not str or value not in choices: raise ValueError('Unsupported '+key)
         if value != 'none': result[key] = value
@@ -83,6 +83,9 @@ def build_transformer(numeric, categorical, policy=None, feature_names=None):
         if selection == 'none': return base
         if selection in ('f_regression_50','f_classification_50'):
             selector = SelectPercentile(f_regression if selection == 'f_regression_50' else f_classif, percentile=50)
+        elif selection.startswith(('mi_', 'embedded_', 'rfe_')):
+            from .feature_selection import advanced_selector
+            selector = advanced_selector(selection)
         else:
             selector = VarianceThreshold(0.01 if selection == 'variance_001' else 0.0)
         return Pipeline([('columns',base),('selection',selector)])

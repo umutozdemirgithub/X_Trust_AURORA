@@ -1443,7 +1443,7 @@ ApplicationWindow {
                                     Label { text:"Feature engineering"; color:window.textMuted }
                                     ProjectCombo { id:featureEngineering; model:["none","quadratic","interaction"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Feature selection (fold-local)"; color:window.textMuted }
-                                    ProjectCombo { id:featureSelection; model:["none","variance_zero","variance_001",problem.currentText==="regression"?"f_regression_50":"f_classification_50"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
+                                    ProjectCombo { id:featureSelection; model:["none","variance_zero","variance_001",problem.currentText==="regression"?"f_regression_50":"f_classification_50", "mi_"+problem.currentText+"_50", "embedded_"+problem.currentText, "rfe_"+problem.currentText+"_50"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Categorical imputation"; color:window.textMuted }
                                     ProjectCombo { id:catImpute; model:["most_frequent","constant"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                 }
