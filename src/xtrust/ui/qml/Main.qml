@@ -383,6 +383,7 @@ ApplicationWindow {
                                         Layout.fillWidth: true
                                         text: modelData === "Data Hub" ? "1 · Prepare & protect" : modelData === "Data Analysis" ? "2 · Explore training data" : "3 · Prepare inner CV"
                                         highlighted: window.activeModule === modelData
+                                        enabled: modelData === "Data Hub" || !!window.activeVault
                                         onClicked: appBridge.navigate(modelData)
                                     }
                                 }
@@ -402,7 +403,7 @@ ApplicationWindow {
                                     Accessible.name: "Saved sealed datasets in current revision"
                                 }
                                 PremiumButton {
-                                    text: "Use saved sealed dataset"; Layout.fillWidth: true
+                                    text: "Change sealed dataset"; Layout.fillWidth: true
                                     enabled: recoveredVault.currentText.length > 0 && recoveredVault.currentText!==window.activeVault && !analysisPoll.running && !actionLayout.batchRun.running && !prep.cvJob
                                     onClicked: {
                                         guided.resetStage()
@@ -423,7 +424,7 @@ ApplicationWindow {
                             anchors.fill: parent; anchors.margins: 14
                             spacing: 10
                             Label { text: window.activeModule === "Data Hub" ? "DATASET REGISTRY" : "SCIENTIFIC ANALYSIS"; color: window.accent; font.bold: true; Layout.fillWidth: true }
-                            Label { text: scientificBridge.trustedLocal ? "TRUSTED LOCAL RESEARCH — no verified OS isolation" : "BLOCKED — verified OS isolation required"; color: window.textMain; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            Label { text: scientificBridge.trustedLocal ? "TRUSTED LOCAL RESEARCH — no verified OS isolation" : "BLOCKED — verified OS isolation required"; color: window.dark ? "#FCA5A5" : "#991B1B"; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
                             CheckBox { text: "Enable trusted local research (trusted files only)"; checked: scientificBridge.trustedLocal; onToggled: scientificBridge.setTrustedLocal(checked) }
                             Label { text: window.activeVault ? "Sealed dataset ready" : (guided.info.status === "READY" ? "Dataset preview ready — confirm roles, keys and split below" : "Step 1: Choose a trusted dataset"); color: window.textMuted; Layout.fillWidth: true }
                             ColumnLayout {
@@ -441,6 +442,8 @@ ApplicationWindow {
                                 property var testInfo: scientificBridge.trustedLocal && testUrl.toString() ? scientificBridge.publicKeyInfo(testUrl) : ({})
                                 property bool keysReady: validationInfo.status === "READY" && testInfo.status === "READY" && validationInfo.fingerprint !== testInfo.fingerprint
                                 property int roleVersion: 0
+                                property string custodyMode: "local"
+                                property bool splitExpanded: true
                                 function resetStage() {
                                     step=0; info=({}); outcome=({}); csvUrl=""; validationUrl=""; testUrl=""; keyStatus=""; custodyFolder=""
                                     keyConsent.checked=false
@@ -457,7 +460,7 @@ ApplicationWindow {
                                 property bool rolesReady: countRole("feature")>0 && countRole("target")===1
                                 DropArea {
                                     visible: guided.step === 0
-                                    Layout.fillWidth: true; Layout.preferredHeight: 56
+                                    Layout.fillWidth: true; Layout.preferredHeight: 112
                                     enabled: scientificBridge.trustedLocal && projectBridge.loaded && !prep.cvJob
                                     onDropped: function(drop) {
                                         if (drop.hasUrls && drop.urls.length === 1) guided.selectDataset(drop.urls[0])
@@ -579,11 +582,16 @@ ApplicationWindow {
                                 PremiumButton { objectName:"continueProtection"; text: "Continue to data protection"; visible: guided.step === 1; enabled:guided.rolesReady; highlighted:true; onClicked: guided.step = 2 }
                                 Label { visible: guided.step === 2; text: "Step 3: Protect validation and test data"; color: window.accent; font.bold: true }
                                 Label { visible:guided.step===2; Layout.fillWidth:true; wrapMode:Text.Wrap; color:window.textMuted; text:"Option A: generate two encrypted local keys. Option B: select public PEMs supplied by separate custodians. Only the public keys are used to seal data." }
-                                CheckBox { visible: guided.step === 2; id: keyConsent; text: "I accept local research custody; use private local storage."; enabled: scientificBridge.trustedLocal }
-                                PremiumButton { visible: guided.step === 2; text: "Create encrypted local keys"; enabled: scientificBridge.trustedLocal && keyConsent.checked; onClicked: keyFolder.open() }
+                                RowLayout {
+                                    visible: guided.step === 2; Layout.fillWidth: true
+                                    PremiumButton { Layout.fillWidth: true; text: "A · Encrypted local keys"; highlighted: guided.custodyMode === "local"; onClicked: { if (guided.custodyMode !== "local") { guided.validationUrl=""; guided.testUrl=""; guided.custodyMode="local"; keyConsent.checked=false } } }
+                                    PremiumButton { Layout.fillWidth: true; text: "B · Independent custodian PEMs"; highlighted: guided.custodyMode === "external"; onClicked: { if (guided.custodyMode !== "external") { guided.validationUrl=""; guided.testUrl=""; guided.custodyMode="external"; keyConsent.checked=false } } }
+                                }
+                                CheckBox { visible: guided.step === 2 && guided.custodyMode === "local"; id: keyConsent; text: "I accept local research custody; use private local storage."; enabled: scientificBridge.trustedLocal }
+                                PremiumButton { visible: guided.step === 2 && guided.custodyMode === "local"; text: "Create encrypted local keys"; enabled: scientificBridge.trustedLocal && keyConsent.checked; onClicked: keyFolder.open() }
                                 Label { visible: guided.step === 2 && guided.keyStatus.length>0; text: guided.keyStatus; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText }
                                 Repeater {
-                                    model: guided.step===2 ? [{role:"Validation",info:guided.validationInfo},{role:"Test",info:guided.testInfo}] : []
+                                    model: guided.step===2 && guided.custodyMode === "external" ? [{role:"Validation",info:guided.validationInfo},{role:"Test",info:guided.testInfo}] : []
                                     delegate: ColumnLayout {
                                         required property var modelData
                                         Layout.fillWidth:true
@@ -593,8 +601,9 @@ ApplicationWindow {
                                 }
                                 PremiumButton { visible:guided.step===2 && guided.keysReady; text:"Verify private/public key pair"; onClicked:custodyPrivateDialog.open() }
                                 Label { visible:guided.step===2 && !guided.keysReady; Layout.fillWidth:true; wrapMode:Text.Wrap; color:window.textMuted; text:"Two valid, different public keys are required." }
+                                PremiumButton { visible: guided.step === 2; text: guided.splitExpanded ? "Hide split settings" : "Show split settings"; onClicked: guided.splitExpanded = !guided.splitExpanded }
                                 GridLayout {
-                                    visible: guided.step === 2; Layout.fillWidth:true; columns: width < 650 ? 2 : 4
+                                    visible: guided.step === 2 && guided.splitExpanded; Layout.fillWidth:true; columns: width < 650 ? 2 : 4
                                     Label { text: "Split method"; color: window.textMain }
                                     ProjectCombo { id: splitMethod; objectName:"splitMethod"; model: ["random", "stratified", "group", "temporal"] }
                                     Label { text: "Validation %"; color: window.textMain }
@@ -604,7 +613,7 @@ ApplicationWindow {
                                     Label { text: "Seed"; color: window.textMain }
                                     SpinBox { id: splitSeed; from: 0; to: 2147483647; value: 42; editable: true }
                                 }
-                                Label { visible: guided.step === 2; text: "Train: " + (100-validationPct.value-testPct.value) + "%. Use independent custodian public keys. Temporal requires sorted numeric timestamps. No private keys here."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                                Label { visible: guided.step === 2; text: "Train: " + (100-validationPct.value-testPct.value) + "% · " + (guided.custodyMode === "local" ? "Local custody" : "Independent custodian public keys") + " · Temporal requires sorted numeric timestamps · No private keys used for sealing."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                 RowLayout {
                                     visible: guided.step === 2 && validationPct.value + testPct.value < 100
                                     Layout.fillWidth: true; spacing: 2
@@ -937,7 +946,7 @@ ApplicationWindow {
                                             highlighted: true
                                             visible: actionLayout.guidedAnalysisMode
                                             Layout.fillWidth: true
-                                            text: analysisPoll.running ? "Analysis running…" : "Run Analysis (training data only)"
+                                            text: analysisPoll.running ? "Analysis running…" : actionLayout.scientificView.method ? "Re-run Analysis (training data only)" : "Run Analysis (training data only)"
                                             enabled: !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running && actionLayout.selected.execution_status === "TRUSTED_LOCAL_AVAILABLE"
                                             onClicked: actionLayout.runGuided()
                                         }
@@ -1053,27 +1062,35 @@ ApplicationWindow {
                                         }
                                         ColumnLayout {
                                             id: resultStudio
+                                            property int resultTab: 0
+                                            property bool hasChart: (actionLayout.scientificView.points || []).length > 0 || (actionLayout.scientificView.matrix || []).length > 0 || (actionLayout.scientificView.boxplot || {}).q1 !== undefined
+                                            onVisibleChanged: if (visible) resultTab = hasChart ? 0 : 1
                                             visible: !!actionLayout.scientificView.method
                                             Layout.fillWidth: true
                                             Label { text: "SCIENTIFIC RESULTS STUDIO"; font.pixelSize: 20; font.bold: true; color: window.accent }
                                             Label { text: "TRAIN ONLY · " + (actionLayout.scientificView.method || ""); color: window.accent; font.bold: true }
                                             Label { text: "Complete cases: " + (actionLayout.scientificView.complete_cases || 0) + " / " + (actionLayout.scientificView.train_rows || 0); color: window.textMain }
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Repeater { model: ["Visualizations", "Statistics", "Smart Advisor", "Export"]; delegate: PremiumButton { required property int index; required property string modelData; Layout.fillWidth: true; text: modelData; highlighted: resultStudio.resultTab === index; onClicked: resultStudio.resultTab=index } }
+                                            }
                                             Flow {
+                                                visible: resultStudio.resultTab === 3
                                                 Layout.fillWidth: true
                                                 spacing: 8
                                                 PremiumButton { text: "Copy table"; onClicked: exportNotice.text = scientificBridge.copyVerifiedTable(actionLayout.outcome.result) ? "Verified table copied" : "Copy rejected" }
                                                 PremiumButton { text: "CSV"; onClicked: exportCSVDialog.open() }
-                                                PremiumButton { text: "PNG"; enabled: scientificPlot.visible || (actionLayout.scientificView.matrix || []).length > 0; onClicked: exportPNGDialog.open() }
-                                                PremiumButton { text: "SVG"; enabled: scientificPlot.visible || (actionLayout.scientificView.matrix || []).length > 0; onClicked: exportSVGDialog.open() }
+                                                PremiumButton { text: "PNG"; enabled: resultStudio.hasChart; onClicked: exportPNGDialog.open() }
+                                                PremiumButton { text: "SVG"; enabled: resultStudio.hasChart; onClicked: exportSVGDialog.open() }
                                                 PremiumButton { text: "PDF"; onClicked: exportPDFDialog.open() }
                                             }
-                                            PremiumButton { text: "Export verified scientific receipt (JSON)"; onClicked: analysisExport.open() }
+                                            PremiumButton { visible: resultStudio.resultTab === 3; text: "Export verified scientific receipt (JSON)"; onClicked: analysisExport.open() }
                                             Label { id: exportNotice; color: window.textMain }
-                                            Label { text: "Charts and visual evidence"; color: window.accent; font.bold: true; visible: scientificPlot.visible || (actionLayout.scientificView.matrix || []).length > 0 }
+                                            Label { text: "Charts and visual evidence"; color: window.accent; font.bold: true; visible: resultStudio.resultTab === 0 && resultStudio.hasChart }
                                             ScientificPlot {
                                                 id: scientificPlot
                                                 objectName: "verifiedScientificPlot"
-                                                visible: (actionLayout.scientificView.points || []).length > 0
+                                                visible: resultStudio.resultTab === 0 && (actionLayout.scientificView.points || []).length > 0
                                                 Layout.fillWidth: true
                                                 Layout.preferredHeight: visible ? 300 : 0
                                                 points: actionLayout.scientificView.points || []
@@ -1091,7 +1108,7 @@ ApplicationWindow {
                                             }
                                             Rectangle {
                                                 id: verifiedBoxPlot
-                                                visible: !!(actionLayout.scientificView.boxplot || {}).q1 || (actionLayout.scientificView.boxplot || {}).q1 === 0
+                                                visible: resultStudio.resultTab === 0 && (actionLayout.scientificView.boxplot || {}).q1 !== undefined
                                                 Layout.fillWidth: true
                                                 Layout.preferredHeight: visible ? 125 : 0
                                                 color: window.surface; border.color: window.panelBorder; radius: 8
@@ -1104,7 +1121,7 @@ ApplicationWindow {
                                                 Label { anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.margins: 8; color: window.textMain; text: "Low: " + verifiedBoxPlot.b.low + "    Q1: " + verifiedBoxPlot.b.q1 + "    Median: " + verifiedBoxPlot.b.median + "    Q3: " + verifiedBoxPlot.b.q3 + "    High: " + verifiedBoxPlot.b.high }
                                             }
                                             GridLayout {
-                                                visible: (actionLayout.scientificView.matrix || []).length > 0
+                                                visible: resultStudio.resultTab === 0 && (actionLayout.scientificView.matrix || []).length > 0
                                                 Layout.fillWidth: true
                                                 columns: (actionLayout.scientificView.labels || []).length + 1
                                                 columnSpacing: 2; rowSpacing: 2
@@ -1125,14 +1142,14 @@ ApplicationWindow {
                                                     }
                                                 }
                                             }
-                                            Label { visible: !scientificPlot.visible && !(actionLayout.scientificView.matrix || []).length; text: "No chart available for this result. See verified numerical results below."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                            Label { text: "Numerical results"; color: window.accent; font.bold: true; visible: (actionLayout.scientificView.rows || []).length > 0 }
-                                            Repeater { model: actionLayout.scientificView.rows || []; delegate: RowLayout { required property var modelData; Layout.fillWidth: true; Label { text: modelData.label; textFormat: Text.PlainText; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap } Label { text: modelData.value; textFormat: Text.PlainText; color: window.textMain; Layout.maximumWidth: 280; wrapMode: Text.Wrap } } }
-                                            Label { text: "Scientific interpretation limits"; color: window.accent; font.bold: true }
-                                            Repeater { model: actionLayout.scientificView.advice || []; delegate: Label { required property string modelData; text: modelData; textFormat: Text.PlainText; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap } }
-                                            Label { text: "SMART ADVISOR · METHOD-SPECIFIC, NON-AUTOMATIC"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                            Label { visible: resultStudio.resultTab === 0 && !resultStudio.hasChart; text: "No chart available for this result. Open the Statistics tab for verified numerical results."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                            Label { text: "Numerical results"; color: window.accent; font.bold: true; visible: resultStudio.resultTab === 1 && (actionLayout.scientificView.rows || []).length > 0 }
+                                            Repeater { model: resultStudio.resultTab === 1 ? (actionLayout.scientificView.rows || []) : []; delegate: RowLayout { required property var modelData; Layout.fillWidth: true; Label { text: modelData.label; textFormat: Text.PlainText; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap } Label { text: modelData.value; textFormat: Text.PlainText; color: window.textMain; Layout.maximumWidth: 280; wrapMode: Text.Wrap } } }
+                                            Label { visible: resultStudio.resultTab === 2; text: "Scientific interpretation limits"; color: window.accent; font.bold: true }
+                                            Repeater { model: resultStudio.resultTab === 2 ? (actionLayout.scientificView.advice || []) : []; delegate: Label { required property string modelData; text: modelData; textFormat: Text.PlainText; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap } }
+                                            Label { visible: resultStudio.resultTab === 2; text: "SMART ADVISOR · METHOD-SPECIFIC, NON-AUTOMATIC"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                             Repeater {
-                                                model: actionLayout.scientificView.advisor_details || []
+                                                model: resultStudio.resultTab === 2 ? (actionLayout.scientificView.advisor_details || []) : []
                                                 delegate: Label {
                                                     required property string modelData
                                                     text: modelData; textFormat: Text.PlainText
@@ -1679,7 +1696,7 @@ ApplicationWindow {
         background: Rectangle { color: window.dark ? "#E6121D36" : "#F0F4F1FF"; border.color: window.panelBorder }
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
-            Label { text: (projectBridge.loaded ? projectBridge.name : "No project loaded") + (window.activeVault ? "  ·  Train only · holdouts locked" + (prep.cvJob?" · CV running":prep.report.payload?" · inner CV reviewed":analysisPoll.running?" · analysis running":actionLayout.scientificView.method?" · result verified":"") : "  ·  No active sealed dataset"); Layout.fillWidth: true; elide: Text.ElideRight; color: window.textMuted; font.pixelSize: 11 }
+            Label { text: (projectBridge.loaded ? projectBridge.name : "No project loaded") + (window.activeVault ? "  ·  " + window.activeVault.slice(0,12) + " · " + window.activeAudit.train_rows + " train / " + window.activeAudit.validation_rows + " validation / " + window.activeAudit.test_rows + " test locked" + (prep.cvJob?" · CV running":prep.report.payload?" · inner CV reviewed":analysisPoll.running?" · analysis running":actionLayout.scientificView.method?" · result verified":"") : "  ·  No active sealed dataset"); Layout.fillWidth: true; elide: Text.ElideRight; color: window.textMuted; font.pixelSize: 11 }
             PremiumButton { text: "Advisor"; visible: !window.compact && !window.advisorEnabled; onClicked: window.advisorEnabled = true }
             LiveTrace { visible: !window.compact; Layout.preferredWidth: 68; Layout.preferredHeight: 26; samples: resourceTelemetry.cpuHistory }
             LiveTrace { visible: !window.compact; Layout.preferredWidth: 68; Layout.preferredHeight: 26; samples: resourceTelemetry.ramHistory; ink: window.purple }
