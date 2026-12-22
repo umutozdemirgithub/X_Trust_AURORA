@@ -870,12 +870,7 @@ ApplicationWindow {
                                                 actionLayout.outcome = {status: r.result.state, result: r.result.result, message: r.result.error || ""}
                                                 if (["COMPLETED", "FAILED", "CANCELLED"].indexOf(r.result.state) >= 0) {
                                                     stop()
-                                                    if (r.result.state === "COMPLETED") Qt.callLater(function() {
-                                                        if (window.activeModule !== "Data Analysis" || !resultStudio.visible) return
-                                                        var f=workspaceScroll.contentItem
-                                                        var pos=resultStudio.mapToItem(f.contentItem,0,0)
-                                                        f.contentY=Math.max(0,Math.min(pos.y, f.contentHeight-f.height))
-                                                    })
+                                                    if (r.result.state === "COMPLETED") Qt.callLater(resultStudio.revealResult)
                                                 }
                                             }
                                         }
@@ -904,7 +899,7 @@ ApplicationWindow {
                                                 Layout.fillWidth: true
                                                 text: modelData.action.replace(/^sealed_/, "").replace(/_/g, " ") + " — " + modelData.status
                                                 enabled: modelData.status === "COMPLETED" && !!modelData.result && !actionLayout.batchRun.running
-                                                onClicked: actionLayout.outcome = {status:"COMPLETED", result:modelData.result}
+                                                onClicked: { actionLayout.outcome = {status:"COMPLETED", result:modelData.result}; Qt.callLater(resultStudio.revealResult) }
                                             }
                                         }
                                         PremiumButton {
@@ -1098,6 +1093,13 @@ ApplicationWindow {
                                         ColumnLayout {
                                             id: resultStudio
                                             property int resultTab: 0
+                                            function revealResult() {
+                                                if (window.activeModule !== "Data Analysis" || !visible) return
+                                                resultTab = hasChart ? 0 : 1
+                                                var f = workspaceScroll.contentItem
+                                                var pos = mapToItem(f.contentItem, 0, 0)
+                                                f.contentY = Math.max(0, Math.min(pos.y, f.contentHeight - f.height))
+                                            }
                                             property bool hasChart: (actionLayout.scientificView.points || []).length > 0 || (actionLayout.scientificView.matrix || []).length > 0 || (actionLayout.scientificView.boxplot || {}).q1 !== undefined
                                             onVisibleChanged: if (visible) resultTab = hasChart ? 0 : 1
                                             onHasChartChanged: if (visible) resultTab = hasChart ? 0 : 1
