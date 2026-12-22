@@ -1391,9 +1391,20 @@ ApplicationWindow {
                             property string cvJob:""
                             property var report:({})
                             property var audit:window.activeAudit
+                            property var columnOverrides: ({})
+                            function setColumnOption(name, key, value) {
+                                var next = JSON.parse(JSON.stringify(columnOverrides))
+                                var entry = Object.prototype.hasOwnProperty.call(next, name) ? next[name] : Object.create(null)
+                                if (value === "inherit") delete entry[key]; else entry[key] = value
+                                if (Object.keys(entry).length) Object.defineProperty(next,name,{value:entry,enumerable:true,writable:true,configurable:true}); else delete next[name]
+                                columnOverrides = next; invalidate()
+                            }
+                            function columnOption(name,key) {
+                                return Object.prototype.hasOwnProperty.call(columnOverrides,name) ? (columnOverrides[name][key] || "inherit") : "inherit"
+                            }
                             property var models: problem.currentText==="regression" ? ["dummy","ridge","random_forest"] : ["dummy","logistic","random_forest"]
                             function invalidate() { draft=({}); registration=({}); cvOutcome=({}); cvJob=""; report=({}); preregConfirm.checked=false }
-                            Connections { target:window; function onActiveVaultChanged(){ prep.invalidate() } }
+                            Connections { target:window; function onActiveVaultChanged(){ prep.columnOverrides=({}); prep.invalidate() } }
                             Label { text:"Preprocessing & validation planning"; color:window.accent; font.bold:true; font.pixelSize:18; Layout.fillWidth:true; wrapMode:Text.Wrap }
                             Label { text:"Split and seal first. All transformations are fitted inside the inner training folds, never on validation/test data. The outer holdouts remain locked."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                             PremiumButton { visible:!window.activeVault; text:"Go to Data Hub · protect dataset"; Layout.fillWidth:true; onClicked:appBridge.navigate("Data Hub") }
@@ -1431,6 +1442,32 @@ ApplicationWindow {
                                     Label { text:"Categorical imputation"; color:window.textMuted }
                                     ProjectCombo { id:catImpute; model:["most_frequent","constant"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                 }
+                                CheckBox { id: columnEditor; text:"Customize individual features"; checked:false; enabled:!prep.cvJob }
+                                ColumnLayout {
+                                    visible:columnEditor.checked; enabled:!prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running; Layout.fillWidth:true
+                                    Label { text:"Inherit uses the global strategy. Editing a feature invalidates the CV draft."; color:window.textMuted; wrapMode:Text.Wrap; Layout.fillWidth:true }
+                                    PremiumButton { text:"Reset feature overrides"; onClicked:{prep.columnOverrides=({}); prep.invalidate()} }
+                                    Repeater {
+                                        model:columnEditor.checked ? (prep.audit.features||[]) : []
+                                        delegate:ColumnLayout {
+                                            id:featureEditor
+                                            required property var modelData
+                                            property string featureName:modelData.name
+                                            property bool numeric:modelData.kind==="integer" || modelData.kind==="float"
+                                            Layout.fillWidth:true
+                                            Label { text:featureEditor.featureName; textFormat:Text.PlainText; color:window.textMain; font.bold:true; Layout.fillWidth:true; wrapMode:Text.WrapAnywhere }
+                                            Repeater {
+                                                model:featureEditor.numeric ? [{key:"numeric_imputation",label:"Imputation",choices:["inherit","median","mean","most_frequent"]},{key:"scaling",label:"Scaling",choices:["inherit","standard","robust","minmax","none"]},{key:"outliers",label:"Outliers",choices:["inherit","none","quantile_clip"]},{key:"transformation",label:"Transform",choices:["inherit","none","signed_log1p"]}] : [{key:"categorical_imputation",label:"Imputation",choices:["inherit","most_frequent","constant"]}]
+                                                delegate:RowLayout {
+                                                    required property var modelData
+                                                    Layout.fillWidth:true
+                                                    Label { text:modelData.label; color:window.textMuted; Layout.preferredWidth:110 }
+                                                    ProjectCombo { model:modelData.choices; Layout.fillWidth:true; currentIndex:Math.max(0,model.indexOf(prep.columnOption(featureEditor.featureName,modelData.key))); onActivated:prep.setColumnOption(featureEditor.featureName,modelData.key,currentText) }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 CheckBox { id: showFeatureAudit; text: "Show individual feature audit"; checked: false }
                                 Repeater {
                                     model:showFeatureAudit.checked ? (prep.audit.features||[]) : []
@@ -1466,7 +1503,7 @@ ApplicationWindow {
                                 PremiumButton {
                                     objectName:"preprocessDraft"; text:"Validate and save CV draft"; highlighted:true; Layout.fillWidth:true
                                     enabled:!prep.cvJob && !!window.activeVault && (prep.audit.blockers||[]).length===0 && cvMethod.currentText!=="" && !analysisPoll.running && !actionLayout.batchRun.running
-                                    onClicked: { prep.invalidate(); prep.draft=scientificBridge.preprocessingDraft(window.activeVault,problem.currentText,cvMethod.currentText,cvFolds.value,primaryMetric.model,cvSeed.value,cvMethod.currentText==="walk_forward"?cvGap.value:0,{numeric_imputation:numImpute.currentText,scaling:numScale.currentText,categorical_imputation:catImpute.currentText,outliers:numClip.currentText,transformation:numTransform.currentText}) }
+                                    onClicked: { prep.invalidate(); prep.draft=scientificBridge.preprocessingDraft(window.activeVault,problem.currentText,cvMethod.currentText,cvFolds.value,primaryMetric.model,cvSeed.value,cvMethod.currentText==="walk_forward"?cvGap.value:0,{numeric_imputation:numImpute.currentText,scaling:numScale.currentText,categorical_imputation:catImpute.currentText,outliers:numClip.currentText,transformation:numTransform.currentText,columns:prep.columnOverrides}) }
                                 }
                                 Label { visible:!!prep.draft.status; text:prep.draft.status==="READY"?"Validated fold plan · no fit or approval":(prep.draft.message||prep.draft.status||""); Layout.fillWidth:true; wrapMode:Text.Wrap; color:prep.draft.status==="READY"?window.positive:window.purple }
                                 Repeater {
