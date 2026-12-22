@@ -1,7 +1,7 @@
 """Internal train-capsule CV evaluator. No G03 approval or holdout release.
 
 The draft is reconstructed from the capsule before fit. All preprocessing is
-inside the fold pipeline. Only aggregate scores are returned; no model, labels,
+inside the fold pipeline. Only aggregate scores and optional selection counts are returned; no model, labels,
 predictions, holdout observations or fitted transformers are serialized.
 """
 import math
@@ -83,10 +83,12 @@ def evaluate(raw, sha, options):
     regression = p['problem'] == 'regression'
     y = np.array([float(r[yi]) if regression else canonical_json(r[yi]).decode() for r in data.rows])
     seed = p['seed']
+    selection_enabled = p.get("preprocessing", {}).get("selection", "none") != "none"
     scores = []
     with threadpool_limits(limits=1):
         for model in models:
             fold_scores = []
+            selection_counts = []
             for f in p['folds']:
                 a,b = f['train'],f['validation']
                 if model == 'dummy':
@@ -100,6 +102,10 @@ def evaluate(raw, sha, options):
                     estimator = cls(n_estimators=32,max_depth=8,random_state=seed,n_jobs=1)
                 pipe = Pipeline([('preprocess',build_transformer(numeric, categorical,p.get("preprocessing"),p["features"])), ('model',estimator)])
                 pipe.fit(x[a],y[a])
+                if selection_enabled:
+                    from .feature_selection import fitted_selection_audit
+                    audit = fitted_selection_audit(pipe.named_steps["preprocess"])
+                    selection_counts.append({k: audit[k] for k in ("input_count", "selected_count")})
                 pred = pipe.predict(x[b])
                 metric = {}
                 for m in p['metrics']:
@@ -115,7 +121,9 @@ def evaluate(raw, sha, options):
                     if not math.isfinite(v): raise ValueError('Nonfinite score')
                     metric[m] = float(v)
                 fold_scores.append(metric)
-            scores.append({'model':model,'fold_scores':fold_scores,'summary':summarize(fold_scores,p['metrics'])})
+            entry = {'model':model,'fold_scores':fold_scores,'summary':summarize(fold_scores,p['metrics'])}
+            if selection_enabled: entry['selection_counts'] = selection_counts
+            scores.append(entry)
     payload = {'format':'xtrust.cv.internal.v1','capsule_sha256':sha,'protocol_sha256':options['protocol']['sha256'],
                'scope':'INNER_CV_INTERNAL_ONLY','g03':'DRAFT_NOT_APPROVED','holdout_access':'BLOCKED',
                'champion':None,'pipeline':pipeline_id(p),
@@ -140,9 +148,18 @@ def validate_receipt(result, raw, sha, options):
         raise ValueError('CV receipt binding')
     if type(body['scores']) is not list or len(body['scores'])!=len(models):
         raise ValueError('CV model count')
+    selection_enabled = p.get('preprocessing', {}).get('selection', 'none') != 'none'
+    fields = {'model','fold_scores','summary'} | ({'selection_counts'} if selection_enabled else set())
     for entry,model in zip(body['scores'],models):
-        if type(entry) is not dict or set(entry)!={'model','fold_scores','summary'} or entry['model']!=model or type(entry['fold_scores']) is not list or len(entry['fold_scores'])!=len(p['folds']):
+        if type(entry) is not dict or set(entry)!=fields or entry['model']!=model or type(entry['fold_scores']) is not list or len(entry['fold_scores'])!=len(p['folds']):
             raise ValueError('CV fold shape')
+        if selection_enabled:
+            counts = entry['selection_counts']
+            if type(counts) is not list or len(counts) != len(p['folds']):
+                raise ValueError('Selection audit fold count')
+            for c in counts:
+                if type(c) is not dict or set(c) != {'input_count','selected_count'} or any(type(v) is not int for v in c.values()) or not 1 <= c['selected_count'] <= c['input_count']:
+                    raise ValueError('Selection audit count range')
         for f in entry['fold_scores']:
             if type(f) is not dict or set(f)!=set(p['metrics']): raise ValueError('CV metrics')
             for m,v in f.items():

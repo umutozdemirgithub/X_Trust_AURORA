@@ -58,3 +58,21 @@ class CapsuleCVTests(unittest.TestCase):
         self.assertEqual(result['next_action'],'ADD_DUMMY_BASELINE')
         self.assertEqual(result['comparisons'],[])
         self.assertFalse(result['auto_execute'])
+
+    def test_selection_counts_bound_to_cv_receipt(self):
+        raw,sha,options=self.fixture()
+        p=options['protocol']['payload']
+        options['protocol']=draft_protocol(raw,sha,problem=p['problem'],method=p['method'],folds=4,metrics=p['metrics'],preprocessing={'selection':'f_regression_50'})
+        options['models']=['ridge']
+        r=evaluate(raw,sha,options)
+        validate_receipt(r,raw,sha,options)
+        counts=r['payload']['scores'][0]['selection_counts']
+        self.assertEqual(len(counts),4)
+        self.assertTrue(all(0<c['selected_count']<c['input_count'] for c in counts))
+        for change in ('missing','invalid'):
+            bad=deepcopy(r)
+            entry=bad['payload']['scores'][0]
+            if change=='missing': del entry['selection_counts']
+            else: entry['selection_counts'][0]['selected_count']=999999
+            bad['sha256']=digest(canonical_json(bad['payload']))
+            with self.assertRaises(ValueError): validate_receipt(bad,raw,sha,options)
