@@ -1134,6 +1134,7 @@ ApplicationWindow {
                                                 Layout.fillWidth: true
                                                 Layout.preferredHeight: visible ? 300 : 0
                                                 points: actionLayout.scientificView.points || []
+                                                categoryLabels: actionLayout.scientificView.category_labels || []
                                                 provenance: actionLayout.scientificView.sha256 || ""
                                                 numericX: true
                                                 scatter: actionLayout.scientificView.style === "scatter"

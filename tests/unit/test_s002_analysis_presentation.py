@@ -35,3 +35,17 @@ def test_verified_plot_identity():
     with pytest.raises(ValueError): presentation(r)
     r['sha256']=digest(canonical_json(r['payload']))
     assert presentation(r)['feature_label']=='Training feature value'
+
+@pytest.mark.parametrize('method,result,columns,expected',[
+    ('missingness',{'column_missing_counts':[0,3],'complete_rows':7},['TEMP','HUM'],['TEMP','HUM']),
+    ('vif',[1.2,2.3],['TEMP','HUM'],['TEMP','HUM']),
+    ('feature_target',[.2,-.3],['TEMP','HUM','POWER'],['TEMP','HUM']),
+    ('class_balance',{'counts':{'a':3,'b':5},'ratio':5/3},[],['a','b']),
+])
+def test_categorical_plot_labels(method,result,columns,expected):
+    r=receipt(method,result); r['payload']['columns']=columns
+    r['sha256']=digest(canonical_json(r['payload']))
+    v=presentation(r)
+    assert v['category_labels']==expected and len(v['points'])==len(expected)
+    from xtrust.application.verified_exports import _plot
+    assert [t.get_text() for t in _plot(v).axes[0].get_xticklabels()]==expected

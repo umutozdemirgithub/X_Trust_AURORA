@@ -6,6 +6,7 @@ import QtQuick.Dialogs
 Rectangle {
     id: plot
     property var points: []
+    property var categoryLabels: []
     property bool numericX: false
     property bool scatter: false
     property bool bars: false
@@ -124,7 +125,7 @@ Rectangle {
                         var yy=top+ph*t/4, xx=left+pw*t/4
                         ctx.globalAlpha=.35; ctx.beginPath(); ctx.moveTo(left,yy); ctx.lineTo(left+pw,yy); ctx.moveTo(xx,top); ctx.lineTo(xx,top+ph); ctx.stroke(); ctx.globalAlpha=1
                         ctx.textAlign="right"; ctx.fillText(fmt(max-(max-min)*t/4),left-6,yy+4)
-                        ctx.textAlign="center"; ctx.fillText(fmt(xmin+(xmax-xmin)*t/4),xx,top+ph+17)
+                        if (!plot.categoryLabels.length) { ctx.textAlign="center"; ctx.fillText(fmt(xmin+(xmax-xmin)*t/4),xx,top+ph+17) }
                     }
                     ctx.beginPath(); ctx.moveTo(left,top); ctx.lineTo(left,top+ph); ctx.lineTo(left+pw,top+ph); ctx.stroke()
                     ctx.save(); ctx.beginPath(); ctx.rect(left,top,pw,ph); ctx.clip()
@@ -148,12 +149,21 @@ Rectangle {
                         ctx.beginPath(); ctx.arc(hpX, hpY, 5, 0, 2*Math.PI); ctx.stroke()
                     }
                     ctx.restore()
+                    if (plot.categoryLabels.length === plot.points.length) {
+                        ctx.fillStyle=plot.ink; ctx.textAlign="center"
+                        var stride=Math.max(1,Math.ceil(plot.points.length*65/pw))
+                        for (var k=0;k<plot.points.length;k+=stride) {
+                            var cx=left+(Number(plot.points[k].x)-xmin)/(xmax-xmin)*pw+plot.panX
+                            if (cx>=left && cx<=left+pw) ctx.fillText(String(plot.categoryLabels[k]).slice(0,12),cx,top+ph+17)
+                        }
+                    }
                 }
                 Connections {
                     target: plot
                     function onInkChanged() { canvas.requestPaint() }
                     function onBorderInkChanged() { canvas.requestPaint() }
                     function onAccentChanged() { canvas.requestPaint() }
+                    function onCategoryLabelsChanged() { canvas.requestPaint() }
                     function onPointsChanged() { canvas.requestPaint() }
                     function onProvenanceChanged() { canvas.requestPaint() }
                     function onZoomChanged() { canvas.requestPaint() }
@@ -201,7 +211,7 @@ Rectangle {
         }
         Label {
             visible: plot.verified && plot.hoverIndex >= 0
-            text: plot.hoverIndex >= 0 && plot.hoverIndex < plot.points.length ? "Point " + (plot.hoverIndex+1) + " · x=" + Number(plot.points[plot.hoverIndex].x).toPrecision(5)
+            text: plot.hoverIndex >= 0 && plot.hoverIndex < plot.points.length ? (plot.categoryLabels[plot.hoverIndex] || ("Point " + (plot.hoverIndex+1))) + " · x=" + Number(plot.points[plot.hoverIndex].x).toPrecision(5)
                   + " · y=" + Number(plot.points[plot.hoverIndex].y).toPrecision(5) : ""
             color: plot.ink
             font.pixelSize: 11
@@ -237,6 +247,7 @@ Rectangle {
                 Layout.fillHeight: true
                 onLoaded: {
                     item.points = plot.points
+                    item.categoryLabels = plot.categoryLabels
                     item.numericX = plot.numericX
                     item.scatter = plot.scatter
                     item.bars = plot.bars

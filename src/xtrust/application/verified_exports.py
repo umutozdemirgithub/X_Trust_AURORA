@@ -60,6 +60,8 @@ def _plot(view):
             ax.bar(x, y, width=[b-a for a,b in zip(view['histogram_edges'],view['histogram_edges'][1:])] if view.get('histogram_edges') else .7)
         else:
             ax.plot(x, y, linewidth=1.6)
+        if view.get('category_labels'):
+            ax.set_xticks(x, labels=view['category_labels'], rotation=45, ha='right', fontsize=8)
         ax.set_xlabel(view['xlabel'])
         ax.set_ylabel(view['ylabel'])
         ax.grid(alpha=.18)

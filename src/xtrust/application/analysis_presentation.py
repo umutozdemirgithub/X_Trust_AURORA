@@ -42,7 +42,8 @@ def presentation(receipt):
         labels=list(result['counts']); pairs=list(enumerate(result['counts'].values(),1)); xlabel='Class index'; ylabel='Count'; style='bar'
     elif method=='tsne' and isinstance(result,dict): pairs=result.get('embedding',[]); xlabel='Embedding dimension 1'; ylabel='Embedding dimension 2'; style='scatter'
     elif method=='missingness' and isinstance(result,dict):
-        counts=result.get('missing_counts',{});
+        counts=result.get('column_missing_counts',result.get('missing_counts',{}));
+        if isinstance(counts,list): pairs=list(enumerate(counts,1)); xlabel='Column index'; ylabel='Missing observations'; style='bar'
         if isinstance(counts,dict): pairs=list(enumerate(counts.values(),1)); xlabel='Column index'; ylabel='Missing observations'; style='bar'
     elif method=='vif' and isinstance(result,list): pairs=list(enumerate(result,1)); xlabel='Feature index'; ylabel='Variance inflation factor'; style='bar'
     elif method=='feature_target' and isinstance(result,list): pairs=list(enumerate(result,1)); xlabel='Feature index'; ylabel='Pearson association with target'; style='bar'
@@ -113,6 +114,14 @@ def presentation(receipt):
     if feature:
         view['plot_title'] += ' — ' + feature
     view['feature_label'] = feature or 'Training feature value'
+    category_labels = []
+    if method == 'class_balance': category_labels = list(result['counts'])
+    elif method == 'missingness':
+        counts = result.get('column_missing_counts', result.get('missing_counts', {}))
+        category_labels = list(counts) if isinstance(counts, dict) else list(columns)
+    elif method == 'vif': category_labels = list(columns)
+    elif method == 'feature_target': category_labels = list(columns[:-1])
+    view['category_labels'] = [str(v) for v in category_labels] if len(category_labels) == len(points) else []
     if feature and method in ('summary', 'kde'):
         view['xlabel'] = feature
     from xtrust.application.scientific_advisor import details
