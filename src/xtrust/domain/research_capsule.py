@@ -63,11 +63,20 @@ def run_training_analysis(raw, expected, plan_record, bindings):
         if len(time_indices)!=1:
             raise ValueError('Exactly one timestamp column required for uniform sampling')
         i=time_indices[0]
-        if kinds[i] is not Kind.DATETIME:
-            raise ValueError('ISO datetime sampling axis required')
-        times=[datetime.fromisoformat(row[i]) for row in data.rows]
-        steps=[(b-a).total_seconds() for a,b in zip(times,times[1:])]
-        if not steps or steps[0]<=0 or any(not math.isclose(v,steps[0],rel_tol=1e-8,abs_tol=1e-9) for v in steps):
+        if kinds[i] is Kind.DATETIME:
+            # Datetimes are accepted for already authorized capsule plans.
+            times=[datetime.fromisoformat(row[i].replace('Z', '+00:00')) for row in data.rows]
+            if any((t.tzinfo is None) != (times[0].tzinfo is None) for t in times):
+                raise ValueError('Mixed timezone-aware and naive timestamps')
+            steps=[(b-a).total_seconds() for a,b in zip(times,times[1:])]
+        elif kinds[i] in (Kind.INTEGER, Kind.FLOAT):
+            # Temporal and rolling split generation use numeric UTC timestamps.
+            times=[float(row[i]) for row in data.rows]
+            steps=[b-a for a,b in zip(times,times[1:])]
+        else:
+            raise ValueError('ISO datetime or numeric UTC sampling axis required')
+        if (not steps or not math.isfinite(steps[0]) or steps[0]<=0 or
+                any(not math.isfinite(v) or not math.isclose(v,steps[0],rel_tol=1e-8,abs_tol=1e-9) for v in steps)):
             raise ValueError('Nonuniform or nonmonotonic sampling axis')
         if method!='haar_decomposition' and not math.isclose(float(params.get('sampling_hz',0)),1/steps[0],rel_tol=1e-8):
             raise ValueError('Sampling frequency inconsistent with timestamps')
@@ -98,8 +107,14 @@ def run_training_analysis(raw, expected, plan_record, bindings):
     if method == 'cohen_kappa':
         # Numeric category codes are preserved as labels, not interpreted as distances.
         args = {k: [str(v) for v in values] for k, values in args.items()}
-    if method == 'logrank_two_sample' and len(set(bindings.values())) != 3:
-        raise ValueError('Distinct duration, event and group columns required')
+    if method == 'logrank_two_sample':
+        if len(set(bindings.values())) != 3:
+            raise ValueError('Distinct duration, event and group columns required')
+        labels = sorted(set(args['groups']))
+        if len(labels) != 2:
+            raise ValueError('Exactly two log-rank groups required')
+        mapping = {label: code for code, label in enumerate(labels)}
+        args['groups'] = [mapping[label] for label in args['groups']]
     if method in GROUPED:
         if bindings['outcome'] == bindings['group']:
             raise ValueError('Distinct outcome and group required')
