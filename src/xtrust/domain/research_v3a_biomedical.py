@@ -42,3 +42,20 @@ def exponential_failure_rate(durations,events,confidence_level=.95):
     k=int(e.sum()); exposure=float(x.sum()); alpha=1-c
     return dict(events=k,exposure=exposure,rate=k/exposure,confidence_interval=[float(chi2.ppf(alpha/2,2*k)/(2*exposure)) if k else 0.,float(chi2.ppf(1-alpha/2,2*(k+1))/(2*exposure))],assumption='constant hazard; independent noninformative censoring',confidence_level=c)
 CONTRACTS['exponential_failure_rate']=('durations','events')
+
+
+def fixed_effect_meta_analysis(estimates,standard_errors,confidence_level=.95):
+    import numpy as np
+    from scipy.stats import norm,chi2
+    y,s=vector(estimates),vector(standard_errors)
+    same_length(y,s)
+    c=confidence(confidence_level)
+    if np.any(s<=0): raise ValueError('Positive standard errors required')
+    w=(s.min()/s)**2
+    m=float(np.average(y,weights=w))
+    se=float(s.min()/np.sqrt(w.sum()))
+    q=float(np.sum(((y-m)/s)**2))
+    df=len(y)-1
+    z=float(norm.ppf((1+c)/2))
+    return dict(estimate=m,standard_error=se,confidence_interval=[m-z*se,m+z*se],q=q,heterogeneity_p=float(chi2.sf(q,df)),i_squared=max(0.,1-df/q) if q>0 else 0.,studies=len(y),assumption='independent estimates of a common effect')
+CONTRACTS['fixed_effect_meta_analysis']=('estimates','standard_errors')
