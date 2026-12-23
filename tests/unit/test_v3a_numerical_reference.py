@@ -46,3 +46,34 @@ def test_registry():
         for name in module.CONTRACTS:
             assert name in METHODS and name in CONTRACTS
     assert 'proportion_precision_sample_size' in METHODS
+
+def test_moderation():
+    x=np.tile([-1.,1.],6); z=np.repeat([-1.,1.],6)
+    noise=np.tile([.1,-.1,0.,.1,-.1,0.],2)
+    noise=noise-np.column_stack([np.ones(12),x,z,x*z])@np.linalg.lstsq(np.column_stack([np.ones(12),x,z,x*z]),noise,rcond=None)[0]
+    q=g.moderation_ols(x,z,2+x+z+3*x*z+noise)
+    assert q['interaction']==pytest.approx(3)
+def test_iptw():
+    q=c.iptw_hajek_estimate([.5]*4,[0,1,0,1],[1,4,3,6])
+    assert q['estimate']==pytest.approx(3)
+def test_capability():
+    assert e.process_capability_normal([1,2,3],-1,5)['cp']==pytest.approx(1)
+def test_egger():
+    s=np.linspace(.1,.5,12); estimates=.4+2*s+np.sin(np.arange(12))*.01
+    assert h.egger_small_study_test(estimates,s)['intercept']==pytest.approx(2,abs=.1)
+def test_wilcoxon():
+    x=[1,2,3,4]; z=[2,4,6,8]
+    assert i.paired_wilcoxon_inference(x,z)['p_value']==pytest.approx(stats.wilcoxon(x,z).pvalue)
+def test_permutation():
+    x=[1,2,3]; z=[2,3,4]
+    q=a.paired_permutation_mean(x,z,99,42)
+    assert q==a.paired_permutation_mean(x,z,99,42)
+    assert 0<q['p_value']<=1
+def test_silhouette():
+    assert m.cluster_silhouette_diagnostic([[0,0],[0,1],[10,10],[10,11]],['a','a','b','b'])['silhouette']>.9
+def test_failure():
+    assert h.exponential_failure_rate([1,2,3],[1,0,1])['rate']==pytest.approx(1/3)
+def test_survey():
+    assert c.weighted_survey_mean([1,3],[1,3])['estimate']==pytest.approx(2.5)
+def test_brier():
+    assert b.binary_brier_score([.2,.8],[0,1])['brier_score']==pytest.approx(.04)
