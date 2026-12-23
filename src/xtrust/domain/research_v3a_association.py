@@ -13,3 +13,17 @@ def kendall_tau_b(first, second):
 
 CONTRACTS={'kendall_tau_b':('first','second')}
 SPECS={}
+
+
+def paired_permutation_mean(first,second,resamples=9999,random_seed=0):
+    import numpy as np
+    from .research_common import integer,seed
+    a,b=vector(first),vector(second)
+    same_length(a,b)
+    k=integer(resamples,minimum=99,maximum=100000)
+    if len(a)*k>10000000: raise ValueError('Permutation resource limit')
+    rng=np.random.default_rng(seed(random_seed))
+    d=a-b; observed=float(d.mean())
+    hits=sum(abs(float(np.mean(d*rng.choice([-1,1],size=len(d)))))>=abs(observed) for _ in range(k))
+    return dict(estimate=observed,p_value=(hits+1)/(k+1),resamples=k,seed=random_seed,assumption='within-pair exchangeability under null')
+CONTRACTS['paired_permutation_mean']=('first','second')
