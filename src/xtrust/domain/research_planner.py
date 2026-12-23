@@ -3,10 +3,10 @@ import hashlib
 import json
 from dataclasses import dataclass
 from types import MappingProxyType
-from . import (research_diagnostics, research_additional, research_agreement, research_design, research_extended, research_inference,
+from . import (research_models, research_diagnostics, research_additional, research_agreement, research_design, research_extended, research_inference,
                research_multiplicity, research_quality, research_reliability, research_signal, research_survival)
 
-_MODULES = (research_diagnostics, research_additional, research_agreement, research_design, research_extended, research_inference,
+_MODULES = (research_models, research_diagnostics, research_additional, research_agreement, research_design, research_extended, research_inference,
             research_multiplicity, research_quality, research_reliability, research_signal, research_survival)
 METHODS = MappingProxyType({f.__name__: f for m in _MODULES for n,f in vars(m).items()
                             if not n.startswith('_') and callable(f) and getattr(f,'__module__',None)==m.__name__})
