@@ -20,3 +20,13 @@ def welch_mean_difference(first, second, confidence_level=.95):
 
 CONTRACTS={'welch_mean_difference':('first','second')}
 SPECS={}
+
+
+def paired_wilcoxon_inference(first,second):
+    from .research_common import same_length
+    a,b=vector(first),vector(second)
+    same_length(a,b)
+    if not any(a-b): raise ValueError('All paired differences zero')
+    r=stats.wilcoxon(a,b,alternative='two-sided',zero_method='wilcox')
+    return dict(n=len(a),statistic=float(r.statistic),p_value=float(r.pvalue),assumption='independent pairs; symmetric difference distribution')
+CONTRACTS['paired_wilcoxon_inference']=('first','second')
