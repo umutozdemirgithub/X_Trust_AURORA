@@ -23,3 +23,17 @@ def process_capability_normal(values,lower_spec,upper_spec):
     s=float(x.std(ddof=1)); m=float(x.mean())
     return dict(n=len(x),cp=(hi-lo)/(6*s),cpk=min(hi-m,m-lo)/(3*s),mean=m,sample_sd=s,assumptions=['stable process','approximately normal independent measurements'],qualification='descriptive estimate only')
 CONTRACTS['process_capability_normal']=('values',)
+
+
+def weibull_complete_lifetimes(values,mission_time):
+    import numpy as np
+    from scipy.stats import weibull_min
+    from .research_common import real,positive_spread
+    x=vector(values,minimum=3)
+    t0=real(mission_time,minimum=0)
+    if np.any(x<=0): raise ValueError('Positive lifetimes required')
+    positive_spread(x)
+    shape,_,scale=weibull_min.fit(x,floc=0)
+    if not np.isfinite([shape,scale]).all() or min(shape,scale)<=0: raise ValueError('Invalid fit')
+    return dict(shape=float(shape),scale=float(scale),reliability=float(weibull_min.sf(t0,shape,scale=scale)),n=len(x),assumption='independent complete uncensored lifetimes')
+CONTRACTS['weibull_complete_lifetimes']=('values',)
