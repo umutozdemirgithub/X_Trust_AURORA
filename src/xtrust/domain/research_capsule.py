@@ -9,7 +9,7 @@ from .schema import Kind
 
 # Explicit input contracts: parameters cannot replace projected observations.
 CONTRACTS = {
-    'association': ('x','y'), 'normality_screen': ('values',),
+    'principal_components': ('rows',), 'factorability': ('rows',), 'association': ('x','y'), 'normality_screen': ('values',),
     'linear_regression': ('rows','target'), 'generalized_linear_model': ('rows','target'),
     'quantile_regression': ('rows','target'), 'variance_inflation': ('rows',),
     'paired_inference': ('first','second'), 'paired_snr': ('reference','observed'),
@@ -19,7 +19,7 @@ CONTRACTS = {
     'cronbach_alpha': ('values',), 'binary_item_analysis': ('values',),
     'bland_altman': ('values',), 'kaplan_meier': ('durations','events'),
 }
-MATRIX = {('linear_regression','rows'), ('generalized_linear_model','rows'),
+MATRIX = {('principal_components','rows'), ('factorability','rows'),('linear_regression','rows'), ('generalized_linear_model','rows'),
           ('quantile_regression','rows'), ('variance_inflation','rows'),
           ('cronbach_alpha','values'), ('binary_item_analysis','values'), ('bland_altman','values')}
 ORDERED = {'spectral_profile','coherence_profile','time_frequency_profile','haar_decomposition','individuals_moving_range'}
