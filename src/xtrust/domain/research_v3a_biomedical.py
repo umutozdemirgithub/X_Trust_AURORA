@@ -16,3 +16,17 @@ def diagnostic_accuracy_binary(reference,predicted,confidence_level=.95):
 CONTRACTS={'diagnostic_accuracy_binary':('reference','predicted')}
 TARGET_BINDINGS={('diagnostic_accuracy_binary','reference')}
 SPECS={}
+
+
+def egger_small_study_test(estimates,standard_errors):
+    import numpy as np
+    from scipy.stats import linregress,t
+    from .research_common import positive_spread
+    y,s=vector(estimates,minimum=10),vector(standard_errors,minimum=10)
+    same_length(y,s)
+    if np.any(s<=0): raise ValueError('Positive standard errors required')
+    positive_spread(1/s)
+    r=linregress(1/s,y/s)
+    if r.intercept_stderr<=0: raise ValueError('Intercept uncertainty undefined')
+    return dict(n=len(y),intercept=float(r.intercept),standard_error=float(r.intercept_stderr),p_value=float(2*t.sf(abs(r.intercept/r.intercept_stderr),len(y)-2)),interpretation='small-study effects; not proof of publication bias')
+CONTRACTS['egger_small_study_test']=('estimates','standard_errors')
