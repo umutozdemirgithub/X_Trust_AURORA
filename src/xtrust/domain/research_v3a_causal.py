@@ -20,3 +20,12 @@ def iptw_hajek_estimate(propensity,treatment,target):
     m1=float(np.average(y[a==1],weights=w1)); m0=float(np.average(y[a==0],weights=w0))
     return dict(estimate=m1-m0,treated_mean=m1,control_mean=m0,n=len(y),estimand='ATE under identification assumptions',causal_identification=False,assumptions=['exchangeability','positivity','consistency','valid propensity model'],uncertainty='not estimated')
 CONTRACTS['iptw_hajek_estimate']=('propensity','treatment','target')
+
+
+def weighted_survey_mean(values,weights):
+    x,w=vector(values),vector(weights)
+    same_length(x,w)
+    if np.any(w<=0): raise ValueError('Positive survey weights required')
+    w=w/w.sum()
+    return dict(estimate=float(np.dot(x,w)),kish_effective_n=float(1/np.dot(w,w)),n=len(x),uncertainty='requires sampling design; not estimated')
+CONTRACTS['weighted_survey_mean']=('values','weights')
