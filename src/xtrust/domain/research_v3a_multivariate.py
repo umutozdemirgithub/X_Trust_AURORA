@@ -12,3 +12,16 @@ def standardized_pca(rows):
 CONTRACTS={'standardized_pca':('rows',)}
 MATRIX={('standardized_pca','rows')}
 SPECS={}
+
+
+def cluster_silhouette_diagnostic(rows,groups):
+    from sklearn.metrics import silhouette_score
+    from .research_common import labels,same_length
+    x=matrix(rows,min_rows=3,min_cols=2,max_rows=5000)
+    g,names=labels(groups)
+    same_length(x,g)
+    if len(names)>=len(x): raise ValueError('Fewer clusters than observations required')
+    return dict(n=len(x),clusters=len(names),silhouette=float(silhouette_score(x,g)),metric='euclidean',assumption='features on comparable scales')
+CONTRACTS['cluster_silhouette_diagnostic']=('rows','groups')
+MATRIX.add(('cluster_silhouette_diagnostic','rows'))
+CATEGORICAL={('cluster_silhouette_diagnostic','groups')}
