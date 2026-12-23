@@ -31,6 +31,20 @@ class ResearchJournal:
     def verify(self):
         with sqlite3.connect(self.path) as db:
             return self._verify(db)
+    def verify_record(self, anchor, record):
+        with sqlite3.connect(self.path) as db:
+            db.execute('BEGIN')
+            self._verify(db)
+            row = db.execute('SELECT payload FROM receipts WHERE digest=?', (anchor,)).fetchone()
+            if row is None or row[0] != _canonical(record):
+                raise ValueError('Receipt not found in verified journal')
+
+    def verify_anchor(self, expected):
+        """Compare against an independently retained journal head."""
+        if self.verify() != expected:
+            raise ValueError('External journal head mismatch')
+        return expected
+
     def run_synthetic(self, plan, inputs):
         base = dict(plan_digest=plan.digest, scope='SYNTHETIC_FIXTURE_ONLY', timestamp=datetime.now(timezone.utc).isoformat())
         self.append(dict(base,status='started'))
