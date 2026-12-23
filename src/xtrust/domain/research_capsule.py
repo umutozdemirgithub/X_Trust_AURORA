@@ -116,7 +116,7 @@ def verify_time_axis(data, kinds, params, need_rate):
         seconds = [(p if p.tzinfo else p.replace(tzinfo=timezone.utc)).timestamp() for p in parsed]
     elif kinds[i] in (Kind.INTEGER, Kind.FLOAT):
         unit = params.get('time_axis_unit')
-        if need_rate and unit not in _UNITS:
+        if (need_rate or unit is not None) and (not isinstance(unit, str) or unit not in _UNITS):
             raise InputContractError('Numeric time axis requires time_axis_unit in ' + ','.join(sorted(_UNITS)))
         scale = _UNITS.get(unit, 1.0)
         if any(isinstance(v, bool) or not math.isfinite(v) for v in column):
@@ -125,7 +125,7 @@ def verify_time_axis(data, kinds, params, need_rate):
     else:
         raise InputContractError('Datetime or numeric sampling axis required')
     steps = [b - a for a, b in zip(seconds, seconds[1:])]
-    if not steps or steps[0] <= 0:
+    if not steps or any(not math.isfinite(v) or v <= 0 for v in steps):
         raise InputContractError('Nonuniform or nonmonotonic sampling axis')
     tolerance = max(1e-8 * steps[0], 8 * 2.220446049250313e-16 * max(abs(v) for v in seconds))
     if any(abs(v - steps[0]) > tolerance for v in steps):
@@ -179,7 +179,7 @@ def run_training_analysis(raw, expected, plan_record, bindings):
                 raise AuthorizationError('Scientific column required')
             if kinds[idx] not in (Kind.INTEGER,Kind.FLOAT,Kind.BOOLEAN) and not (categorical and kinds[idx] in (Kind.TEXT,Kind.CATEGORY)):
                 raise InputContractError('Numeric schema required')
-            if name in ('rows','instruments') and data.roles[idx] is not Role.FEATURE:
+            if name in ('rows','instruments','predictor','moderator','propensity','probabilities') and data.roles[idx] is not Role.FEATURE:
                 raise AuthorizationError('Predictor must be a feature')
             if (name=='target' or (method,name) in TARGET_BINDINGS) and data.roles[idx] is not Role.TARGET:
                 raise AuthorizationError('Target role required')
