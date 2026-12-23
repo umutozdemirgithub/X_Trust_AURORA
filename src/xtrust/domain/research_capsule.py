@@ -9,6 +9,11 @@ from .schema import Kind
 
 # Explicit input contracts: parameters cannot replace projected observations.
 CONTRACTS = {
+    'descriptive_profile': ('values',), 'bootstrap_mean': ('values',),
+    'regression_influence': ('rows','target'),
+    'ridge_regression': ('rows','target'), 'weibull_lifetime': ('values',),
+    'exploratory_factor_analysis': ('rows',), 'cluster_profile': ('rows',),
+    'instrumental_variables': ('rows','target','instruments'),
     'principal_components': ('rows',), 'factorability': ('rows',), 'association': ('x','y'), 'normality_screen': ('values',),
     'linear_regression': ('rows','target'), 'generalized_linear_model': ('rows','target'),
     'quantile_regression': ('rows','target'), 'variance_inflation': ('rows',),
@@ -19,7 +24,7 @@ CONTRACTS = {
     'cronbach_alpha': ('values',), 'binary_item_analysis': ('values',),
     'bland_altman': ('values',), 'kaplan_meier': ('durations','events'),
 }
-MATRIX = {('principal_components','rows'), ('factorability','rows'),('linear_regression','rows'), ('generalized_linear_model','rows'),
+MATRIX = {('regression_influence','rows'), ('ridge_regression','rows'), ('exploratory_factor_analysis','rows'), ('cluster_profile','rows'), ('instrumental_variables','rows'), ('instrumental_variables','instruments'), ('principal_components','rows'), ('factorability','rows'),('linear_regression','rows'), ('generalized_linear_model','rows'),
           ('quantile_regression','rows'), ('variance_inflation','rows'),
           ('cronbach_alpha','values'), ('binary_item_analysis','values'), ('bland_altman','values')}
 ORDERED = {'spectral_profile','coherence_profile','time_frequency_profile','haar_decomposition','individuals_moving_range'}
@@ -35,6 +40,8 @@ def run_training_analysis(raw, expected, plan_record, bindings):
     if method not in CONTRACTS or set(bindings) != set(CONTRACTS[method]):
         raise ValueError('Unsupported training input contract')
     params = payload['parameters']
+    if method in {'two_sample_inference','rank_comparison','permutation_mean','fixed_effect_meta','random_effects_meta'}:
+        raise PermissionError('Independent sample/study design contract not implemented')
     if set(params) & set(bindings):
         raise ValueError('Observation override prohibited')
     if method in ORDERED and (meta.get('split_method') not in ('temporal','rolling') or not meta.get('ordered_train')):
@@ -51,7 +58,7 @@ def run_training_analysis(raw, expected, plan_record, bindings):
                 raise PermissionError('Scientific column required')
             if kinds[idx] not in (Kind.INTEGER,Kind.FLOAT,Kind.BOOLEAN):
                 raise ValueError('Numeric schema required')
-            if name=='rows' and data.roles[idx] is not Role.FEATURE:
+            if name in ('rows','instruments') and data.roles[idx] is not Role.FEATURE:
                 raise PermissionError('Predictor must be a feature')
             if name=='target' and data.roles[idx] is not Role.TARGET:
                 raise PermissionError('Target role required')
