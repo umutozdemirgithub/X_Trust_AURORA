@@ -1,0 +1,45 @@
+"""Local append-only research receipt journal; integrity checks, not OS isolation."""
+import sqlite3
+import json
+import hashlib
+from datetime import datetime, timezone
+from .research_planner import run_fixture, _canonical
+
+class ResearchJournal:
+    def __init__(self, path):
+        self.path = path
+        with sqlite3.connect(path) as db:
+            db.execute('CREATE TABLE IF NOT EXISTS receipts (seq INTEGER PRIMARY KEY, payload TEXT NOT NULL, previous TEXT NOT NULL, digest TEXT NOT NULL)')
+    @staticmethod
+    def _digest(previous, payload):
+        return hashlib.sha256((previous + payload).encode()).hexdigest()
+    def append(self, record):
+        payload = _canonical(record)
+        with sqlite3.connect(self.path) as db:
+            db.execute('BEGIN IMMEDIATE')
+            previous = self._verify(db)
+            digest = self._digest(previous, payload)
+            db.execute('INSERT INTO receipts(payload,previous,digest) VALUES (?,?,?)', (payload,previous,digest))
+        return digest
+    def _verify(self, db):
+        previous = '0'*64
+        for seq,payload,link,digest in db.execute('SELECT seq,payload,previous,digest FROM receipts ORDER BY seq'):
+            if link != previous or digest != self._digest(previous,payload):
+                raise ValueError(f'Journal integrity failure at {seq}')
+            previous = digest
+        return previous
+    def verify(self):
+        with sqlite3.connect(self.path) as db:
+            return self._verify(db)
+    def run_synthetic(self, plan, inputs):
+        base = dict(plan_digest=plan.digest, scope='SYNTHETIC_FIXTURE_ONLY', timestamp=datetime.now(timezone.utc).isoformat())
+        self.append(dict(base,status='started'))
+        try:
+            result = run_fixture(plan, inputs)
+            # Do not persist raw data or result values.
+            result_hash = hashlib.sha256(_canonical(result).encode()).hexdigest()
+        except Exception as exc:
+            self.append(dict(base,status='failed',error_type=type(exc).__name__))
+            raise
+        self.append(dict(base,status='completed',result_digest=result_hash))
+        return result
