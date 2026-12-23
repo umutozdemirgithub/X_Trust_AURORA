@@ -49,3 +49,26 @@ def test_categorical_plot_labels(method,result,columns,expected):
     assert v['category_labels']==expected and len(v['points'])==len(expected)
     from xtrust.application.verified_exports import _plot
     assert [t.get_text() for t in _plot(v).axes[0].get_xticklabels()]==expected
+
+
+def test_iqr_verified_train_only_graph_and_statistics():
+    from xtrust.domain.dataset import Dataset, Role
+    from xtrust.domain.schema import Kind
+    from xtrust.domain.split_generation import generate_split
+    from xtrust.domain.train_engine import analyze
+    from xtrust.application.verified_exports import _plot
+    values = [1., 1., 1., 1., 1., 100., 900., 901., 902., 903.]
+    d = Dataset(('x','t'), tuple((v,i) for i,v in enumerate(values)), (Role.FEATURE,Role.TIME))
+    kinds = (Kind.FLOAT,Kind.INTEGER)
+    plan = generate_split(d,kinds,method='temporal')
+    r = analyze(d,kinds,plan,method='iqr_outliers',columns=['x'])
+    result = r['payload']['result']
+    assert result['count'] == 1 and result['maximum'] == 100
+    assert result['observations'] == 6 and result['iqr'] == 0
+    r["payload"]["scope"] = "TRAIN_CAPSULE_INTERNAL"
+    r["sha256"] = digest(canonical_json(r["payload"]))
+    v = presentation(r)
+    assert v['plot_status'] == 'AVAILABLE' and v['boxplot']['outlier_count'] == 1
+    assert sum(p['y'] for p in v['points']) == 6
+    assert v['xlabel'] == 'x' and len(_plot(v).axes) == 2
+    assert any('flags, not errors' in a for a in v['advisor_details'])

@@ -94,6 +94,26 @@ def _analyze_rows(data,kinds,rows,*,method,columns,options,dataset_hash,contract
             except ValueError:
                 pass
         return result
+    def iqr_summary():
+        import numpy as np
+        x = series()
+        result = describe(x)
+        result['count'] = result.pop('iqr_outliers')
+        result['observations'] = len(x)
+        result['missing'] = len(selected)-len(x)
+        if not x:
+            return result
+        q1, q3 = result['q1'], result['q3']
+        spread = q3-q1
+        lo, hi = q1-1.5*spread, q3+1.5*spread
+        inside = [v for v in x if lo <= v <= hi]
+        result.update(iqr=spread, lower_fence=lo, upper_fence=hi,
+                      outlier_fraction=result['count']/len(x))
+        counts, edges = np.histogram(x, bins=min(32,max(5,int(len(x)**.5))))
+        result['histogram'] = dict(edges=edges.tolist(), counts=counts.tolist())
+        result['boxplot'] = dict(q1=q1, median=result['median'], q3=q3,
+                                 low=min(inside), high=max(inside), outlier_count=result['count'])
+        return result
     def q():
         return Dataset(tuple(columns),tuple(selected),tuple(data.roles[i] for i in indices)).quality()
     def profile():
@@ -144,7 +164,7 @@ def _analyze_rows(data,kinds,rows,*,method,columns,options,dataset_hash,contract
         'summary':summary,'mean_interval':lambda:mean_interval(series(),**options),'kde':lambda:gaussian_kde(series(),**options),'normal_qq':lambda:qq_normal(series()),'anderson_normal':anderson_normal,'bootstrap_mean':lambda:bootstrap_mean(series(),**options),
         'format_audit':format_check,'range_audit':lambda:range_audit(series(),**options),'separability':separation,'train_window_drift':drift,
         'shape':lambda:expanded.shape(series()),'shapiro':lambda:quality.normality(series()),
-        'zero_mass':lambda:zero_mass(series()),'iqr_outliers':lambda:{'count':describe(series())['iqr_outliers']},
+        'zero_mass':lambda:zero_mass(series()),'iqr_outliers':iqr_summary,
         'isolation_forest':lambda:science.anomaly_detection(numeric()),'lof':lambda:science.anomaly_detection(numeric(),'lof',**options),
         'pearson':lambda:advanced.correlation(numeric(),'pearson'),'spearman':lambda:advanced.correlation(numeric(),'spearman'),
         'kendall':lambda:advanced.correlation(numeric(),'kendall'),'histogram_mi':lambda:histogram_mi(numeric(),**options),

@@ -24,9 +24,9 @@ def presentation(receipt):
                 if len(rows)>=200: break
                 flatten(v, f'{path}[{i}]')
         else: rows.append({'label':path or 'Result','value':str(value) if value is not None else 'Unavailable'})
-    flatten({k:v for k,v in result.items() if k not in ('histogram','boxplot','density')} if method=='summary' and isinstance(result,dict) else result)
+    flatten({k:v for k,v in result.items() if k not in ('histogram','boxplot','density')} if method in ('summary','iqr_outliers') and isinstance(result,dict) else result)
     pairs=[]; xlabel=''; ylabel=''; style='line'
-    if method=='summary' and 'histogram' in result:
+    if method in ('summary','iqr_outliers') and 'histogram' in result:
         h=result['histogram']; edges=h['edges']; counts=h['counts']
         if len(edges)!=len(counts)+1 or any(b<=a for a,b in zip(edges,edges[1:])) or any(type(c) is not int or c<0 for c in counts) or sum(counts)!=p['complete_cases']:
             raise ValueError('Invalid histogram')
@@ -77,8 +77,8 @@ def presentation(receipt):
     if method=='class_balance' and result['ratio']>2:
         advice.append('Class imbalance detected; consider stratified validation and balanced metrics.')
     if p['complete_cases']<p['train_rows']: advice.append('Incomplete observations excluded from complete-case calculations; review missingness.')
-    view=dict(original_plot_points=original_points,plot_downsampled=original_points>len(points),histogram_edges=result['histogram']['edges'] if method=='summary' and 'histogram' in result else [],rows=rows,points=points,matrix=matrix,labels=labels,xlabel=xlabel,ylabel=ylabel,style=style,advice=advice,method=method,sha256=receipt['sha256'],train_rows=p['train_rows'],complete_cases=p['complete_cases'])
-    box = result.get('boxplot', {}) if method == 'summary' else {}
+    view=dict(original_plot_points=original_points,plot_downsampled=original_points>len(points),histogram_edges=result['histogram']['edges'] if method in ('summary','iqr_outliers') and 'histogram' in result else [],rows=rows,points=points,matrix=matrix,labels=labels,xlabel=xlabel,ylabel=ylabel,style=style,advice=advice,method=method,sha256=receipt['sha256'],train_rows=p['train_rows'],complete_cases=p['complete_cases'])
+    box = result.get('boxplot', {}) if method in ('summary','iqr_outliers') else {}
     if box:
         keys = ('low','q1','median','q3','high')
         vals = [box[k] for k in keys]
@@ -88,7 +88,7 @@ def presentation(receipt):
     view['boxplot'] = box
     view['plot_status'] = 'AVAILABLE' if points or matrix or box else 'TABLE_ONLY'
     view['plot_note'] = '' if view['plot_status']=='AVAILABLE' else 'No verified graphical series in this receipt; use the statistical results.'
-    density = result.get('density', {}).get('points', []) if method == 'summary' else []
+    density = result.get('density', {}).get('points', []) if method in ('summary','iqr_outliers') else []
     if len(density)>256 or any(len(pair)!=2 or any(type(v) not in (int,float) or not math.isfinite(v) for v in pair) or pair[1]<0 for pair in density) or any(b[0]<=a[0] for a,b in zip(density,density[1:])):
         raise ValueError('Invalid density grid')
     view['density'] = [{'x':float(x),'y':float(y)} for x,y in density]
@@ -104,7 +104,7 @@ def presentation(receipt):
             pp=[{'x':normal.cdf(y),'y':(i+.5)/len(observed)} for i,y in enumerate(observed)]
             view['pp']=pp if len(pp)<=512 else [pp[round(i*(len(pp)-1)/511)] for i in range(512)]
     # Titles are derived exclusively from the verified receipt, not UI selection.
-    titles = {'summary': 'Training distribution', 'kde': 'Kernel density estimate',
+    titles = {'summary': 'Training distribution', 'iqr_outliers': 'IQR outlier screening', 'kde': 'Kernel density estimate',
               'normal_qq': 'Normal Q-Q plot', 'acf': 'Autocorrelation function',
               'welch': 'Welch power spectral density', 'pca': 'PCA explained variance',
               'pearson': 'Pearson correlation', 'spearman': 'Spearman rank correlation',
@@ -123,7 +123,7 @@ def presentation(receipt):
     elif method == 'vif': category_labels = list(columns)
     elif method == 'feature_target': category_labels = list(columns[:-1])
     view['category_labels'] = [str(v) for v in category_labels] if len(category_labels) == len(points) else []
-    if feature and method in ('summary', 'kde'):
+    if feature and method in ('summary', 'iqr_outliers', 'kde'):
         view['xlabel'] = feature
     if view['plot_downsampled']:
         view['advice'].append(f'Preview shows {len(points)} of {original_points} verified points (deterministic sampling); exported plot is also sampled.')

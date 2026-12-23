@@ -1449,7 +1449,9 @@ ApplicationWindow {
                                 }
                                 Label { text:"1 · Train-only pipeline audit"; color:window.accent; font.bold:true; font.pixelSize:16 }
                                 Label { text:"Target: "+(prep.audit.target?prep.audit.target.name+" ("+prep.audit.target.kind+")":"—")+"   ·   Outer split: "+(prep.audit.split_method||"—"); color:window.textMain; Layout.fillWidth:true; wrapMode:Text.Wrap; textFormat:Text.PlainText }
-                                Label { text:"Choose fold-local imputation, clipping, transformation and scaling. Categorical encoding remains one-hot (unknown categories ignored). Changes require a new CV draft."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
+                                Label { text:"Choose fold-local imputation, clipping, transformation and scaling. Categorical encoding remains one-hot (unknown categories ignored). "; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
+                                Label { text:"Pipeline changes invalidate the current CV draft. Register a new plan before execution."; color:window.purple; Layout.fillWidth:true; wrapMode:Text.Wrap; font.bold:true }
+                                Label { text:"Numeric pipeline"; color:window.accent; font.bold:true }
                                 GridLayout {
                                     columns: width<600?2:4; Layout.fillWidth:true; enabled:!prep.cvJob
                                     Label { text:"Numeric imputation"; color:window.textMuted }
@@ -1462,6 +1464,10 @@ ApplicationWindow {
                                     ProjectCombo { id:numTransform; model:["none","signed_log1p"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Numeric operation order"; color:window.textMuted }
                                     ProjectCombo { id:numOrder; model:["clip_transform_scale","transform_clip_scale"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
+                                }
+                                Label { text:"Feature engineering, selection & categorical pipeline"; color:window.accent; font.bold:true }
+                                GridLayout {
+                                    columns: width<600?2:4; Layout.fillWidth:true; enabled:!prep.cvJob
                                     Label { text:"Feature engineering"; color:window.textMuted }
                                     ProjectCombo { id:featureEngineering; model:["none","quadratic","interaction"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"Feature selection (fold-local)"; color:window.textMuted }
@@ -1529,6 +1535,7 @@ ApplicationWindow {
                                     }
                                 }
                                 Label { text:"Before / after · training-only descriptive preview"; color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
+                                Label { text:"Select numeric feature for Before / After comparison"; color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 ProjectCombo { id:previewFeature; Layout.fillWidth:true; model:(prep.audit.features||[]).filter(function(f){return f.kind==="integer" || f.kind==="float"}).map(function(f){return f.name}); onActivated:prep.transformPreview=({}) }
                                 PremiumButton { text:"Preview selected feature (before engineering / selection)"; Layout.fillWidth:true; enabled:previewFeature.count>0 && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running; onClicked:prep.transformPreview=scientificBridge.preprocessingPreview(window.activeVault,previewFeature.currentText,prep.policy()) }
                                 Label { text:"Descriptive fit on outer training only; CV refits independently in each fold."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
@@ -1566,6 +1573,7 @@ ApplicationWindow {
                                     }
                                 }
                                 CheckBox { id: showFeatureAudit; text: "Show individual feature audit"; checked: false }
+                                Label { text:"Inspect per-feature eligibility and audit findings; this does not modify the pipeline."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 Repeater {
                                     model:showFeatureAudit.checked ? (prep.audit.features||[]) : []
                                     delegate:Rectangle {
@@ -1621,7 +1629,7 @@ ApplicationWindow {
                                 CheckBox { id:preregConfirm; objectName:"preregConfirm"; visible:prep.draft.status==="READY"; enabled:!prep.cvJob && prep.registration.status!=="COMPLETED"; text:"Confirm candidate set and primary metric (not gate approval)." }
                                 PremiumButton {
                                     objectName:"preprocessRegister"; visible:prep.draft.status==="READY"; Layout.fillWidth:true
-                                    text:"Preregister inner CV candidates"; enabled:preregConfirm.checked && prep.registration.status!=="COMPLETED" && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running
+                                    text:"Register & lock CV plan"; highlighted:true; enabled:preregConfirm.checked && prep.registration.status!=="COMPLETED" && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running
                                     onClicked:prep.registration=scientificBridge.workbenchExecute("Artifact & Run Binding","sealed_cv_register",JSON.stringify({protocol:prep.draft.protocol,models:prep.models,primary_metric:primaryMetric.currentText}))
                                 }
                                 Label { visible:!!prep.registration.status; color:prep.registration.status==="COMPLETED"?window.positive:window.purple; text:prep.registration.status==="COMPLETED"?"Registration saved · G03 not approved · test remains blocked":(prep.registration.message||prep.registration.status||""); Layout.fillWidth:true; wrapMode:Text.Wrap }
