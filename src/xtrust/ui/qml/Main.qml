@@ -829,6 +829,23 @@ ApplicationWindow {
                                             })
                                             return rows
                                         }
+                                        property bool guidedAnalysisMode: window.activeModule !== "Data Hub" && window.activeVault !== "" && actionPicker.currentText.indexOf("sealed_") === 0 && (actionLayout.selected.required || []).indexOf("columns") >= 0
+                                        property string analysisJob: ""
+                                        onAnalysisJobChanged: if (analysisJob === "") analysisPoll.stop()
+                                        property var batchRun: ({running:false, rows:[]})
+                                        property string batchTab: ""
+                                        property var batchRows: []
+                                        property bool batchChecked: false
+                                        property var scientificView: guidedAnalysisMode && outcome.status === "COMPLETED" && outcome.result ? scientificBridge.analysisPresentation(outcome.result) : ({})
+                                        function runGuided() {
+                                                    var cols = [], opts = {}
+                                                    for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) cols.push(c.modelData) }
+                                                    for (var j=0; j<analysisOptions.count; j++) { var o=analysisOptions.itemAt(j); if (!o || (!(actionLayout.automaticMode && o.modelData.default !== "") && !o.validInput)) { actionLayout.outcome = {status: "REJECTED", message: "Enter valid numeric values in the analysis settings."}; return }; opts[o.modelData.name]=actionLayout.automaticMode && o.modelData.default !== "" ? o.modelData.default : o.entered }
+                                                    if (!cols.length) { actionLayout.outcome = {status: "REJECTED", message: "Select at least one column."}; return }
+                                                    actionLayout.outcome = scientificBridge.guidedAnalysis(closureTab.currentText, actionPicker.currentText, window.activeVault, cols, opts)
+                                                    if (actionLayout.outcome.status === "COMPLETED" && actionLayout.outcome.result.job) { actionLayout.analysisJob=actionLayout.outcome.result.job; analysisPoll.start() }
+                                                
+                                        }
                                         GridLayout {
                                             id: analysisWorkspace
                                             Layout.fillWidth: true
@@ -858,19 +875,7 @@ ApplicationWindow {
                                             visible: mode.currentText === "Expert" && window.activeVault !== "" && (actionLayout.selected.required || []).indexOf("vault") >= 0
                                             onClicked: { var args = {vault: window.activeVault}; if ((actionLayout.selected.required || []).indexOf("columns") >= 0) args.columns = window.activeColumns; actionParameters.text = JSON.stringify(args) }
                                         }
-                                        property bool guidedAnalysisMode: window.activeModule !== "Data Hub" && window.activeVault !== "" && actionPicker.currentText.indexOf("sealed_") === 0 && (actionLayout.selected.required || []).indexOf("columns") >= 0
                                         Label { visible: !actionLayout.guidedAnalysisMode && mode.currentText !== "Expert" && window.activeModule === "Data Analysis"; text: window.activeVault === "" ? "First import and seal a dataset in Data Hub." : "This method is not available in the current research access profile. Choose another analysis."; color: window.textMuted; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                                        function runGuided() {
-                                                    var cols = [], opts = {}
-                                                    for (var i=0; i<analysisColumns.count; i++) { var c=analysisColumns.itemAt(i); if(c && c.checked) cols.push(c.modelData) }
-                                                    for (var j=0; j<analysisOptions.count; j++) { var o=analysisOptions.itemAt(j); if (!o || (!(actionLayout.automaticMode && o.modelData.default !== "") && !o.validInput)) { actionLayout.outcome = {status: "REJECTED", message: "Enter valid numeric values in the analysis settings."}; return }; opts[o.modelData.name]=actionLayout.automaticMode && o.modelData.default !== "" ? o.modelData.default : o.entered }
-                                                    if (!cols.length) { actionLayout.outcome = {status: "REJECTED", message: "Select at least one column."}; return }
-                                                    actionLayout.outcome = scientificBridge.guidedAnalysis(closureTab.currentText, actionPicker.currentText, window.activeVault, cols, opts)
-                                                    if (actionLayout.outcome.status === "COMPLETED" && actionLayout.outcome.result.job) { actionLayout.analysisJob=actionLayout.outcome.result.job; analysisPoll.start() }
-                                                
-                                        }
-                                        property string analysisJob: ""
-                                        onAnalysisJobChanged: if (analysisJob === "") analysisPoll.stop()
                                         Timer {
                                             id: analysisPoll; interval: 600; repeat: true
                                             onTriggered: {
@@ -883,8 +888,6 @@ ApplicationWindow {
                                                 }
                                             }
                                         }
-                                        property var batchRun: ({running:false, rows:[]})
-                                        property string batchTab: ""
                                         Timer {
                                             interval: 600; repeat: true; running: actionLayout.batchRun.running === true
                                             onTriggered: actionLayout.batchRun = scientificBridge.pollBatch()
@@ -916,8 +919,6 @@ ApplicationWindow {
                                             text:"Stop remaining methods (finish current)"
                                             onClicked:actionLayout.batchRun=scientificBridge.stopBatch()
                                         }
-                                        property var batchRows: []
-                                        property bool batchChecked: false
                                         Label {
                                             visible: actionLayout.batchChecked && actionLayout.guidedAnalysisMode
                                             text: actionLayout.batchRows.length ? "Methods on this page — settings and role/type check only, not scientific compatibility" : "Select columns to check available methods."
@@ -1061,7 +1062,6 @@ ApplicationWindow {
                                                 Label { text: Number(modelData.mean).toPrecision(5) + " ± " + Number(modelData.sd).toPrecision(4); textFormat: Text.PlainText; color: window.accent }
                                             }
                                         }
-                                        property var scientificView: guidedAnalysisMode && outcome.status === "COMPLETED" && outcome.result ? scientificBridge.analysisPresentation(outcome.result) : ({})
                                         FileDialog { id: analysisExport; fileMode: FileDialog.SaveFile; nameFilters: ["Scientific receipt (*.json)"]; onAccepted: exportNotice.text = scientificBridge.exportAnalysis(selectedFile, actionLayout.outcome.result) ? "Export saved" : "Export rejected (choose a new file)" }
                                         FileDialog {
                                             id: exportPNGDialog
@@ -1226,7 +1226,7 @@ ApplicationWindow {
                                                 Layout.preferredHeight: visible ? 125 : 0
                                                 color: window.surface; border.color: window.panelBorder; radius: 8
                                                 property var b: actionLayout.scientificView.boxplot || ({})
-                                                function pos(v) { return 24 + (width-48) * (b.high === b.low ? 0.5 : (v-b.low)/(b.high-b.low)) }
+                                                function pos(v) { var lo=Number(b.low), hi=Number(b.high); return 24 + Math.max(0,width-48) * (!isFinite(lo) || !isFinite(hi) || hi===lo ? 0.5 : (v-lo)/(hi-lo)) }
                                                 Label { anchors.top: parent.top; anchors.left: parent.left; anchors.margins: 8; color: window.textMain; text: "Tukey box plot · " + (verifiedBoxPlot.b.outlier_count || 0) + " outliers (count only)" }
                                                 Rectangle { x: verifiedBoxPlot.pos(verifiedBoxPlot.b.low || 0); y: 62; width: Math.max(1,verifiedBoxPlot.pos(verifiedBoxPlot.b.high || 0)-x); height: 2; color: window.textMain }
                                                 Rectangle { x: verifiedBoxPlot.pos(verifiedBoxPlot.b.q1 || 0); y: 43; width: Math.max(1,verifiedBoxPlot.pos(verifiedBoxPlot.b.q3 || 0)-x); height: 40; color: window.accent; opacity: 0.65 }
@@ -1659,7 +1659,7 @@ ApplicationWindow {
                                 CheckBox { id:preregConfirm; objectName:"preregConfirm"; visible:prep.draft.status==="READY"; enabled:!prep.cvJob && prep.registration.status!=="COMPLETED"; text:"Confirm candidate set and primary metric (not gate approval)." }
                                 PremiumButton {
                                     objectName:"preprocessRegister"; visible:prep.draft.status==="READY"; Layout.fillWidth:true
-                                    text:"Register & lock CV plan"; highlighted:true; enabled:preregConfirm.checked && prep.registration.status!=="COMPLETED" && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running
+                                    text:"Preregister inner CV candidates"; highlighted:true; enabled:preregConfirm.checked && prep.registration.status!=="COMPLETED" && !prep.cvJob && !analysisPoll.running && !actionLayout.batchRun.running
                                     onClicked:prep.registration=scientificBridge.workbenchExecute("Artifact & Run Binding","sealed_cv_register",JSON.stringify({protocol:prep.draft.protocol,models:prep.models,primary_metric:primaryMetric.currentText}))
                                 }
                                 Label { visible:!!prep.registration.status; color:prep.registration.status==="COMPLETED"?window.positive:window.purple; text:prep.registration.status==="COMPLETED"?"Registration saved · G03 not approved · test remains blocked":(prep.registration.message||prep.registration.status||""); Layout.fillWidth:true; wrapMode:Text.Wrap }
