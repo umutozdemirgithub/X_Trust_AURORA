@@ -776,8 +776,9 @@ ApplicationWindow {
                                             for (var i=0;i<routes.length;i++) if (routes[i].action.indexOf("sealed_") === 0 && routes[i].execution_status === "TRUSTED_LOCAL_AVAILABLE") { actionPicker.currentIndex=i; return }
                                         }
                                         Component.onCompleted: Qt.callLater(chooseSafeRoute)
-                                        onInfoChanged: { outcome = ({}); batchRows = []; batchChecked = false; Qt.callLater(chooseSafeRoute) }
-                                        onSelectedChanged: { outcome = ({}); analysisJob = ""; analysisPoll.stop(); Qt.callLater(applySuggestion) }
+                                        onInfoChanged: { batchRows = []; batchChecked = false; Qt.callLater(chooseSafeRoute) }
+                                        property string routeIdentity: closureTab.currentText + "|" + actionPicker.currentText
+                                        onRouteIdentityChanged: { outcome = ({}); analysisJob = ""; analysisPoll.stop(); Qt.callLater(applySuggestion) }
                                         Connections {
                                             target: projectBridge
                                             function onChanged() {
@@ -849,12 +850,13 @@ ApplicationWindow {
                                         GridLayout {
                                             id: analysisWorkspace
                                             Layout.fillWidth: true
-                                            columns: width >= 850 ? 2 : 1
+                                            columns: workspaceScroll.width >= 940 ? 2 : 1
                                             columnSpacing: 14
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 Layout.alignment: Qt.AlignTop
-                                                Layout.preferredWidth: analysisWorkspace.columns === 2 ? analysisWorkspace.width * 0.32 : analysisWorkspace.width
+                                                Layout.minimumWidth: 0
+                                                Layout.preferredWidth: 320
                                         Label { text: mode.currentText === "Expert" ? "PROJECT WORKBENCH · " + (actionLayout.info.status || "NOT_ROUTED") : "Configure and run analysis"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                         ProjectCombo {
                                             id: actionPicker
@@ -1121,7 +1123,8 @@ ApplicationWindow {
                                             visible: window.activeModule === "Data Analysis" || !!actionLayout.scientificView.method
                                             Layout.fillWidth: true
                                             Layout.alignment: Qt.AlignTop
-                                            Layout.preferredWidth: analysisWorkspace.columns === 2 ? analysisWorkspace.width * 0.68 : analysisWorkspace.width
+                                            Layout.minimumWidth: 0
+                                                Layout.preferredWidth: 680
                                             Label { visible: !actionLayout.scientificView.method; text: "Select an analysis and features, then run the analysis to view verified results."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                             Label { text: "SCIENTIFIC RESULTS STUDIO"; font.pixelSize: 20; font.bold: true; color: window.accent }
                                             Label { text: "TRAIN ONLY · " + (actionLayout.scientificView.method || ""); color: window.accent; font.bold: true }
@@ -1464,12 +1467,13 @@ ApplicationWindow {
                                 GridLayout {
                                     id: pipelineWorkspace
                                     Layout.fillWidth: true
-                                    columns: width >= 850 ? 2 : 1
+                                    columns: workspaceScroll.width >= 940 ? 2 : 1
                                     columnSpacing: 14
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Layout.alignment: Qt.AlignTop
-                                        Layout.preferredWidth: pipelineWorkspace.columns === 2 ? pipelineWorkspace.width * 0.42 : pipelineWorkspace.width
+                                        Layout.minimumWidth: 0
+                                                Layout.preferredWidth: 420
                                 Label { text:"1 · Train-only pipeline audit"; color:window.accent; font.bold:true; font.pixelSize:16 }
                                 Label { text:"Target: "+(prep.audit.target?prep.audit.target.name+" ("+prep.audit.target.kind+")":"—")+"   ·   Outer split: "+(prep.audit.split_method||"—"); color:window.textMain; Layout.fillWidth:true; wrapMode:Text.Wrap; textFormat:Text.PlainText }
                                 Label { text:"Choose fold-local imputation, clipping, transformation and scaling. Categorical encoding remains one-hot (unknown categories ignored). "; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
@@ -1509,7 +1513,7 @@ ApplicationWindow {
                                     }
                                     Label { visible:temporalEnabled.checked; text:"Temporal history comes only from earlier training observations. Validation and test rows cannot contribute to feature history."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                     GridLayout {
-                                        visible:temporalEnabled.checked; columns:width<600?2:4; Layout.fillWidth:true; enabled:!prep.cvJob
+                                        visible:temporalEnabled.checked; columns:workspaceScroll.width<1500?2:4; Layout.fillWidth:true; enabled:!prep.cvJob
                                         Label { text:"Numeric source"; color:window.textMuted }
                                         ProjectCombo { id:temporalFeature; model:(prep.audit.features||[]).filter(function(f){return f.kind==="integer" || f.kind==="float"}).map(function(f){return f.name}); Layout.fillWidth:true; onActivated:prep.invalidate() }
                                         Label { text:"Forecast horizon"; color:window.textMuted }
@@ -1561,7 +1565,8 @@ ApplicationWindow {
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Layout.alignment: Qt.AlignTop
-                                        Layout.preferredWidth: pipelineWorkspace.columns === 2 ? pipelineWorkspace.width * 0.58 : pipelineWorkspace.width
+                                        Layout.minimumWidth: 0
+                                                Layout.preferredWidth: 580
                                 Label { text:"Before / after · training-only descriptive preview"; color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 Label { text:"Select numeric feature for Before / After comparison"; color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 ProjectCombo { id:previewFeature; Layout.fillWidth:true; model:(prep.audit.features||[]).filter(function(f){return f.kind==="integer" || f.kind==="float"}).map(function(f){return f.name}); onActivated:prep.transformPreview=({}) }
@@ -1581,7 +1586,7 @@ ApplicationWindow {
                                 GridLayout {
                                     visible: prep.transformPreview.status === "READY"
                                     Layout.fillWidth: true
-                                    columns: width >= 720 ? 2 : 1
+                                    columns: workspaceScroll.width >= 1500 ? 2 : 1
                                     Repeater {
                                         model: ["before", "after"]
                                         delegate: ScientificPlot {
@@ -1621,7 +1626,7 @@ ApplicationWindow {
                                 Label { text:"2 · Inner validation protocol"; color:window.accent; font.bold:true; font.pixelSize:16 }
                                 Label { text:"Choose a protocol, validate its folds, then explicitly register candidates. No outer holdout is unlocked by these steps."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 GridLayout {
-                                    columns:width<600?2:4; Layout.fillWidth:true; enabled:!prep.cvJob
+                                    columns:workspaceScroll.width<1500?2:4; Layout.fillWidth:true; enabled:!prep.cvJob
                                     Label { text:"Problem"; color:window.textMuted }
                                     ProjectCombo { id:problem; objectName:"preprocessProblem"; model:["regression","classification"]; Layout.fillWidth:true; onActivated:prep.invalidate() }
                                     Label { text:"CV method"; color:window.textMuted }

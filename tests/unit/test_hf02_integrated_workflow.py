@@ -283,8 +283,14 @@ def qml_probe(routes_only=False):
             # Actual user action signal starts the registered scientific worker.
             click('guidedRunAnalysis')
             panel=get('analysisPanel')
-            wait_for(lambda:variant(panel.property('outcome')).get('status')=='COMPLETED' and
-                     (variant(panel.property('outcome')).get('result') or {}).get('payload') is not None)
+            def guided_done():
+                outcome = variant(panel.property('outcome'))
+                assert outcome.get('status') not in ('FAILED','REJECTED','CANCELLED','BLOCKED'), outcome
+                return outcome.get('status') == 'COMPLETED' and (outcome.get('result') or {}).get('payload') is not None
+            try:
+                wait_for(guided_done)
+            except AssertionError as exc:
+                raise AssertionError(('Guided analysis did not complete', variant(panel.property('outcome')), panel.property('analysisJob'))) from exc
             get('workbenchModulePicker').setProperty('currentIndex',2)
             QTest.qWait(100)
             get('workbenchTabPicker').setProperty('currentIndex',0)
