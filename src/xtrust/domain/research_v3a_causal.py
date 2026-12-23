@@ -1,3 +1,12 @@
-"""V3-A A15/A23: causal inference, econometrics, survey and decision analytics."""
-CONTRACTS = {}
-SPECS = {}
+"""Overlap diagnostics; no causal identification is asserted."""
+import numpy as np
+from .research_common import vector,same_length,real
+def propensity_overlap_diagnostic(propensity,treatment,threshold=.05):
+    p=vector(propensity); a=vector(treatment)
+    same_length(p,a)
+    e=real(threshold,'threshold',minimum=0,maximum=.5,open_interval=True)
+    if np.any((p<=0)|(p>=1)) or set(a)!={0.,1.}: raise ValueError('Interior probabilities and both treatment groups required')
+    w=np.where(a==1,1/p,1/(1-p))
+    return dict(n=len(p),outside_overlap_count=int(((p<e)|(p>1-e)).sum()),threshold=e,treated_ess=float(w[a==1].sum()**2/np.dot(w[a==1],w[a==1])),control_ess=float(w[a==0].sum()**2/np.dot(w[a==0],w[a==0])),causal_identification=False)
+CONTRACTS={'propensity_overlap_diagnostic':('propensity','treatment')}
+SPECS={}
