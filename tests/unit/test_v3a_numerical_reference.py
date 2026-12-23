@@ -77,3 +77,26 @@ def test_survey():
     assert c.weighted_survey_mean([1,3],[1,3])['estimate']==pytest.approx(2.5)
 def test_brier():
     assert b.binary_brier_score([.2,.8],[0,1])['brier_score']==pytest.approx(.04)
+
+def test_fixed_effect_meta_reference():
+    q=h.fixed_effect_meta_analysis([1,3],[1,1])
+    assert q['estimate']==pytest.approx(2)
+    assert q['standard_error']==pytest.approx(1/np.sqrt(2))
+    assert q['q']==pytest.approx(2)
+
+def test_weibull_reference():
+    x=[1,2,3,4,5,6]
+    q=e.weibull_complete_lifetimes(x,3)
+    shape,_,scale=stats.weibull_min.fit(x,floc=0)
+    assert q['reliability']==pytest.approx(stats.weibull_min.sf(3,shape,scale=scale))
+
+def test_cramers_v_reference():
+    q=a.categorical_cramers_v(['a']*10+['b']*10,['x']*10+['y']*10)
+    assert q['cramers_v']==pytest.approx(1)
+
+def test_sampling_duplicate_large_epoch_rejected():
+    from types import SimpleNamespace
+    from xtrust.domain.research_capsule import verify_time_axis,Role,Kind,InputContractError
+    data=SimpleNamespace(roles=[Role.TIME],rows=[[1e12],[1e12+.0001220703125],[1e12+.0001220703125]])
+    with pytest.raises(InputContractError):
+        verify_time_axis(data,[Kind.FLOAT],{'time_axis_unit':'s'},True)
