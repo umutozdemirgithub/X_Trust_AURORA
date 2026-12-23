@@ -10,3 +10,13 @@ def propensity_overlap_diagnostic(propensity,treatment,threshold=.05):
     return dict(n=len(p),outside_overlap_count=int(((p<e)|(p>1-e)).sum()),threshold=e,treated_ess=float(w[a==1].sum()**2/np.dot(w[a==1],w[a==1])),control_ess=float(w[a==0].sum()**2/np.dot(w[a==0],w[a==0])),causal_identification=False)
 CONTRACTS={'propensity_overlap_diagnostic':('propensity','treatment')}
 SPECS={}
+
+
+def iptw_hajek_estimate(propensity,treatment,target):
+    p,a,y=vector(propensity),vector(treatment),vector(target)
+    same_length(p,a,y)
+    if np.any((p<=0)|(p>=1)) or set(a)!={0.,1.}: raise ValueError('Interior probabilities and both treatment groups required')
+    w1=1/p[a==1]; w0=1/(1-p[a==0])
+    m1=float(np.average(y[a==1],weights=w1)); m0=float(np.average(y[a==0],weights=w0))
+    return dict(estimate=m1-m0,treated_mean=m1,control_mean=m0,n=len(y),estimand='ATE under identification assumptions',causal_identification=False,assumptions=['exchangeability','positivity','consistency','valid propensity model'],uncertainty='not estimated')
+CONTRACTS['iptw_hajek_estimate']=('propensity','treatment','target')
