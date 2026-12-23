@@ -13,6 +13,8 @@ TABLES = {'categorical_association','paired_binary_test'}
 CONTRACTS = {
     **{m: ('outcome','group') for m in GROUPED},
     **{m: ('first','second') for m in TABLES},
+    'beta_binomial_posterior': ('binary',),
+    'fixed_effects_panel': ('rows','target','groups'),
     'nominal_krippendorff': ('ratings',),
     'fixed_effect_meta': ('effects','standard_errors'),
     'random_effects_meta': ('effects','standard_errors'),
@@ -35,7 +37,7 @@ CONTRACTS = {
     'cronbach_alpha': ('values',), 'binary_item_analysis': ('values',),
     'bland_altman': ('values',), 'kaplan_meier': ('durations','events'),
 }
-MATRIX = {('nominal_krippendorff','ratings'), ('regression_influence','rows'), ('ridge_regression','rows'), ('exploratory_factor_analysis','rows'), ('cluster_profile','rows'), ('instrumental_variables','rows'), ('instrumental_variables','instruments'), ('principal_components','rows'), ('factorability','rows'),('linear_regression','rows'), ('generalized_linear_model','rows'),
+MATRIX = {('fixed_effects_panel','rows'), ('nominal_krippendorff','ratings'), ('regression_influence','rows'), ('ridge_regression','rows'), ('exploratory_factor_analysis','rows'), ('cluster_profile','rows'), ('instrumental_variables','rows'), ('instrumental_variables','instruments'), ('principal_components','rows'), ('factorability','rows'),('linear_regression','rows'), ('generalized_linear_model','rows'),
           ('quantile_regression','rows'), ('variance_inflation','rows'),
           ('cronbach_alpha','values'), ('binary_item_analysis','values'), ('bland_altman','values')}
 ORDERED = {'spectral_profile','coherence_profile','time_frequency_profile','haar_decomposition','individuals_moving_range'}
@@ -112,6 +114,11 @@ def run_training_analysis(raw, expected, plan_record, bindings):
         args['ratings']=[[str(v) for v in row] for row in args['ratings']]
     if method in {'fixed_effect_meta','random_effects_meta','combined_sum_uncertainty'}:
         if len(set(bindings.values()))!=2: raise ValueError('Distinct estimate and uncertainty columns required')
+    if method == 'beta_binomial_posterior':
+        if set(params) & {'successes','trials'}: raise ValueError('Observation override prohibited')
+        binary = args['binary']
+        if not set(binary) <= {0.,1.}: raise ValueError('Binary observations required')
+        args = dict(successes=int(sum(binary)), trials=len(binary))
     fn = METHODS[method]
     inspect.signature(fn).bind(**args, **params)
     result = fn(**args, **params)

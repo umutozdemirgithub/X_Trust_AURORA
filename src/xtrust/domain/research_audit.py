@@ -39,6 +39,17 @@ class ResearchJournal:
             if row is None or row[0] != _canonical(record):
                 raise ValueError('Receipt not found in verified journal')
 
+    def verify_completion(self, anchor, run_id, result_digest):
+        with sqlite3.connect(self.path) as db:
+            db.execute('BEGIN')
+            self._verify(db)
+            row = db.execute('SELECT payload FROM receipts WHERE digest=?', (anchor,)).fetchone()
+            if row is None:
+                raise ValueError('Unknown completion anchor')
+            record = json.loads(row[0])
+            if (record.get('status'), record.get('run_id'), record.get('result_digest')) != ('completed', run_id, result_digest):
+                raise ValueError('Completion mismatch')
+
     def verify_anchor(self, expected):
         """Compare against an independently retained journal head."""
         if self.verify() != expected:
