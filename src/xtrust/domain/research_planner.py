@@ -1,15 +1,36 @@
 """Pure research planning contract. Not a vault authorization or isolation boundary."""
 import hashlib
+import importlib
 import json
 from dataclasses import dataclass
 from types import MappingProxyType
 from . import (research_advanced, research_multivariate, research_models, research_diagnostics, research_additional, research_agreement, research_design, research_extended, research_inference,
                research_multiplicity, research_quality, research_reliability, research_signal, research_survival)
 
-_MODULES = (research_advanced, research_multivariate, research_models, research_diagnostics, research_additional, research_agreement, research_design, research_extended, research_inference,
-            research_multiplicity, research_quality, research_reliability, research_signal, research_survival)
-METHODS = MappingProxyType({f.__name__: f for m in _MODULES for n,f in vars(m).items()
-                            if not n.startswith('_') and callable(f) and getattr(f,'__module__',None)==m.__name__})
+V3A_MODULE_NAMES = ('research_v3a_profiling', 'research_v3a_inference', 'research_v3a_association',
+                    'research_v3a_design', 'research_v3a_regression', 'research_v3a_mixed',
+                    'research_v3a_multivariate', 'research_v3a_timeseries', 'research_v3a_causal',
+                    'research_v3a_psychometrics', 'research_v3a_biomedical', 'research_v3a_engineering',
+                    'research_v3a_bayes')
+_LEGACY_MODULES = (research_advanced, research_multivariate, research_models, research_diagnostics, research_additional, research_agreement, research_design, research_extended, research_inference,
+                   research_multiplicity, research_quality, research_reliability, research_signal, research_survival)
+V3A_MODULES = tuple(importlib.import_module(f'{__package__}.{n}') for n in V3A_MODULE_NAMES)
+_MODULES = _LEGACY_MODULES + V3A_MODULES
+
+
+def _collect():
+    methods = {}
+    for m in _MODULES:
+        for n, f in vars(m).items():
+            if n.startswith('_') or not callable(f) or getattr(f, '__module__', None) != m.__name__:
+                continue
+            if n in methods:
+                raise RuntimeError(f'Duplicate scientific method name: {n}')
+            methods[n] = f
+    return methods
+
+
+METHODS = MappingProxyType(_collect())
 
 def _canonical(value):
     return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False)

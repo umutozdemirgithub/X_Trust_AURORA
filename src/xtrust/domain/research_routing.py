@@ -1,10 +1,12 @@
 """Explicit source routing; no protected-data or confirmatory authorization."""
 import inspect
 from .research_capsule import CONTRACTS
-from .research_planner import METHODS, _hash
+from .research_planner import METHODS, V3A_MODULES, _hash
 
-DESIGN = frozenset({'independent_t_power','independent_t_sample_size'})
-DERIVED = frozenset({'adjust_pvalues','residual_autocorrelation'})
+DESIGN = frozenset({'independent_t_power','independent_t_sample_size'}).union(
+    *(getattr(m, 'DESIGN_METHODS', ()) for m in V3A_MODULES))
+DERIVED = frozenset({'adjust_pvalues','residual_autocorrelation'}).union(
+    *(getattr(m, 'DERIVED_METHODS', ()) for m in V3A_MODULES))
 DESIGN_REQUIRED = frozenset({'difference_in_differences'})
 
 def inventory():
