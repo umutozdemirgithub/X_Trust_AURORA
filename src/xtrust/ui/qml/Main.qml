@@ -502,7 +502,7 @@ ApplicationWindow {
                                     modal: true; anchors.centerIn: Overlay.overlay
                                     width: Math.min(window.width - 32, 520)
                                     standardButtons: Dialog.Cancel
-                                    onOpened: { passValidation.clear(); passTest.clear(); confirmValidation.clear(); confirmTest.clear() }
+                                    onOpened: { revealCustody.checked=false; passValidation.clear(); passTest.clear(); confirmValidation.clear(); confirmTest.clear() }
                                     onClosed: { passValidation.clear(); passTest.clear(); confirmValidation.clear(); confirmTest.clear(); keyConsent.checked=false }
                                     function generateKeys() {
                                         var result = scientificBridge.createProtectedKeys(guided.custodyFolder,passValidation.text,passTest.text,keyConsent.checked)
@@ -512,10 +512,15 @@ ApplicationWindow {
                                     contentItem: ColumnLayout {
                                         spacing: 8
                                         Label { text: "Use two different passphrases (12–128 characters). Keep them and the encrypted private keys separately. Lost keys/passphrases cannot be recovered."; color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                        TextField { id: passValidation; Layout.fillWidth: true; placeholderText: "Validation passphrase"; echoMode: TextInput.Password; maximumLength: 128 }
-                                        TextField { id: confirmValidation; Layout.fillWidth: true; placeholderText: "Repeat validation passphrase"; echoMode: TextInput.Password; maximumLength: 128 }
-                                        TextField { id: passTest; Layout.fillWidth: true; placeholderText: "Test passphrase"; echoMode: TextInput.Password; maximumLength: 128 }
-                                        TextField { id: confirmTest; Layout.fillWidth: true; placeholderText: "Repeat test passphrase"; echoMode: TextInput.Password; maximumLength: 128 }
+                                        Label { text: "Validation passphrase"; color: window.textMain }
+                                        TextField { id: passValidation; Layout.fillWidth: true; placeholderText: "Validation passphrase"; echoMode: revealCustody.checked ? TextInput.Normal : TextInput.Password; maximumLength: 128 }
+                                        Label { text: "Confirm validation passphrase"; color: window.textMain }
+                                        TextField { id: confirmValidation; Layout.fillWidth: true; placeholderText: "Repeat validation passphrase"; echoMode: revealCustody.checked ? TextInput.Normal : TextInput.Password; maximumLength: 128 }
+                                        Label { text: "Test passphrase"; color: window.textMain }
+                                        TextField { id: passTest; Layout.fillWidth: true; placeholderText: "Test passphrase"; echoMode: revealCustody.checked ? TextInput.Normal : TextInput.Password; maximumLength: 128 }
+                                        Label { text: "Confirm test passphrase"; color: window.textMain }
+                                        TextField { id: confirmTest; Layout.fillWidth: true; placeholderText: "Repeat test passphrase"; echoMode: revealCustody.checked ? TextInput.Normal : TextInput.Password; maximumLength: 128 }
+                                        CheckBox { id: revealCustody; text: "Show passphrases"; checked: false }
                                         Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: window.textMain; text: guided.keyStatus }
                                         Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: window.textMuted; text: passValidation.text.length<12 || passTest.text.length<12 ? "Both passphrases need at least 12 characters." : passValidation.text===passTest.text ? "Use different passphrases." : passValidation.text!==confirmValidation.text || passTest.text!==confirmTest.text ? "Repeat each passphrase exactly." : "Passphrases ready." }
                                         PremiumButton { objectName: "generateProtectedKeys"; Layout.fillWidth: true; text: "Generate encrypted keys"; enabled: passValidation.text.trim().length>0 && passTest.text.trim().length>0 && passValidation.text.length>=12 && passTest.text.length>=12 && passValidation.text===confirmValidation.text && passTest.text===confirmTest.text && passValidation.text!==passTest.text; onClicked: keyPasswordDialog.generateKeys() }
