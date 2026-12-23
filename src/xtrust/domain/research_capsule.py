@@ -57,6 +57,20 @@ def run_training_analysis(raw, expected, plan_record, bindings):
         raise ValueError('Observation override prohibited')
     if method in ORDERED and (meta.get('split_method') not in ('temporal','rolling') or not meta.get('ordered_train')):
         raise PermissionError('Ordered temporal training required; sampling regularity must be independently verified')
+    if method in {'spectral_profile','coherence_profile','time_frequency_profile','haar_decomposition'}:
+        from datetime import datetime
+        time_indices = [i for i,r in enumerate(data.roles) if r is Role.TIME]
+        if len(time_indices)!=1:
+            raise ValueError('Exactly one timestamp column required for uniform sampling')
+        i=time_indices[0]
+        if kinds[i] is not Kind.DATETIME:
+            raise ValueError('ISO datetime sampling axis required')
+        times=[datetime.fromisoformat(row[i]) for row in data.rows]
+        steps=[(b-a).total_seconds() for a,b in zip(times,times[1:])]
+        if not steps or steps[0]<=0 or any(not math.isclose(v,steps[0],rel_tol=1e-8,abs_tol=1e-9) for v in steps):
+            raise ValueError('Nonuniform or nonmonotonic sampling axis')
+        if method!='haar_decomposition' and not math.isclose(float(params.get('sampling_hz',0)),1/steps[0],rel_tol=1e-8):
+            raise ValueError('Sampling frequency inconsistent with timestamps')
     args = {}
     for name, column in bindings.items():
         matrix = (method,name) in MATRIX
@@ -67,7 +81,8 @@ def run_training_analysis(raw, expected, plan_record, bindings):
         for idx in indices:
             if data.roles[idx] not in (Role.FEATURE, Role.TARGET):
                 raise PermissionError('Scientific column required')
-            if kinds[idx] not in (Kind.INTEGER,Kind.FLOAT,Kind.BOOLEAN):
+            categorical = (method in GROUPED and name=='group') or method in {'cohen_kappa','nominal_krippendorff','categorical_association'} or (method in {'logrank_two_sample','fixed_effects_panel'} and name=='groups')
+            if kinds[idx] not in (Kind.INTEGER,Kind.FLOAT,Kind.BOOLEAN) and not (categorical and kinds[idx] in (Kind.TEXT,Kind.CATEGORY)):
                 raise ValueError('Numeric schema required')
             if name in ('rows','instruments') and data.roles[idx] is not Role.FEATURE:
                 raise PermissionError('Predictor must be a feature')
@@ -75,8 +90,9 @@ def run_training_analysis(raw, expected, plan_record, bindings):
                 raise PermissionError('Target role required')
         if any(row[idx] is None for row in data.rows for idx in indices):
             raise ValueError('Missing observations require explicit handling')
-        values = [[float(row[idx]) for idx in indices] for row in data.rows]
-        if not all(math.isfinite(v) for row in values for v in row):
+        categorical = (method in GROUPED and name=='group') or method in {'cohen_kappa','nominal_krippendorff','categorical_association'} or (method=='logrank_two_sample' and name=='groups') or (method=='fixed_effects_panel' and name=='groups')
+        values = [[row[idx] if categorical else float(row[idx]) for idx in indices] for row in data.rows]
+        if not all(isinstance(v,str) or math.isfinite(v) for row in values for v in row):
             raise ValueError('Nonfinite observations')
         args[name] = values if matrix else [row[0] for row in values]
     if method == 'cohen_kappa':
