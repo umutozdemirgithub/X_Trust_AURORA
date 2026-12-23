@@ -28,3 +28,27 @@ def test_coherence():
 
 def test_coherence_reject_single_segment():
     with pytest.raises(ValueError): coherence_profile(np.arange(10),np.arange(10),1,10)
+
+from xtrust.domain.research_signal import time_frequency_profile, paired_snr
+
+@pytest.mark.parametrize('n',[64,65])
+def test_stft_amplitude(n):
+    x=2*np.sin(2*np.pi*8*np.arange(n*3)/n)
+    r=time_frequency_profile(x,n,n,0)
+    assert np.allclose(np.asarray(r['amplitude'])[8],2)
+    assert r['time_seconds']==pytest.approx([.5,1.5,2.5])
+
+@pytest.mark.parametrize('overlap',[-1,64,1.5])
+def test_stft_invalid_overlap(overlap):
+    with pytest.raises(ValueError): time_frequency_profile(np.ones(128),128,64,overlap)
+
+def test_stft_resource_limit():
+    with pytest.raises(ValueError): time_frequency_profile(np.ones(10000),100,1024,1023)
+
+def test_paired_snr():
+    assert paired_snr([1,-1],[1.1,-.9])['snr_db']==pytest.approx(20)
+    assert paired_snr([1,-1],[1,-1])['noise_free']
+    assert paired_snr([1,-1],[1,-1])['snr_db'] is None
+
+def test_paired_snr_zero_reference():
+    with pytest.raises(ValueError): paired_snr([0,0],[1,1])
