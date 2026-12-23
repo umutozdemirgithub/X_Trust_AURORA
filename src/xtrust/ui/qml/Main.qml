@@ -351,7 +351,7 @@ ApplicationWindow {
             border.color: window.panelBorder
             Rectangle {
                 id: stickyContext
-                visible: window.activeModule === "Data Analysis" && !!window.activeVault
+                visible: ["Data Hub", "Data Analysis", "Preprocessing"].indexOf(window.activeModule) >= 0 && !!window.activeVault
                 anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
                 anchors.margins: 12; height: stickyLabel.implicitHeight + 16
                 radius: 8; color: window.dark ? "#182D43" : "#E5F5F4"
@@ -829,6 +829,15 @@ ApplicationWindow {
                                             })
                                             return rows
                                         }
+                                        GridLayout {
+                                            id: analysisWorkspace
+                                            Layout.fillWidth: true
+                                            columns: width >= 850 ? 2 : 1
+                                            columnSpacing: 14
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                Layout.alignment: Qt.AlignTop
+                                                Layout.preferredWidth: analysisWorkspace.columns === 2 ? analysisWorkspace.width * 0.32 : analysisWorkspace.width
                                         Label { text: mode.currentText === "Expert" ? "PROJECT WORKBENCH · " + (actionLayout.info.status || "NOT_ROUTED") : "Configure and run analysis"; color: window.accent; font.bold: true; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                         ProjectCombo {
                                             id: actionPicker
@@ -1095,6 +1104,7 @@ ApplicationWindow {
                                             onAccepted: exportNotice.text = scientificBridge.exportVerified(selectedFile, actionLayout.outcome.result, "csv")
                                                 ? "Verified CSV saved" : "Export rejected (choose a new .csv file)"
                                         }
+                                            }
                                         ColumnLayout {
                                             id: resultStudio
                                             property int resultTab: 0
@@ -1108,8 +1118,11 @@ ApplicationWindow {
                                             property bool hasChart: (actionLayout.scientificView.points || []).length > 0 || (actionLayout.scientificView.matrix || []).length > 0 || (actionLayout.scientificView.boxplot || {}).q1 !== undefined
                                             onVisibleChanged: if (visible) resultTab = hasChart ? 0 : 1
                                             onHasChartChanged: if (visible) resultTab = hasChart ? 0 : 1
-                                            visible: !!actionLayout.scientificView.method
+                                            visible: window.activeModule === "Data Analysis" || !!actionLayout.scientificView.method
                                             Layout.fillWidth: true
+                                            Layout.alignment: Qt.AlignTop
+                                            Layout.preferredWidth: analysisWorkspace.columns === 2 ? analysisWorkspace.width * 0.68 : analysisWorkspace.width
+                                            Label { visible: !actionLayout.scientificView.method; text: "Select an analysis and features, then run the analysis to view verified results."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                             Label { text: "SCIENTIFIC RESULTS STUDIO"; font.pixelSize: 20; font.bold: true; color: window.accent }
                                             Label { text: "TRAIN ONLY · " + (actionLayout.scientificView.method || ""); color: window.accent; font.bold: true }
                                             Label { text: "Complete cases: " + (actionLayout.scientificView.complete_cases || 0) + " / " + (actionLayout.scientificView.train_rows || 0); color: window.textMain }
@@ -1242,7 +1255,7 @@ ApplicationWindow {
                                                     }
                                                 }
                                             }
-                                            Label { visible: resultStudio.resultTab === 0 && !resultStudio.hasChart; text: "No chart available for this result. Open the Statistics tab for verified numerical results."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                                            Label { visible: !!actionLayout.scientificView.method && resultStudio.resultTab === 0 && !resultStudio.hasChart; text: "No chart available for this result. Open the Statistics tab for verified numerical results."; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                             Label { text: "Numerical results"; color: window.accent; font.bold: true; visible: resultStudio.resultTab === 1 && (actionLayout.scientificView.rows || []).length > 0 }
                                             Repeater { model: resultStudio.resultTab === 1 ? (actionLayout.scientificView.rows || []) : []; delegate: RowLayout { required property var modelData; Layout.fillWidth: true; Label { text: modelData.label; textFormat: Text.PlainText; color: window.textMuted; Layout.fillWidth: true; wrapMode: Text.Wrap } Label { text: modelData.value; textFormat: Text.PlainText; color: window.textMain; Layout.maximumWidth: 280; wrapMode: Text.Wrap } } }
                                             Label { visible: resultStudio.resultTab === 2; text: "Scientific interpretation limits"; color: window.accent; font.bold: true }
@@ -1256,6 +1269,7 @@ ApplicationWindow {
                                                     color: window.textMain; Layout.fillWidth: true; wrapMode: Text.Wrap
                                                 }
                                             }
+                                        }
                                         }
                                         ScrollView {
                                             visible: mode.currentText === "Expert" && actionLayout.outcome.status === "COMPLETED" && !actionLayout.scientificView.method
@@ -1438,7 +1452,7 @@ ApplicationWindow {
                                         model:[{name:"TRAIN",value:prep.audit.train_rows||0,color:window.positive},{name:"VALIDATION · LOCKED",value:prep.audit.validation_rows||0,color:window.purple},{name:"TEST · LOCKED",value:prep.audit.test_rows||0,color:window.accent}]
                                         delegate:Rectangle {
                                             required property var modelData
-                                            Layout.fillWidth:true; Layout.preferredHeight:86; radius:10
+                                            Layout.fillWidth:true; Layout.preferredHeight:66; radius:10
                                             color:window.raised; border.color:modelData.color
                                             ColumnLayout { anchors.fill:parent; anchors.margins:10
                                                 Label { text:modelData.name; color:modelData.color; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
@@ -1447,6 +1461,15 @@ ApplicationWindow {
                                         }
                                     }
                                 }
+                                GridLayout {
+                                    id: pipelineWorkspace
+                                    Layout.fillWidth: true
+                                    columns: width >= 850 ? 2 : 1
+                                    columnSpacing: 14
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Layout.alignment: Qt.AlignTop
+                                        Layout.preferredWidth: pipelineWorkspace.columns === 2 ? pipelineWorkspace.width * 0.42 : pipelineWorkspace.width
                                 Label { text:"1 · Train-only pipeline audit"; color:window.accent; font.bold:true; font.pixelSize:16 }
                                 Label { text:"Target: "+(prep.audit.target?prep.audit.target.name+" ("+prep.audit.target.kind+")":"—")+"   ·   Outer split: "+(prep.audit.split_method||"—"); color:window.textMain; Layout.fillWidth:true; wrapMode:Text.Wrap; textFormat:Text.PlainText }
                                 Label { text:"Choose fold-local imputation, clipping, transformation and scaling. Categorical encoding remains one-hot (unknown categories ignored). "; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
@@ -1534,6 +1557,11 @@ ApplicationWindow {
                                         }
                                     }
                                 }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Layout.alignment: Qt.AlignTop
+                                        Layout.preferredWidth: pipelineWorkspace.columns === 2 ? pipelineWorkspace.width * 0.58 : pipelineWorkspace.width
                                 Label { text:"Before / after · training-only descriptive preview"; color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 Label { text:"Select numeric feature for Before / After comparison"; color:window.accent; font.bold:true; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 ProjectCombo { id:previewFeature; Layout.fillWidth:true; model:(prep.audit.features||[]).filter(function(f){return f.kind==="integer" || f.kind==="float"}).map(function(f){return f.name}); onActivated:prep.transformPreview=({}) }
@@ -1588,6 +1616,8 @@ ApplicationWindow {
                                 }
                                 Repeater { model:prep.audit.blockers||[]; delegate:Label { required property string modelData; text:"Blocked: "+modelData; textFormat:Text.PlainText; color:window.purple; Layout.fillWidth:true; wrapMode:Text.Wrap } }
                                 Repeater { model:prep.audit.warnings||[]; delegate:Label { required property string modelData; text:"Review: "+modelData; textFormat:Text.PlainText; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap } }
+                                    }
+                                }
                                 Label { text:"2 · Inner validation protocol"; color:window.accent; font.bold:true; font.pixelSize:16 }
                                 Label { text:"Choose a protocol, validate its folds, then explicitly register candidates. No outer holdout is unlocked by these steps."; color:window.textMuted; Layout.fillWidth:true; wrapMode:Text.Wrap }
                                 GridLayout {
