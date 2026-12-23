@@ -29,7 +29,9 @@ def moderation_ols(predictor,moderator,target,confidence_level=.95):
     beta=np.linalg.lstsq(a,y,rcond=None)[0]
     df=len(y)-4
     residual=y-a@beta
-    covariance=np.linalg.pinv(a.T@a)*(residual@residual/df)
+    # SVD of the design avoids squaring its condition number.
+    _,singular,v=np.linalg.svd(a,full_matrices=False)
+    covariance=(v.T/singular**2)@v*(residual@residual/df)
     se=np.sqrt(np.maximum(0,np.diag(covariance)))
     if se[3]<=0: raise ValueError('Interaction standard error undefined')
     q=float(t.ppf((1+c)/2,df))

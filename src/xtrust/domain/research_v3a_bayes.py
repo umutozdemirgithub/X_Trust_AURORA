@@ -8,10 +8,16 @@ def normal_known_variance_posterior(values, observation_sd, prior_mean=0., prior
     p=real(prior_sd,'prior_sd',positive=True)
     m=real(prior_mean,'prior_mean')
     c=confidence(credible_level)
-    variance=1/(1/p**2+len(x)/s**2)
-    mean=variance*(m/p**2+float(x.sum())/s**2)
-    sd=math.sqrt(variance)
-    z=float(norm.ppf((1+c)/2))
+    # Normalize precisions by the smaller standard deviation; no squaring
+    # of an absolute physical scale (which can overflow or underflow).
+    scale=min(p,s)
+    wp=(scale/p)**2
+    wx=len(x)*(scale/s)**2
+    total=wp+wx
+    size=max(abs(m),float(abs(x).max()))
+    mean=0. if size==0 else size*((wp/total)*(m/size)+(wx/total)*float((x/size).mean()))
+    sd=scale/math.sqrt(total)
+    z=float(norm.isf((1-c)/2))
     return dict(n=len(x),posterior_mean=mean,posterior_sd=sd,credible_level=c,credible_interval=[mean-z*sd,mean+z*sd])
 CONTRACTS={'normal_known_variance_posterior':('values',)}
 SPECS={}

@@ -113,7 +113,10 @@ def verify_time_axis(data, kinds, params, need_rate):
             raise InputContractError('Invalid ISO timestamp on sampling axis') from exc
         if len({p.tzinfo is not None for p in parsed}) != 1:
             raise InputContractError('Mixed naive and timezone-aware timestamps')
-        seconds = [(p if p.tzinfo else p.replace(tzinfo=timezone.utc)).timestamp() for p in parsed]
+        # Subtract timestamps before converting to floating seconds. Epoch-sized
+        # floats lose sub-microsecond spacing and inflate absolute tolerances.
+        parsed = [p.astimezone(timezone.utc) if p.tzinfo else p for p in parsed]
+        steps = [(b-a).total_seconds() for a,b in zip(parsed, parsed[1:])]
     elif kinds[i] in (Kind.INTEGER, Kind.FLOAT):
         unit = params.get('time_axis_unit')
         if (need_rate or unit is not None) and (not isinstance(unit, str) or unit not in _UNITS):
@@ -121,13 +124,12 @@ def verify_time_axis(data, kinds, params, need_rate):
         scale = _UNITS.get(unit, 1.0)
         if any(isinstance(v, bool) or not math.isfinite(v) for v in column):
             raise InputContractError('Nonfinite timestamps')
-        seconds = [float(v) * scale for v in column]
+        steps = [(b-a) * scale for a,b in zip(column, column[1:])]
     else:
         raise InputContractError('Datetime or numeric sampling axis required')
-    steps = [b - a for a, b in zip(seconds, seconds[1:])]
     if not steps or any(not math.isfinite(v) or v <= 0 for v in steps):
         raise InputContractError('Nonuniform or nonmonotonic sampling axis')
-    tolerance = max(1e-8 * steps[0], 8 * 2.220446049250313e-16 * max(abs(v) for v in seconds))
+    tolerance = 1e-8 * steps[0]
     if any(abs(v - steps[0]) > tolerance for v in steps):
         raise InputContractError('Nonuniform or nonmonotonic sampling axis')
     return steps[0]
@@ -154,11 +156,16 @@ def run_training_analysis(raw, expected, plan_record, bindings):
         raise InputContractError('Distinct columns required for every binding')
     if method in ORDERED and (meta.get('split_method') not in ('temporal','rolling') or not meta.get('ordered_train')):
         raise AuthorizationError('Ordered temporal training required; sampling regularity must be independently verified')
+    if 'time_axis_unit' in all_params and method not in SAMPLED:
+        raise InputContractError('time_axis_unit is only valid for uniformly sampled methods')
     time_axis = None
     if method in SAMPLED:
         needs_rate = 'sampling_hz' in parameters
         step = verify_time_axis(data, kinds, all_params, needs_rate)
-        time_axis = dict(interval_seconds=step)
+        time_axis = (dict(interval_seconds=step) if needs_rate or
+                     'time_axis_unit' in all_params or Kind.DATETIME in
+                     [kinds[i] for i,r in enumerate(data.roles) if r is Role.TIME]
+                     else dict(interval_axis_units=step))
         if needs_rate:
             hz = _real(params.get('sampling_hz'), 'sampling_hz')
             if hz <= 0 or not math.isclose(hz, 1 / step, rel_tol=1e-8):
@@ -212,6 +219,7 @@ def run_training_analysis(raw, expected, plan_record, bindings):
         labels = sorted(set(args['group']))
         if not 2 <= len(labels) <= 64:
             raise ValueError('Expected 2–64 groups')
+        group_labels = {str(i): _label(label) for i,label in enumerate(labels)}
         samples = [[v for v,g in zip(args['outcome'],args['group']) if g==label] for label in labels]
         if method in {'two_sample_inference','rank_comparison','permutation_mean'}:
             if len(samples)!=2: raise ValueError('Exactly two groups required')
@@ -230,6 +238,7 @@ def run_training_analysis(raw, expected, plan_record, bindings):
         xi={v:i for i,v in enumerate(x)}; yi={v:i for i,v in enumerate(y)}
         table=[[0]*len(y) for _ in x]
         for v,w in zip(a,b): table[xi[v]][yi[w]]+=1
+        group_labels = {'rows': [_label(v) for v in x], 'columns': [_label(v) for v in y]}
         args=dict(table=table)
     if method=='nominal_krippendorff':
         args['ratings']=[[str(v) for v in row] for row in args['ratings']]
