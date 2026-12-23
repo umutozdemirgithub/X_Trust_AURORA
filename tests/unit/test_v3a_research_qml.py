@@ -6,7 +6,11 @@ from pathlib import Path
 
 def test_native_research_run():
     result=subprocess.run([sys.executable,str(Path(__file__).resolve()),'--probe'],
-        env=dict(os.environ,QT_QPA_PLATFORM='offscreen'),
+        env=dict(os.environ,QT_QPA_PLATFORM='offscreen',
+            PYTHONPATH=os.pathsep.join(filter(None,(
+                str(Path(__file__).resolve().parents[2]),
+                str(Path(__file__).resolve().parents[2]/'src'),
+                os.environ.get('PYTHONPATH',''))))),
         capture_output=True,timeout=75)
     assert result.returncode==0,result.stderr.decode(errors='replace')+result.stdout.decode(errors='replace')
     assert b'RESEARCH_QML_OK' in result.stdout

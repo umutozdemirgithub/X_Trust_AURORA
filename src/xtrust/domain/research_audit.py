@@ -1,5 +1,6 @@
 """Local append-only research receipt journal; integrity checks, not OS isolation."""
 import sqlite3
+from contextlib import closing
 import json
 import hashlib
 from datetime import datetime, timezone
@@ -8,14 +9,14 @@ from .research_planner import run_fixture, _canonical
 class ResearchJournal:
     def __init__(self, path):
         self.path = path
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS receipts (seq INTEGER PRIMARY KEY, payload TEXT NOT NULL, previous TEXT NOT NULL, digest TEXT NOT NULL)')
     @staticmethod
     def _digest(previous, payload):
         return hashlib.sha256((previous + payload).encode()).hexdigest()
     def append(self, record):
         payload = _canonical(record)
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN IMMEDIATE')
             previous = self._verify(db)
             digest = self._digest(previous, payload)
@@ -29,10 +30,10 @@ class ResearchJournal:
             previous = digest
         return previous
     def verify(self):
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             return self._verify(db)
     def verify_record(self, anchor, record):
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN')
             self._verify(db)
             row = db.execute('SELECT payload FROM receipts WHERE digest=?', (anchor,)).fetchone()
@@ -40,7 +41,7 @@ class ResearchJournal:
                 raise ValueError('Receipt not found in verified journal')
 
     def verify_completion(self, anchor, run_id, result_digest):
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('BEGIN')
             self._verify(db)
             row = db.execute('SELECT payload FROM receipts WHERE digest=?', (anchor,)).fetchone()
