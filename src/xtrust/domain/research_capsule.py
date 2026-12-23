@@ -8,7 +8,18 @@ from .dataset import Role
 from .schema import Kind
 
 # Explicit input contracts: parameters cannot replace projected observations.
+GROUPED = {'two_sample_inference','rank_comparison','permutation_mean','rank_omnibus','one_way_anova','variance_diagnostics'}
+TABLES = {'categorical_association','paired_binary_test'}
 CONTRACTS = {
+    **{m: ('outcome','group') for m in GROUPED},
+    **{m: ('first','second') for m in TABLES},
+    'nominal_krippendorff': ('ratings',),
+    'fixed_effect_meta': ('effects','standard_errors'),
+    'random_effects_meta': ('effects','standard_errors'),
+    'combined_sum_uncertainty': ('estimates','standard_uncertainties'),
+
+    'logrank_two_sample': ('durations','events','groups'),
+    'cohen_kappa': ('first','second'),
     'descriptive_profile': ('values',), 'bootstrap_mean': ('values',),
     'regression_influence': ('rows','target'),
     'ridge_regression': ('rows','target'), 'weibull_lifetime': ('values',),
@@ -24,7 +35,7 @@ CONTRACTS = {
     'cronbach_alpha': ('values',), 'binary_item_analysis': ('values',),
     'bland_altman': ('values',), 'kaplan_meier': ('durations','events'),
 }
-MATRIX = {('regression_influence','rows'), ('ridge_regression','rows'), ('exploratory_factor_analysis','rows'), ('cluster_profile','rows'), ('instrumental_variables','rows'), ('instrumental_variables','instruments'), ('principal_components','rows'), ('factorability','rows'),('linear_regression','rows'), ('generalized_linear_model','rows'),
+MATRIX = {('nominal_krippendorff','ratings'), ('regression_influence','rows'), ('ridge_regression','rows'), ('exploratory_factor_analysis','rows'), ('cluster_profile','rows'), ('instrumental_variables','rows'), ('instrumental_variables','instruments'), ('principal_components','rows'), ('factorability','rows'),('linear_regression','rows'), ('generalized_linear_model','rows'),
           ('quantile_regression','rows'), ('variance_inflation','rows'),
           ('cronbach_alpha','values'), ('binary_item_analysis','values'), ('bland_altman','values')}
 ORDERED = {'spectral_profile','coherence_profile','time_frequency_profile','haar_decomposition','individuals_moving_range'}
@@ -40,9 +51,7 @@ def run_training_analysis(raw, expected, plan_record, bindings):
     if method not in CONTRACTS or set(bindings) != set(CONTRACTS[method]):
         raise ValueError('Unsupported training input contract')
     params = payload['parameters']
-    if method in {'two_sample_inference','rank_comparison','permutation_mean','fixed_effect_meta','random_effects_meta'}:
-        raise PermissionError('Independent sample/study design contract not implemented')
-    if set(params) & set(bindings):
+    if set(params) & (set(bindings) | ({'first','second','groups'} if method in GROUPED else set()) | ({'table'} if method in TABLES else set())):
         raise ValueError('Observation override prohibited')
     if method in ORDERED and (meta.get('split_method') not in ('temporal','rolling') or not meta.get('ordered_train')):
         raise PermissionError('Ordered temporal training required; sampling regularity must be independently verified')
@@ -68,6 +77,41 @@ def run_training_analysis(raw, expected, plan_record, bindings):
         if not all(math.isfinite(v) for row in values for v in row):
             raise ValueError('Nonfinite observations')
         args[name] = values if matrix else [row[0] for row in values]
+    if method == 'cohen_kappa':
+        # Numeric category codes are preserved as labels, not interpreted as distances.
+        args = {k: [str(v) for v in values] for k, values in args.items()}
+    if method == 'logrank_two_sample' and len(set(bindings.values())) != 3:
+        raise ValueError('Distinct duration, event and group columns required')
+    if method in GROUPED:
+        if bindings['outcome'] == bindings['group']:
+            raise ValueError('Distinct outcome and group required')
+        labels = sorted(set(args['group']))
+        if not 2 <= len(labels) <= 64:
+            raise ValueError('Expected 2–64 groups')
+        samples = [[v for v,g in zip(args['outcome'],args['group']) if g==label] for label in labels]
+        if method in {'two_sample_inference','rank_comparison','permutation_mean'}:
+            if len(samples)!=2: raise ValueError('Exactly two groups required')
+            args = dict(first=samples[0],second=samples[1])
+        else:
+            if method=='rank_omnibus' and params.get('method','kruskal')!='kruskal':
+                raise ValueError('Repeated-measure design not supported by independent groups')
+            args = dict(groups=samples)
+    if method in TABLES:
+        if bindings['first']==bindings['second']: raise ValueError('Distinct columns required')
+        a,b=args['first'],args['second']
+        x,y=sorted(set(a)),sorted(set(b))
+        if method=='paired_binary_test':
+            if not set(x+y)<= {0.,1.}: raise ValueError('Binary codes required')
+            x=y=[0.,1.]
+        if max(len(x),len(y))>64: raise ValueError('Category limit exceeded')
+        xi={v:i for i,v in enumerate(x)}; yi={v:i for i,v in enumerate(y)}
+        table=[[0]*len(y) for _ in x]
+        for v,w in zip(a,b): table[xi[v]][yi[w]]+=1
+        args=dict(table=table)
+    if method=='nominal_krippendorff':
+        args['ratings']=[[str(v) for v in row] for row in args['ratings']]
+    if method in {'fixed_effect_meta','random_effects_meta','combined_sum_uncertainty'}:
+        if len(set(bindings.values()))!=2: raise ValueError('Distinct estimate and uncertainty columns required')
     fn = METHODS[method]
     inspect.signature(fn).bind(**args, **params)
     result = fn(**args, **params)
