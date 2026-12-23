@@ -30,3 +30,15 @@ def egger_small_study_test(estimates,standard_errors):
     if r.intercept_stderr<=0: raise ValueError('Intercept uncertainty undefined')
     return dict(n=len(y),intercept=float(r.intercept),standard_error=float(r.intercept_stderr),p_value=float(2*t.sf(abs(r.intercept/r.intercept_stderr),len(y)-2)),interpretation='small-study effects; not proof of publication bias')
 CONTRACTS['egger_small_study_test']=('estimates','standard_errors')
+
+
+def exponential_failure_rate(durations,events,confidence_level=.95):
+    import numpy as np
+    from scipy.stats import chi2
+    x,e=vector(durations),vector(events)
+    same_length(x,e)
+    c=confidence(confidence_level)
+    if np.any(x<=0) or not set(e)<={0.,1.}: raise ValueError('Positive exposure and binary events required')
+    k=int(e.sum()); exposure=float(x.sum()); alpha=1-c
+    return dict(events=k,exposure=exposure,rate=k/exposure,confidence_interval=[float(chi2.ppf(alpha/2,2*k)/(2*exposure)) if k else 0.,float(chi2.ppf(1-alpha/2,2*(k+1))/(2*exposure))],assumption='constant hazard; independent noninformative censoring',confidence_level=c)
+CONTRACTS['exponential_failure_rate']=('durations','events')
