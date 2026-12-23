@@ -186,7 +186,7 @@ def run_training_analysis(raw, expected, plan_record, bindings):
                 raise AuthorizationError('Scientific column required')
             if kinds[idx] not in (Kind.INTEGER,Kind.FLOAT,Kind.BOOLEAN) and not (categorical and kinds[idx] in (Kind.TEXT,Kind.CATEGORY)):
                 raise InputContractError('Numeric schema required')
-            if name in ('rows','instruments','predictor','moderator','propensity','probabilities') and data.roles[idx] is not Role.FEATURE:
+            if name in ('rows','instruments','predictor','moderator','mediator','propensity','probabilities') and data.roles[idx] is not Role.FEATURE:
                 raise AuthorizationError('Predictor must be a feature')
             if (name=='target' or (method,name) in TARGET_BINDINGS) and data.roles[idx] is not Role.TARGET:
                 raise AuthorizationError('Target role required')

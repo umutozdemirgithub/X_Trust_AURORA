@@ -43,7 +43,7 @@ if ($results.install -eq 0) {
     Run-Logged 'dependencies' @('-m','pip','check')
     Run-Logged 'environment' @('-m','pip','freeze')
     Run-Logged 'compile' @('-m','compileall','-q','src','tests')
-    Run-Logged 'scientific' @('-m','pytest','tests/unit/test_v3a_numerical_reference.py','tests/unit/test_v3a_integrated_qualification.py','-v','--tb=long',('--junitxml='+(Join-Path $Evidence 'scientific.xml')))
+    Run-Logged 'scientific' @('-m','pytest','tests/unit/test_v3a_numerical_reference.py','tests/unit/test_v3a_integrated_qualification.py','tests/unit/test_v3a_extended_models_reference.py','tests/unit/test_v3a_research_studio.py','tests/unit/test_v3a_research_qml.py','-v','--tb=long',('--junitxml='+(Join-Path $Evidence 'scientific.xml')))
     Run-Logged 'regression' @('-m','pytest','tests','-q','--tb=short',('--junitxml='+(Join-Path $Evidence 'regression.xml')))
     $env:QT_QPA_PLATFORM = 'windows'
     if ($results.regression -eq 0 -and $results.scientific -eq 0 -and $results.dependencies -eq 0 -and $results.compile -eq 0) {

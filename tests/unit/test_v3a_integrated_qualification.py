@@ -44,6 +44,10 @@ CASES = {
     'process_capability_normal': ({'values':'x'}, {'lower_spec':-5,'upper_spec':5}),
     'weibull_complete_lifetimes': ({'values':'duration'}, {'mission_time':3}),
     'normal_known_variance_posterior': ({'values':'x'}, {'observation_sd':1}),
+    'random_intercept_mixed_lm': ({'rows':['x','z'],'target':'mixed_y','groups':'mixed_group'}, {}),
+    'mediation_indirect_bootstrap': ({'predictor':'x','mediator':'z','target':'y'}, {'resamples':199}),
+    'autoregressive_forecast': ({'values':'x'}, {'lags':1,'horizon':3,'time_axis_unit':'s'}),
+    'binary_calibration_logistic': ({'probabilities':'p','target':'truth'}, {}),
     'binary_brier_score': ({'probabilities':'p','target':'truth'}, {}),
 }
 
@@ -56,13 +60,13 @@ def capsule():
         y=2*x+z+x*z+rng.normal()
         rows.append((i,float(x),float(z),float(y),i%2,(i//2)%2,
                      str(i%3),.2+.1*(i%6),.1+.01*i,1.+i/10,
-                     'private-'+str(i)))
-    data=Dataset(('time','x','z','y','binary','truth','group','p','se','duration','id'),
+                     'private-'+str(i),str(i%6),float(2*x+z+3*(i%6)+rng.normal(scale=.5))))
+    data=Dataset(('time','x','z','y','binary','truth','group','p','se','duration','id','mixed_group','mixed_y'),
                  tuple(rows),(Role.TIME,Role.FEATURE,Role.FEATURE,Role.TARGET,
                  Role.FEATURE,Role.TARGET,Role.FEATURE,Role.FEATURE,Role.FEATURE,
-                 Role.FEATURE,Role.ID))
+                 Role.FEATURE,Role.ID,Role.FEATURE,Role.TARGET))
     kinds=(Kind.INTEGER,Kind.FLOAT,Kind.FLOAT,Kind.FLOAT,Kind.INTEGER,Kind.INTEGER,
-           Kind.CATEGORY,Kind.FLOAT,Kind.FLOAT,Kind.FLOAT,Kind.TEXT)
+           Kind.CATEGORY,Kind.FLOAT,Kind.FLOAT,Kind.FLOAT,Kind.TEXT,Kind.CATEGORY,Kind.FLOAT)
     split=generate_split(data,kinds,method='temporal')
     raw,sha=create_capsule(data,kinds,split)
     projected,_,_=decode_capsule(raw,sha)

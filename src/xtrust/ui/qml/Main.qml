@@ -752,6 +752,28 @@ ApplicationWindow {
                                     }
                                 }
                             }
+                            PremiumButton {
+                                id: researchStudioToggle
+                                objectName: "researchStudioToggle"
+                                property bool expanded: false
+                                visible: window.activeModule === "Data Analysis"
+                                Layout.fillWidth: true
+                                text: expanded ? "Close Scientific Research Studio" : "Open Scientific Research Studio · V3-A"
+                                onClicked: expanded = !expanded
+                            }
+                            ResearchStudio {
+                                visible: window.activeModule === "Data Analysis" && researchStudioToggle.expanded
+                                Layout.fillWidth: true
+                                bridge: typeof scientificBridge !== "undefined" ? scientificBridge : null
+                                project: projectBridge
+                                vault: window.activeVault
+                                schema: window.activeSchema
+                                ink: window.textMain
+                                muted: window.textMuted
+                                accent: window.accent
+                                raised: window.raised
+                                borderInk: window.panelBorder
+                            }
                             ColumnLayout {
                                 id: closurePanel
                                 visible: window.activeModule === "Data Analysis" || mode.currentText === "Expert"

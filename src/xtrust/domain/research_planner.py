@@ -11,7 +11,7 @@ V3A_MODULE_NAMES = ('research_v3a_profiling', 'research_v3a_inference', 'researc
                     'research_v3a_design', 'research_v3a_regression', 'research_v3a_mixed',
                     'research_v3a_multivariate', 'research_v3a_timeseries', 'research_v3a_causal',
                     'research_v3a_psychometrics', 'research_v3a_biomedical', 'research_v3a_engineering',
-                    'research_v3a_bayes')
+                    'research_v3a_bayes', 'research_v3a_extended_models')
 _LEGACY_MODULES = (research_advanced, research_multivariate, research_models, research_diagnostics, research_additional, research_agreement, research_design, research_extended, research_inference,
                    research_multiplicity, research_quality, research_reliability, research_signal, research_survival)
 V3A_MODULES = tuple(importlib.import_module(f'{__package__}.{n}') for n in V3A_MODULE_NAMES)

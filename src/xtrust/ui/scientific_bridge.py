@@ -91,6 +91,77 @@ class ScientificBridge(QObject):
         except (ValueError, PermissionError, OSError, RuntimeError, KeyError):
             return []
 
+    @Slot(result='QVariantList')
+    def researchCatalog(self):
+        from xtrust.domain.research_studio import catalog
+        return catalog()
+
+    @Slot(str, 'QVariantList', result='QVariantMap')
+    def researchFields(self,method,schema):
+        from xtrust.domain.research_studio import descriptor,eligible_columns
+        try:
+            d=descriptor(method)
+            d['bindings']=[dict(b,columns=eligible_columns(b,schema)) for b in d['bindings']]
+            return d
+        except (ValueError,KeyError,TypeError):
+            return {}
+
+    def _research_call(self, operation, *args):
+        try:
+            return {'status':'READY',**operation(*self._project_args(),*args)}
+        except PermissionError:
+            return {'status':'BLOCKED','message':'Trusted local, current project and sealed training scope required.'}
+        except (ValueError, TypeError, KeyError, OSError, RuntimeError, ImportError, OverflowError):
+            return {'status':'REJECTED','message':'Invalid bindings, parameters, provenance or unavailable research operation.'}
+
+    @Slot(str,str,'QVariantMap','QVariantMap',result='QVariantMap')
+    def researchSubmit(self,vault,method,bindings,parameters):
+        return self._research_call(self.workbench.research_submit,vault,
+            dict(method=method,bindings=bindings,parameters=parameters))
+
+    @Slot(str,result='QVariantMap')
+    def researchStatus(self,job):
+        return self._research_call(self.workbench.research_status,job)
+
+    @Slot(str,result='QVariantMap')
+    def researchCancel(self,job):
+        return self._research_call(self.workbench.research_cancel,job)
+
+    @Slot(str,'QVariantList',str,float,result='QVariantMap')
+    def researchAdjust(self,vault,artifacts,method,alpha):
+        return self._research_call(self.workbench.research_adjust,vault,artifacts,method,alpha)
+
+    @Slot(str,result='QVariantMap')
+    def researchRead(self,artifact):
+        return self._research_call(self.workbench.research_read,artifact)
+
+    @Slot(str,result='QVariantList')
+    def researchHistory(self,vault):
+        try:
+            return self.workbench.research_history(*self._project_args(),vault)
+        except (PermissionError,ValueError,KeyError,OSError,RuntimeError):
+            return []
+
+    @Slot(str,'QVariantMap',result='QVariantMap')
+    def researchDesign(self,method,parameters):
+        from xtrust.domain.research_studio import prospective
+        try:
+            return {'status':'READY',**prospective(method,parameters)}
+        except (ValueError,TypeError,OverflowError,ArithmeticError):
+            return {'status':'REJECTED','message':'Invalid prospective design parameters.'}
+
+    @Slot(QUrl,str,result=bool)
+    def researchExport(self,url,artifact):
+        from xtrust.domain.artifacts import canonical_json
+        try:
+            if not url.isLocalFile(): return False
+            proof=self.workbench.research_read(*self._project_args(),artifact)
+            with open(url.toLocalFile(),'xb') as stream:
+                stream.write(canonical_json(proof))
+            return True
+        except (PermissionError,ValueError,TypeError,KeyError,OSError,RuntimeError):
+            return False
+
     @Slot(str,result='QVariantMap')
     def preprocessingAudit(self,vault):
         try:

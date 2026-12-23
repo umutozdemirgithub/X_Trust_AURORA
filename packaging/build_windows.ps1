@@ -9,7 +9,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Install the pinned packaging dependencies firs
 $previous = $ErrorActionPreference
 try {
 $ErrorActionPreference = 'Continue'
-& $Python -m PyInstaller --noconfirm --clean --onedir --windowed --name X_TRUST_AURORA --paths src --add-data 'src/xtrust/ui/qml;xtrust/ui/qml' --hidden-import PySide6.QtCore --hidden-import PySide6.QtQuickControls2 --hidden-import PySide6.QtQml --hidden-import PySide6.QtQuick src/xtrust/__main__.py
+& $Python -m PyInstaller --noconfirm --clean --onedir --windowed --name X_TRUST_AURORA --paths src --add-data 'src/xtrust/ui/qml;xtrust/ui/qml' --collect-submodules xtrust.domain --hidden-import PySide6.QtCore --hidden-import PySide6.QtQuickControls2 --hidden-import PySide6.QtQml --hidden-import PySide6.QtQuick src/xtrust/__main__.py
 $buildExit = $LASTEXITCODE
 } finally { $ErrorActionPreference = $previous }
 if ($buildExit -ne 0) { throw 'Build failed' }

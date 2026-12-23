@@ -7,6 +7,7 @@ therefore production access must remain disabled.
 import json
 from pathlib import Path
 from contextlib import closing
+from datetime import datetime, timezone
 from xtrust.domain.artifacts import canonical_json,digest
 from xtrust.domain.dataset import Role
 from xtrust.domain.schema import Kind,validate_typed_schema
@@ -43,6 +44,7 @@ class _ProjectWorkbenchCore:
         self.registry=self.attachments.registry
         self._job_queue=None
         self._cv_jobs={}
+        self._research_jobs={}
         with closing(self.store.connect()) as db,db:
             db.execute("""CREATE TABLE IF NOT EXISTS workbench_artifacts(
                 project TEXT NOT NULL REFERENCES projects(id),
@@ -67,6 +69,7 @@ class _ProjectWorkbenchCore:
             self._job_queue.close()
             self._job_queue=None
             self._cv_jobs.clear()
+            self._research_jobs.clear()
 
     def _queue(self):
         from .projected_worker import ProjectedJobQueue
@@ -339,6 +342,126 @@ class _ProjectWorkbenchCore:
         payload['g07'] = GateRecord(Gate.ARCHIVE, g6.identity, evidence, True).identity
         key = self._save_cv('sealed_archive', artifact, payload)
         return {'archive': key, **payload}
+
+    def _research_journal(self):
+        from xtrust.domain.research_audit import ResearchJournal
+        return ResearchJournal(self.store.path)
+
+    def _research_submit(self,vault,options):
+        from uuid import uuid4
+        from xtrust.domain.research_studio import prepare_request
+        from xtrust.domain.research_planner import _hash
+        raw,info=self._sealed_capsule(vault)
+        sha=info['capsule_sha256']
+        options=json.loads(canonical_json(options))
+        record,_,_,_=prepare_request(raw,sha,options)
+        if len(self._research_jobs)>=32:
+            # Never silently evict a pending job or its audit context.
+            finished=[j for j,r in self._research_jobs.items() if r.get('terminal')]
+            if not finished: raise ValueError('Collect outstanding research jobs first')
+            self._research_jobs.pop(finished[0])
+        base=dict(run_id=uuid4().hex,project=self.project,revision=self.revision,
+                  vault=vault,scope='TRAIN_CAPSULE_INTERNAL',plan_digest=record.digest,
+                  capsule_digest=sha,request_digest=_hash(options))
+        journal=self._research_journal()
+        journal.append(dict(base,status='started',timestamp=datetime.now(timezone.utc).isoformat()))
+        try:
+            job=self._queue()._submit(raw,sha,'__research_internal__',[],options)
+        except Exception as exc:
+            journal.append(dict(base,status='failed',error_type=type(exc).__name__,timestamp=datetime.now(timezone.utc).isoformat()))
+            raise
+        self._research_jobs[job]=dict(base=base,options=options)
+        return dict(job=job,run_id=base['run_id'],plan_digest=record.digest,
+                    capsule_sha256=sha,authorization=False,os_isolation_verified=False)
+
+    def _research_status(self,job):
+        from xtrust.domain.research_studio import validate_receipt
+        from xtrust.domain.research_planner import _hash
+        from xtrust.domain.research_workflow import advise
+        if job not in self._research_jobs:
+            raise PermissionError('Unknown scoped research job')
+        with closing(self.store.connect()) as db,db:
+            self.projects._expect(db,self.project,self.revision)
+        ctx=self._research_jobs[job]
+        if 'terminal' in ctx:
+            return ctx['terminal']
+        status=self._queue().status(job)
+        state=status['state']
+        response=dict(job=job,state=state,progress=status['progress'])
+        if state in ('FAILED','CANCELLED'):
+            self._research_journal().append(dict(ctx['base'],status=state.lower(),timestamp=datetime.now(timezone.utc).isoformat()))
+            ctx['terminal']=response
+        elif state=='COMPLETED':
+            raw,info=self._sealed_capsule(ctx['base']['vault'])
+            receipt=status['result']
+            validate_receipt(receipt,raw,info['capsule_sha256'],ctx['options'])
+            output=dict(run_id=ctx['base']['run_id'],receipt=receipt,
+                        advice=advise(receipt['payload']['result']))
+            sha=_hash(output)
+            journal=self._research_journal()
+            # Retain the same anchor if a local storage write must be retried.
+            if 'anchor' not in ctx:
+                ctx['anchor']=journal.append(dict(ctx['base'],status='completed',result_digest=sha,timestamp=datetime.now(timezone.utc).isoformat()))
+            journal.verify_completion(ctx['anchor'],output['run_id'],sha)
+            proof=dict(options=ctx['options'],output=output,sha256=sha,journal_anchor=ctx['anchor'])
+            artifact=self._save_cv('sealed_research_result',ctx['base']['vault'],proof)
+            response.update(artifact=artifact,**proof,profile=status['profile'])
+            ctx['terminal']=response
+        return response
+
+    def _research_adjust(self,vault,artifacts,method='holm',alpha=.05):
+        from xtrust.domain.research_routing import adjust_verified_family
+        if type(artifacts) is not list or not 2<=len(artifacts)<=100 or len(set(artifacts))!=len(artifacts):
+            raise ValueError('Select 2–100 distinct verified results')
+        self._sealed_capsule(vault)
+        runs=[]
+        for artifact in artifacts:
+            rec=self._read_cv('sealed_research_result',artifact)
+            if rec['parent']!=vault: raise PermissionError('Mixed research vaults prohibited')
+            r=self._research_read(artifact)
+            runs.append({k:r[k] for k in ('output','sha256','journal_anchor')})
+        derived=adjust_verified_family(self._research_journal(),runs,method=method,alpha=alpha)
+        record=dict(format='sealed_research_adjustment',project=self.project,revision=self.revision,
+                    vault=vault,sources=artifacts,proof=derived)
+        with closing(self.store.connect()) as db,db:
+            db.execute('BEGIN IMMEDIATE');self.projects._expect(db,self.project,self.revision)
+            key=self.store.put_in_transaction(db,canonical_json(record),[vault,self.revision,*artifacts])
+            self._register_scoped(db,'sealed_research_adjustment',key)
+        return dict(artifact=key,**derived)
+
+    def _research_adjust_read(self,artifact):
+        from xtrust.domain.research_planner import _hash
+        rec=self._read_scoped(artifact,'sealed_research_adjustment')
+        if set(rec)!={'format','project','revision','vault','sources','proof'} or rec['format']!='sealed_research_adjustment' or (rec['project'],rec['revision'])!=(self.project,self.revision):
+            raise ValueError('Adjustment scope')
+        with closing(self.store.connect()) as db,db:
+            if self.store.parents(db,artifact)!=sorted(set([rec['vault'],self.revision,*rec['sources']])):
+                raise ValueError('Adjustment lineage')
+        proof=rec['proof'];payload=proof['payload']
+        if _hash(payload)!=proof['sha256'] or payload['scope']!='DERIVED_EXPLORATORY_RESULTS' or payload['authorization'] is not False:
+            raise ValueError('Adjustment integrity')
+        runs=[]
+        for key in rec['sources']:
+            if self._read_cv('sealed_research_result',key)['parent']!=rec['vault']:
+                raise PermissionError('Foreign adjustment input')
+            runs.append(self._research_read(key))
+        if payload['source_digests']!=[r['sha256'] for r in runs]:
+            raise ValueError('Adjustment source binding')
+        self._research_journal().verify_record(proof['journal_anchor'],dict(status='derived_completed',
+           result_digest=proof['sha256'],source_digests=payload['source_digests']))
+        return dict(artifact=artifact,**proof)
+
+    def _research_read(self,artifact):
+        from xtrust.domain.research_studio import validate_receipt
+        from xtrust.domain.research_planner import _hash
+        rec=self._read_cv('sealed_research_result',artifact)
+        proof=rec['proof']
+        if set(proof)!={'options','output','sha256','journal_anchor'} or _hash(proof['output'])!=proof['sha256']:
+            raise ValueError('Research artifact integrity')
+        raw,info=self._sealed_capsule(rec['parent'])
+        validate_receipt(proof['output']['receipt'],raw,info['capsule_sha256'],proof['options'])
+        self._research_journal().verify_completion(proof['journal_anchor'],proof['output']['run_id'],proof['sha256'])
+        return dict(artifact=artifact,**proof)
 
     def _cv_draft(self,vault,**args):
         from xtrust.domain.cv_preregistration import draft_protocol
@@ -622,8 +745,8 @@ class _ProjectWorkbenchCore:
             rec=self._read_cv('sealed_cv_result',a['artifact'])
             raw,sha,options=self._cv_request(rec['parent'],rec['proof']['models'])
             return advise(rec['proof']['result'],raw,sha,options)
-        if action in ('queue_submit','queue_sealed') and a.get('method')=='__cv_internal__':
-            raise PermissionError('CV requires a scoped sealed protocol')
+        if action in ('queue_submit','queue_sealed') and a.get('method') in ('__cv_internal__','__research_internal__'):
+            raise PermissionError('Private operation requires a scoped sealed request')
         if action=='protocol_draft':
             from xtrust.domain.cv_preregistration import draft_protocol
             binding=a.pop('binding');capsule,sha=self._capsule(binding)
@@ -652,6 +775,8 @@ class _ProjectWorkbenchCore:
         if action=='queue_submit':
             capsule,sha=self._capsule(a.pop('binding'))
             return {'job':self._queue()._submit(capsule,sha,**a),'capsule_sha256':sha}
+        if action in ('queue_status','queue_cancel') and a['job'] in self._research_jobs:
+            raise PermissionError('Use scoped research collection')
         if action=='queue_status':return self._queue().status(a['job'])
         if action=='queue_cancel':return {'cancel_requested':self._queue().cancel(a['job'])}
         if action=='queue_events':return self._queue().events(a.get('cursor',0))
@@ -773,6 +898,40 @@ class ProjectWorkbench:
             return [row[0] for row in db.execute(
                 "SELECT artifact FROM workbench_artifacts WHERE project=? AND revision=? AND kind='sealed_vault' ORDER BY artifact LIMIT 200",
                 (project,revision))]
+
+    def research_submit(self,projects,project,revision,vault,options):
+        # Same explicit trusted-local policy as existing train-only worker.
+        core=self._local_core(projects,project,revision)
+        return core._research_submit(vault,options)
+
+    def research_status(self,projects,project,revision,job):
+        return self._local_core(projects,project,revision)._research_status(job)
+
+    def research_cancel(self,projects,project,revision,job):
+        core=self._local_core(projects,project,revision)
+        if job not in core._research_jobs:
+            raise PermissionError('Unknown scoped research job')
+        return {'cancel_requested':core._queue().cancel(job)}
+
+    def research_read(self,projects,project,revision,artifact):
+        core=self._local_core(projects,project,revision)
+        try:
+            return core._research_read(artifact)
+        except PermissionError:
+            return core._research_adjust_read(artifact)
+
+    def research_adjust(self,projects,project,revision,vault,artifacts,method,alpha):
+        return self._local_core(projects,project,revision)._research_adjust(vault,artifacts,method,alpha)
+
+    def research_history(self,projects,project,revision,vault):
+        core=self._local_core(projects,project,revision)
+        core._sealed_capsule(vault)
+        with closing(core.store.connect()) as db,db:
+            projects._expect(db,project,revision)
+            return [r[0] for r in db.execute(
+                "SELECT w.artifact FROM workbench_artifacts w JOIN edges e ON e.child=w.artifact "
+                "WHERE w.project=? AND w.revision=? AND w.kind='sealed_research_result' AND e.parent=? "
+                "ORDER BY w.rowid DESC LIMIT 100",(project,revision,vault))]
 
     def preprocessing_audit(self, projects, project, revision, vault):
         from xtrust.domain.preprocessing import audit

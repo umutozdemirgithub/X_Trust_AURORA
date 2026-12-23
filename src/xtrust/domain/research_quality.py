@@ -48,8 +48,18 @@ def combined_sum_uncertainty(estimates, standard_uncertainties, correlation=None
     """Combined standard uncertainty for a sum of input estimates (unit sensitivities)."""
     x = _vector(estimates, 1); u = _vector(standard_uncertainties, 1)
     if x.shape != u.shape or np.any(u < 0): raise ValueError('Invalid uncertainty vector')
-    r = np.eye(len(x)) if correlation is None else np.asarray(correlation, dtype=float)
-    if r.shape != (len(x),len(x)) or not np.isfinite(r).all() or not np.allclose(r,r.T) or not np.allclose(np.diag(r),1) or np.any(np.abs(r)>1) or np.linalg.eigvalsh(r).min() < -1e-10:
-        raise ValueError('Invalid correlation matrix')
-    return {'estimate': float(x.sum()), 'standard_uncertainty': float(np.sqrt(max(0,u@r@u))),
+    scale=float(u.max())
+    v=u/scale if scale else u
+    if correlation is None:
+        # Independent errors require O(n), not an n-by-n identity allocation.
+        variance=float(v@v)
+    else:
+        if len(x)>1024:
+            raise ValueError('Correlated uncertainty matrix exceeds resource budget')
+        r=np.asarray(correlation,dtype=float)
+        if r.shape != (len(x),len(x)) or not np.isfinite(r).all() or not np.allclose(r,r.T) or not np.allclose(np.diag(r),1) or np.any(np.abs(r)>1) or np.linalg.eigvalsh(r).min() < -1e-10:
+            raise ValueError('Invalid correlation matrix')
+        variance=float(v@r@v)
+    uncertainty=scale*float(np.sqrt(max(0,variance)))
+    return {'estimate': float(x.sum()), 'standard_uncertainty': uncertainty,
             'limitations': ['Linear sum only; input standard uncertainties must share output units; no coverage probability asserted']}

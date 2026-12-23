@@ -29,6 +29,12 @@ def _child(channel,ready,body):
             data,_,_=decode_capsule(raw,req['sha256'])
             q=data.quality()
             result={'rows':q['rows'],'missing_count':sum(q['missing'].values()),'duplicate_rows':q['duplicate_rows'],'capsule_sha256':req['sha256']}
+        elif req['method']=='__research_internal__':
+            from xtrust.domain.research_studio import prepare_request
+            from xtrust.domain.research_capsule import run_training_analysis
+            if req['columns']: raise ValueError('Research observations are binding-scoped')
+            record,_,_,_=prepare_request(raw,req['sha256'],req['options'])
+            result=run_training_analysis(raw,req['sha256'],record,req['options']['bindings'])
         elif req['method']=='__cv_internal__':
             from xtrust.domain.capsule_cv import evaluate
             if req['columns']: raise ValueError('CV columns are protocol-bound')
@@ -45,6 +51,10 @@ def _child(channel,ready,body):
 
 def validate_result(result, raw, sha, method, columns, options):
     """Bind untrusted worker output to the entire submitted request, not just its digest."""
+    if method=='__research_internal__':
+        from xtrust.domain.research_studio import validate_receipt
+        if columns: raise ValueError('Research observations are binding-scoped')
+        return validate_receipt(result,raw,sha,options)
     if method=='__cv_internal__':
         from xtrust.domain.capsule_cv import validate_receipt
         if columns: raise ValueError('CV columns are protocol-bound')
@@ -137,11 +147,15 @@ class ProjectedJobQueue:
     def _submit(self,raw,sha,method='__validate__',columns=(),options=None):
         decode_capsule(raw,sha)
         from xtrust.domain.engine_inventory import ALL_METHODS
-        if method not in ALL_METHODS and method not in ('__validate__','__cv_internal__'): raise ValueError('Unknown operation')
+        if method not in ALL_METHODS and method not in ('__validate__','__cv_internal__','__research_internal__'): raise ValueError('Unknown operation')
         if method=='__cv_internal__':
             from xtrust.domain.capsule_cv import verify_request
             if columns: raise ValueError('CV columns are protocol-bound')
             verify_request(raw,sha,options)
+        if method=='__research_internal__':
+            from xtrust.domain.research_studio import prepare_request
+            if columns: raise ValueError('Research observations are binding-scoped')
+            prepare_request(raw,sha,options)
         # Freeze mutable request parameters before asynchronous submission.
         columns=json.loads(canonical_json(columns));options=json.loads(canonical_json(options))
         with self.lock:
